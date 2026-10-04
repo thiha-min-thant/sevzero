@@ -1,0 +1,66 @@
+package main
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/thiha-min-thant/sevzero/internal/session"
+)
+
+func newCheckCmd(a *app) *cobra.Command {
+	var sessionID string
+	cmd := &cobra.Command{
+		Use:   "check [scenario]",
+		Short: "Grade the current fix (exit 0 pass, 1 fail, 2 error)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, cancel := signalContext()
+			defer cancel()
+			sess, err := a.resolveSession(sessionID, args)
+			if err != nil {
+				return err
+			}
+			spec, err := a.scenarioFor(sess)
+			if err != nil {
+				return err
+			}
+			rt, release, err := a.runtimeFor(ctx, sess.Track)
+			if err != nil {
+				return err
+			}
+			defer release()
+
+			fmt.Fprintf(a.err, "Checking %s (%s)\n", sess.ID, spec.ID)
+			res, err := rt.Check(ctx, spec, sess)
+			if err != nil {
+				if res.Output != "" {
+					fmt.Fprintln(a.out, res.Output)
+				}
+				return err
+			}
+			if res.Output != "" {
+				fmt.Fprintln(a.out, res.Output)
+			}
+			within := !res.Expired
+			if err := a.store().Record(session.Record{
+				Event: "check", SessionID: sess.ID, ScenarioID: spec.ID,
+				Passed: boolPtr(res.Passed), Elapsed: session.Duration(res.Elapsed), WithinLimit: &within,
+			}); err != nil {
+				return err
+			}
+			clock := fmt.Sprintf("elapsed %s of %s", fmtDuration(res.Elapsed), spec.TimeLimit)
+			if res.Expired {
+				clock += " (over the limit)"
+			}
+			if res.Passed {
+				fmt.Fprintf(a.out, "\nPASSED  %s, hints used %d. Run `sev stop` to tear the environment down.\n", clock, sess.HintsUsed)
+				return nil
+			}
+			fmt.Fprintf(a.out, "\nNOT YET  %s. Fix the FAIL lines above and run `sev check` again.\n", clock)
+			return &exitError{code: exitCodeFail}
+		},
+	}
+	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")
+	return cmd
+}

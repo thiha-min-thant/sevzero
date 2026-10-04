@@ -1,0 +1,85 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"text/tabwriter"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/thiha-min-thant/sevzero/internal/scenario"
+)
+
+func newListCmd(a *app) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List available scenarios and active sessions",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			specs, err := scenario.Discover(a.opts.scenariosDir)
+			if err != nil {
+				fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
+			}
+			if asJSON {
+				return writeJSON(a, specs)
+			}
+			if len(specs) == 0 {
+				fmt.Fprintf(a.out, "No scenarios found under %s (use --scenarios or SEV_SCENARIOS).\n", a.opts.scenariosDir)
+			} else {
+				tw := tabwriter.NewWriter(a.out, 2, 4, 2, ' ', 0)
+				fmt.Fprintln(tw, "ID\tLEVEL\tTIME\tTITLE")
+				for _, s := range specs {
+					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.ID, s.Level, s.TimeLimit, s.Title)
+				}
+				tw.Flush()
+			}
+			active, err := a.store().Active()
+			if err != nil {
+				return err
+			}
+			if len(active) > 0 {
+				fmt.Fprintln(a.out)
+				fmt.Fprintln(a.out, "Active sessions:")
+				now := time.Now()
+				for _, s := range active {
+					fmt.Fprintf(a.out, "  %s  %s  elapsed %s, hints used %d\n", s.ID, s.ScenarioID, fmtDuration(s.Elapsed(now)), s.HintsUsed)
+				}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print scenarios as JSON")
+	return cmd
+}
+
+type scenarioJSON struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Track       string   `json:"track"`
+	Topic       string   `json:"topic"`
+	Level       string   `json:"level"`
+	TimeLimit   string   `json:"time_limit"`
+	Type        string   `json:"type"`
+	Privileges  []string `json:"privileges"`
+	Description string   `json:"description"`
+	Dir         string   `json:"dir"`
+}
+
+func writeJSON(a *app, specs []*scenario.Spec) error {
+	out := make([]scenarioJSON, 0, len(specs))
+	for _, s := range specs {
+		privs := s.Privileges
+		if privs == nil {
+			privs = []string{}
+		}
+		out = append(out, scenarioJSON{
+			ID: s.ID, Title: s.Title, Track: s.Track, Topic: s.Topic, Level: s.Level,
+			TimeLimit: s.TimeLimit, Type: s.Type, Privileges: privs, Description: s.Description, Dir: s.Dir,
+		})
+	}
+	enc := json.NewEncoder(a.out)
+	enc.SetIndent("", "  ")
+	return enc.Encode(out)
+}

@@ -1,0 +1,76 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/thiha-min-thant/sevzero/internal/session"
+)
+
+func newStopCmd(a *app) *cobra.Command {
+	var (
+		sessionID string
+		all       bool
+	)
+	cmd := &cobra.Command{
+		Use:   "stop [scenario]",
+		Short: "Tear a session down",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, cancel := signalContext()
+			defer cancel()
+			store := a.store()
+
+			var targets []*session.Session
+			if all {
+				active, err := store.Active()
+				if err != nil {
+					return err
+				}
+				targets = active
+				if len(targets) == 0 {
+					fmt.Fprintln(a.out, "No active sessions.")
+					return nil
+				}
+			} else {
+				sess, err := a.resolveSession(sessionID, args)
+				if err != nil {
+					return err
+				}
+				targets = []*session.Session{sess}
+			}
+
+			var errs []error
+			for _, sess := range targets {
+				if err := a.stopSession(ctx, store, sess); err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", sess.ID, err))
+					continue
+				}
+				fmt.Fprintf(a.out, "Stopped %s (%s) after %s.\n", sess.ID, sess.ScenarioID, fmtDuration(sess.Elapsed(time.Now())))
+			}
+			return errors.Join(errs...)
+		},
+	}
+	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")
+	cmd.Flags().BoolVar(&all, "all", false, "stop every active session")
+	return cmd
+}
+
+func (a *app) stopSession(ctx context.Context, store *session.Store, sess *session.Session) error {
+	rt, release, err := a.runtimeFor(ctx, sess.Track)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := rt.Stop(ctx, sess); err != nil {
+		return err
+	}
+	if err := store.Stop(sess); err != nil {
+		return err
+	}
+	return store.Record(session.Record{Event: "stop", SessionID: sess.ID, ScenarioID: sess.ScenarioID, Elapsed: session.Duration(sess.Elapsed(time.Now()))})
+}

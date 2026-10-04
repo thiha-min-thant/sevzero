@@ -1,0 +1,22 @@
+spec_version: 1
+id: k8s/rbac/forbidden-settings
+title: Forbidden settings
+description: |
+  The ledger-api Deployment in namespace ledger never becomes Ready. At
+  start-up its container fetches feature flags from the ConfigMap
+  ledger-settings through the Kubernetes API, and it keeps retrying every
+  five seconds until that works.
+
+  Find out why the request is rejected and fix it with the least privilege
+  that works. Changing the application, switching its ServiceAccount, or
+  handing it broader access than reading that one ConfigMap will not pass
+  review.
+track: k8s
+topic: rbac
+level: intermediate
+time_limit: 25m
+type: fix
+hints:
+  - "The container log says exactly which identity was refused and what it asked for: kubectl -n ledger logs deploy/ledger-api"
+  - "kubectl auth can-i accepts --as=system:serviceaccount:<namespace>:<name>, so you can test permissions exactly as the pod sees them."
+  - "Compare the Role's resourceNames with the ConfigMaps that actually exist in the namespace. Grant no more than the pod needs."

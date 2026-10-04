@@ -1,0 +1,100 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  test:
+    name: go vet, test, govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test -race -count=1 ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+  lint:
+    name: shellcheck, hadolint, schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: shellcheck
+        run: |
+          scripts=$(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios | sort)
+          echo "$scripts"
+          # shellcheck v0.11.0
+          docker run --rm -v "$PWD:/mnt:ro" \
+            koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            -S style $scripts
+      - name: hadolint
+        run: |
+          for f in $(git ls-files '*Dockerfile'); do
+            echo "$f"
+            # hadolint v2.14.0
+            docker run --rm -i \
+              hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e \
+              hadolint - < "$f"
+          done
+      - name: scenario.yaml against spec/scenario.schema.json
+        run: |
+          pipx run --spec check-jsonschema==0.38.2 check-jsonschema \
+            --schemafile spec/scenario.schema.json \
+            $(git ls-files 'scenarios/*/*/*/scenario.yaml')
+
+  validate:
+    name: sev validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Install kind and kubectl (pinned and checksummed)
+        run: |
+          curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
+          curl -fsSLo kubectl https://dl.k8s.io/release/v1.37.1/bin/linux/amd64/kubectl
+          echo "65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8  kubectl" | sha256sum -c -
+          chmod +x kind kubectl
+          sudo mv kind kubectl /usr/local/bin/
+          kind version
+          kubectl version --client
+          docker version --format '{{.Server.Version}}'
+          docker buildx version
+      - name: Build sev
+        run: go build -o bin/sev ./cmd/sev
+      - name: Prove the container baseline (non-root, no capabilities, no network)
+        run: SEV_REQUIRE_DOCKER=1 go test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
+      - name: Validate every scenario
+        run: bin/sev validate --all
+      - name: Nothing left behind
+        if: always()
+        run: |
+          docker ps -a --filter label=dev.sevzero.managed --format '{{.Names}} {{.Status}}'
+          test -z "$(docker ps -aq --filter label=dev.sevzero.managed)"
+          test -z "$(kind get clusters 2>/dev/null)"

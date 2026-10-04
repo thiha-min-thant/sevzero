@@ -1,0 +1,120 @@
+# sevzero
+
+A local-first lab for practising Linux and Kubernetes troubleshooting, built
+for SRE, platform and DevOps interview preparation. You get a deliberately
+broken environment, a shell, a clock, and a grader that only accepts fixes
+you could defend in a code review.
+
+```
+$ sev start runaway-logger
+The log that would not stop  (linux/process/runaway-logger)
+Level: intermediate   Time limit: 20m   Type: fix
+...
+sev@runaway-logger:~$ lsof /var/log/wren/agent.log
+sev@runaway-logger:~$ ps -ef --forest
+sev@runaway-logger:~$ kill 3020 3061
+sev@runaway-logger:~$ exit
+
+$ sev check
+PASS: the agent is gone, the log is intact and no longer growing
+PASSED  elapsed 4m12s of 20m, hints used 0.
+```
+
+Linux scenarios run in a hardened container. Kubernetes scenarios run in a
+throwaway [kind](https://kind.sigs.k8s.io/) cluster with its own kubeconfig.
+Everything is local; nothing phones home.
+
+## Scenarios
+
+| Scenario | Level | Time | The incident |
+|---|---|---|---|
+| `linux/process/runaway-logger` | intermediate | 20m | A telemetry agent with a stuck debug flag is filling the disk. Stop it without losing the log the review needs. |
+| `k8s/rbac/forbidden-settings` | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
+
+`sev list` prints them; `sev check` tells you what a reviewer would reject
+(`chmod 777`, `cluster-admin`, deleting the evidence, pausing instead of
+stopping...).
+
+## Prerequisites
+
+- Go 1.27 or newer to build `sev`.
+- Docker with BuildKit: Docker Desktop, or [Colima](https://github.com/abiosoft/colima)
+  with the `docker-buildx` plugin (`brew install docker docker-buildx`, then
+  link the plugin as the formula's caveat says).
+- For Kubernetes scenarios: [kind](https://kind.sigs.k8s.io/) 0.33 or newer
+  and `kubectl`.
+
+`sev` talks to whatever `docker context` is current, so Colima and other
+non-default sockets work without configuration.
+
+## Install
+
+```bash
+go install github.com/thiha-min-thant/sevzero/cmd/sev@latest
+```
+
+Or from a checkout:
+
+```bash
+make build        # -> bin/sev
+```
+
+`sev` looks for scenarios in `./scenarios` (override with `--scenarios` or
+`SEV_SCENARIOS`), so run it from the repository root or point it at your
+copy of the `scenarios` directory.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `sev list [--json]` | Scenarios available, and your active sessions. |
+| `sev start <scenario> [--no-shell] [--yes]` | Print the brief and the sandbox baseline, build the environment, break it, open a shell. Extra privileges a scenario declares are shown and must be confirmed. |
+| `sev shell` | Re-attach to the running session. |
+| `sev check` | Grade the fix. Exit 0 passed, 1 not yet, 2 could not check. |
+| `sev hint [--all]` | Reveal the next hint (counted in your run record). |
+| `sev stop [--all]` | Tear the environment down. |
+| `sev validate <scenario> \| --all [--keep]` | Prove a scenario works: start, check must fail, solution must pass, stop. |
+
+A scenario can be named by its full id, by `topic/name`, or by `name` when
+that is unambiguous. With more than one active session, pass `--session`.
+
+## Where things live
+
+Sessions and run records are stored under `~/.sevzero` (override with
+`--home` or `SEV_HOME`):
+
+```
+~/.sevzero/sessions/<id>/session.json   state, timer, hints used
+~/.sevzero/sessions/<id>/transcript.log what your shell showed
+~/.sevzero/sessions/<id>/kubeconfig     Kubernetes sessions only
+~/.sevzero/runs.jsonl                   one line per start, check, hint, stop, validate
+```
+
+Your `~/.kube/config` is never read or written.
+
+## Security model, briefly
+
+Every Linux scenario container runs as a non-root user with all capabilities
+dropped, `no-new-privileges`, 1 CPU, 512 MiB, 256 PIDs, no network, no host
+mounts and no Docker socket. A scenario may declare extra privileges in its
+`scenario.yaml`; `sev start` prints them before anything runs. Reference
+solutions are streamed to the grader over stdin and never copied into the
+environment. The full threat model is in [SECURITY.md](SECURITY.md).
+
+## Writing scenarios
+
+See [spec/scenario-format.md](spec/scenario-format.md) for the file layout,
+the script contract and the environment variables, and
+[CONTRIBUTING.md](CONTRIBUTING.md) for the originality rule and the
+checklist. `sev validate` is the gate, locally and in CI.
+
+## Roadmap
+
+- AI agents: a scenario generator, a tutor, a reviewer that reads the
+  transcript, and a solver to validate difficulty.
+- `ctf` and `guided` scenario types (the schema already allows them).
+- A VM runtime for kernel, boot and storage scenarios.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

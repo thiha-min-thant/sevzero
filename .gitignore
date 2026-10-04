@@ -1,0 +1,15 @@
+# build output
+/bin/
+/sev
+/dist/
+
+# test and tool artefacts
+*.test
+*.out
+coverage.*
+
+# editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp

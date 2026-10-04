@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-api
+  namespace: ledger
+  labels:
+    app: ledger-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-api
+  template:
+    metadata:
+      labels:
+        app: ledger-api
+    spec:
+      serviceAccountName: ledger-api
+      securityContext:
+        # The curl image declares a named user, which the kubelet cannot
+        # verify as non-root, so pin a numeric uid/gid explicitly.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          # curl's official image, pulled from quay.io to stay clear of Docker Hub pull limits.
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              sa=/var/run/secrets/kubernetes.io/serviceaccount
+              ns=$(cat "$sa/namespace")
+              url="https://kubernetes.default.svc/api/v1/namespaces/$ns/configmaps/ledger-settings"
+              while true; do
+                code=$(curl -s -o /tmp/settings.json -w '%{http_code}' \
+                  --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" "$url")
+                if [ "$code" = "200" ]; then
+                  echo "$(date -u +%FT%TZ) settings loaded from ConfigMap ledger-settings"
+                  touch /tmp/ready
+                else
+                  echo "$(date -u +%FT%TZ) settings fetch failed: HTTP $code $(tr -d '\n' < /tmp/settings.json | head -c 300)"
+                  rm -f /tmp/ready
+                fi
+                sleep 5
+              done
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "test -f /tmp/ready"]
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 1
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: scratch
+          emptyDir: {}

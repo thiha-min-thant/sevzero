@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Keeps the Wren agent running: restarts it one second after it exits.
+set -u
+
+while :; do
+  /usr/local/lib/wren/wren-agent
+  sleep 1
+done

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/thiha-min-thant/sevzero/spec/scenario.schema.json",
+  "title": "sevzero scenario",
+  "description": "Metadata for one sevzero scenario, stored as scenario.yaml next to its scripts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "id",
+    "title",
+    "description",
+    "track",
+    "topic",
+    "level",
+    "time_limit",
+    "type",
+    "hints"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": 1,
+      "description": "Schema version this file follows."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^(linux|k8s)/[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "track/topic/name. Must equal the scenario's path under scenarios/."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 2000,
+      "description": "The incident brief shown to the user before start. Markdown. Must not reveal the fix."
+    },
+    "track": {
+      "enum": ["linux", "k8s"]
+    },
+    "topic": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "level": {
+      "enum": ["beginner", "intermediate", "advanced"]
+    },
+    "time_limit": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(m|h)$",
+      "description": "Suggested time budget as a Go duration in whole minutes or hours, e.g. 20m. Between 5m and 4h."
+    },
+    "type": {
+      "enum": ["fix", "ctf", "guided"],
+      "description": "Only fix is implemented in this phase; the others fail validation with a clear message."
+    },
+    "hints": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "description": "Progressive hints, revealed one at a time by sev hint."
+    },
+    "privileges": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "items": {
+        "enum": ["network", "root"]
+      },
+      "description": "Extra privileges beyond the hardened baseline. Printed to the user and confirmed before start. network: the container gets egress. root: the shell runs as uid 0 (capabilities stay dropped). Not allowed on the k8s track in this phase."
+    }
+  }
+}

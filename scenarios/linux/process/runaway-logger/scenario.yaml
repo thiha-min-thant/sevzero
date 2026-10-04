@@ -1,0 +1,22 @@
+spec_version: 1
+id: linux/process/runaway-logger
+title: The log that would not stop
+description: |
+  The Wren telemetry agent on this host shipped with its debug flag stuck
+  on. Its log at /var/log/wren/agent.log has been growing all night and the
+  disk is running out.
+
+  Stop the growth. The on-call lead needs that log for the post-incident
+  review, so it must stay where it is, keep its contents, and stay readable
+  by the adm group exactly as it is now. Deleting, truncating or replacing
+  the file fails the check, and so does merely pausing the writer.
+track: linux
+topic: process
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - Start with the file, not the process list. Which process has /var/log/wren/agent.log open for writing?
+  - Killed it and the log is still growing? Look at the process tree. Something may be bringing it back.
+  - Stop the parent before the child, then confirm the file size stays put for a few seconds. Leave the file itself alone.
+privileges: []

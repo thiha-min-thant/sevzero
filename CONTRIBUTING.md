@@ -1,0 +1,98 @@
+# Contributing
+
+Thanks for helping people get better at fixing broken systems. This file
+covers how to work on `sev` itself and how to add scenarios.
+
+## The originality rule
+
+Every scenario in this repository is original work. Do not copy stories,
+names, scripts, manifests or check logic from training sites, courses,
+books or other repositories, and do not paraphrase their exercises. Write
+the incident you have seen or can imagine, with your own fictional service
+names. Pull requests that look derived from existing material will be
+closed, however good they are.
+
+## Working on sev
+
+```bash
+make build        # bin/sev
+make test         # unit tests, race detector on
+make test-docker  # the container hardening proof (needs Docker)
+make lint         # gofmt, go vet, shellcheck, hadolint, scenario.yaml schema
+make vuln         # govulncheck
+make validate     # sev validate --all (needs Docker, kind, kubectl)
+```
+
+`make lint` uses local `shellcheck`, `hadolint` and `check-jsonschema` when
+they are installed and falls back to pinned container images otherwise.
+CI runs the same steps, so a green `make lint test validate` locally means
+a green pull request.
+
+Layout:
+
+```
+cmd/sev/                  one file per command
+internal/runtime/         the Runtime interface both runtimes implement
+internal/runtime/docker/  Linux scenarios in a hardened container
+internal/runtime/kind/    Kubernetes scenarios in a kind cluster
+internal/scenario/        scenario.yaml loader and validation; validate/ runs the loop
+internal/policy/          the security baseline; changes here need tests
+internal/session/         sessions, timer, transcript, run records
+scenarios/<track>/<topic>/<name>/
+spec/                     scenario.yaml JSON Schema and the format document
+```
+
+Guidelines:
+
+- `gofmt`, `go vet` and the race detector must be clean.
+- New behaviour comes with tests. The policy package in particular has a
+  test for every default and every rejection; keep it that way.
+- Dependencies are deliberately few (cobra, the Docker SDK, a YAML library,
+  `x/term`). Open an issue before adding one.
+- Commit messages: a short imperative subject, optionally prefixed with the
+  area (`feat(runtime/kind): ...`, `fix(scenario): ...`), and a body that
+  says why.
+
+## Adding a scenario
+
+1. Pick a track (`linux` or `k8s`), a topic (`process`, `rbac`, `disk`,
+   `networking`...) and a short name. Create
+   `scenarios/<track>/<topic>/<name>/`.
+2. Write `scenario.yaml`. The brief should read like the message that
+   paged you: what is wrong, what must not be done, what "fixed" means. It
+   must not reveal the fix. Add one to ten hints that get progressively
+   more specific.
+3. Build the environment: a `Dockerfile` (Linux: non-root `USER`, `bash`,
+   coreutils) or `cluster.yaml` plus `manifests/` (Kubernetes).
+4. Write `setup.sh` to create the broken state, `check.sh` to grade it and
+   `solution.sh` with the reference fix. The contract (stdin streaming,
+   environment variables, exit codes, timeouts) is in
+   [spec/scenario-format.md](spec/scenario-format.md).
+5. Make `check.sh` reject the shortcuts: loosening permissions, disabling
+   what should keep running, deleting what the brief said to keep,
+   granting broad RBAC, changing the application instead of the platform.
+   Try each one against a running session and confirm `sev check` fails
+   with a message that explains why.
+6. Run `sev validate <id>` until it passes, then `make lint`.
+7. Do not touch anything on the host from a Linux scenario; the container
+   is the sandbox. Kubernetes scripts run on the host, so keep them to
+   `kubectl` against `$KUBECONFIG` and files under `$SEV_SCENARIO_DIR`.
+
+Declare any extra privilege (`network`, `root`) in `scenario.yaml` and
+explain in the pull request why the scenario cannot work without it.
+
+## Pull request checklist
+
+- [ ] The scenario is original and the names are fictional.
+- [ ] `make lint test` is green.
+- [ ] `sev validate <id>` passes on your machine, and the output is in the PR.
+- [ ] `check.sh` fails on at least two insecure or destructive shortcuts, and
+      you list which ones you tried.
+- [ ] No new dependencies, or an issue agreeing to one.
+- [ ] Security-relevant changes (policy, runtimes, script handling) are
+      called out in the description and covered by tests.
+
+## Reporting security issues
+
+Please do not open public issues for vulnerabilities. See
+[SECURITY.md](SECURITY.md).

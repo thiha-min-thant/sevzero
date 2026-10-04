@@ -1,0 +1,338 @@
+// Package scenario loads and validates scenario directories and runs the
+// validation loop that every scenario must pass.
+package scenario
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/thiha-min-thant/sevzero/internal/policy"
+)
+
+// Tracks.
+const (
+	TrackLinux = "linux"
+	TrackK8s   = "k8s"
+)
+
+// Scenario types. Only TypeFix is implemented in this phase.
+const (
+	TypeFix    = "fix"
+	TypeCTF    = "ctf"
+	TypeGuided = "guided"
+)
+
+// Script file names inside a scenario directory.
+const (
+	FileSpec     = "scenario.yaml"
+	FileSetup    = "setup.sh"
+	FileCheck    = "check.sh"
+	FileSolution = "solution.sh"
+	FileDocker   = "Dockerfile"
+	FileCluster  = "cluster.yaml"
+	DirManifests = "manifests"
+)
+
+// Time limit bounds.
+const (
+	MinTimeLimit = 5 * time.Minute
+	MaxTimeLimit = 4 * time.Hour
+)
+
+var (
+	idPattern        = regexp.MustCompile(`^(linux|k8s)/[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$`)
+	topicPattern     = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	timeLimitPattern = regexp.MustCompile(`^[1-9][0-9]*(m|h)$`)
+	levels           = []string{"beginner", "intermediate", "advanced"}
+	types            = []string{TypeFix, TypeCTF, TypeGuided}
+)
+
+// Spec is the parsed scenario.yaml plus the directory it came from.
+type Spec struct {
+	SpecVersion int      `yaml:"spec_version"`
+	ID          string   `yaml:"id"`
+	Title       string   `yaml:"title"`
+	Description string   `yaml:"description"`
+	Track       string   `yaml:"track"`
+	Topic       string   `yaml:"topic"`
+	Level       string   `yaml:"level"`
+	TimeLimit   string   `yaml:"time_limit"`
+	Type        string   `yaml:"type"`
+	Hints       []string `yaml:"hints"`
+	Privileges  []string `yaml:"privileges"`
+
+	// Dir is the absolute scenario directory. Not part of the YAML.
+	Dir string `yaml:"-"`
+
+	limit time.Duration
+	privs []policy.Privilege
+}
+
+// Name is the last element of the id.
+func (s *Spec) Name() string {
+	return s.ID[strings.LastIndexByte(s.ID, '/')+1:]
+}
+
+// Duration is the parsed time limit.
+func (s *Spec) Duration() time.Duration { return s.limit }
+
+// PrivilegeList is the parsed, validated privileges.
+func (s *Spec) PrivilegeList() []policy.Privilege { return s.privs }
+
+// Path returns the absolute path of a file inside the scenario directory.
+func (s *Spec) Path(name string) string { return filepath.Join(s.Dir, name) }
+
+// Script reads one of the scenario's scripts.
+func (s *Spec) Script(name string) ([]byte, error) {
+	data, err := os.ReadFile(s.Path(name))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	return data, nil
+}
+
+// Load reads and validates the scenario in dir.
+func Load(dir string) (*Spec, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(filepath.Join(abs, FileSpec))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	defer f.Close()
+
+	var spec Spec
+	dec := yaml.NewDecoder(f)
+	dec.KnownFields(true)
+	if err := dec.Decode(&spec); err != nil {
+		return nil, fmt.Errorf("%s: parse %s: %w", dir, FileSpec, err)
+	}
+	spec.Dir = abs
+	if err := spec.validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	return &spec, nil
+}
+
+// validate mirrors spec/scenario.schema.json and adds the checks that need
+// the filesystem.
+func (s *Spec) validate() error {
+	var problems []string
+	add := func(format string, args ...any) {
+		problems = append(problems, fmt.Sprintf(format, args...))
+	}
+
+	if s.SpecVersion != 1 {
+		add("spec_version must be 1, got %d", s.SpecVersion)
+	}
+	if !idPattern.MatchString(s.ID) {
+		add("id %q must look like track/topic/name using lowercase letters, digits and dashes", s.ID)
+	} else {
+		parts := strings.Split(s.ID, "/")
+		if s.Track != parts[0] {
+			add("track %q does not match id %q", s.Track, s.ID)
+		}
+		if s.Topic != parts[1] {
+			add("topic %q does not match id %q", s.Topic, s.ID)
+		}
+		if got := lastElements(s.Dir, 3); got != s.ID {
+			add("id %q does not match the directory path %q", s.ID, got)
+		}
+	}
+	if n := len(s.Title); n < 3 || n > 80 {
+		add("title must be 3-80 characters, got %d", n)
+	}
+	if n := len(s.Description); n < 20 || n > 2000 {
+		add("description must be 20-2000 characters, got %d", n)
+	}
+	if s.Track != TrackLinux && s.Track != TrackK8s {
+		add("track must be linux or k8s, got %q", s.Track)
+	}
+	if !topicPattern.MatchString(s.Topic) {
+		add("topic %q must use lowercase letters, digits and dashes", s.Topic)
+	}
+	if !contains(levels, s.Level) {
+		add("level must be one of %s, got %q", strings.Join(levels, ", "), s.Level)
+	}
+	if !timeLimitPattern.MatchString(s.TimeLimit) {
+		add("time_limit %q must be whole minutes or hours such as 20m or 1h", s.TimeLimit)
+	} else {
+		d, err := time.ParseDuration(s.TimeLimit)
+		switch {
+		case err != nil:
+			add("time_limit %q: %v", s.TimeLimit, err)
+		case d < MinTimeLimit || d > MaxTimeLimit:
+			add("time_limit %s must be between %s and %s", s.TimeLimit, MinTimeLimit, MaxTimeLimit)
+		default:
+			s.limit = d
+		}
+	}
+	switch {
+	case !contains(types, s.Type):
+		add("type must be one of %s, got %q", strings.Join(types, ", "), s.Type)
+	case s.Type != TypeFix:
+		add("type %q is not implemented yet; only fix scenarios run in this version", s.Type)
+	}
+	if n := len(s.Hints); n < 1 || n > 10 {
+		add("hints must have 1-10 entries, got %d", n)
+	}
+	for i, h := range s.Hints {
+		if n := len(strings.TrimSpace(h)); n < 1 || n > 300 {
+			add("hint %d must be 1-300 characters", i+1)
+		}
+	}
+	privs, err := policy.ParseAll(s.Privileges)
+	if err != nil {
+		add("privileges: %v", err)
+	} else {
+		s.privs = privs
+		if s.Track == TrackK8s && len(privs) > 0 {
+			add("privileges are not supported on the k8s track")
+		}
+	}
+
+	for _, name := range []string{FileSetup, FileCheck, FileSolution} {
+		if err := requireFile(s.Dir, name); err != nil {
+			add("%v", err)
+		}
+	}
+	switch s.Track {
+	case TrackLinux:
+		if err := requireFile(s.Dir, FileDocker); err != nil {
+			add("%v", err)
+		}
+	case TrackK8s:
+		if err := requireFile(s.Dir, FileCluster); err != nil {
+			add("%v", err)
+		}
+		if info, err := os.Stat(filepath.Join(s.Dir, DirManifests)); err != nil || !info.IsDir() {
+			add("%s/ directory is missing", DirManifests)
+		}
+	}
+
+	if len(problems) == 0 {
+		return nil
+	}
+	return fmt.Errorf("invalid %s:\n  - %s", FileSpec, strings.Join(problems, "\n  - "))
+}
+
+// Discover loads every scenario under root (root/<track>/<topic>/<name>).
+// Valid scenarios are returned sorted by id. Scenarios that fail to load are
+// reported through the returned error, which lists all of them, while the
+// valid ones are still returned so callers can list or run them.
+func Discover(root string) ([]*Spec, error) {
+	specs, broken := discover(root)
+	if len(broken) == 0 {
+		return specs, nil
+	}
+	return specs, errors.Join(broken...)
+}
+
+func discover(root string) ([]*Spec, []error) {
+	matches, _ := filepath.Glob(filepath.Join(root, "*", "*", "*", FileSpec))
+	var (
+		specs  []*Spec
+		broken []error
+	)
+	for _, m := range matches {
+		spec, err := Load(filepath.Dir(m))
+		if err != nil {
+			broken = append(broken, err)
+			continue
+		}
+		specs = append(specs, spec)
+	}
+	sort.Slice(specs, func(i, j int) bool { return specs[i].ID < specs[j].ID })
+	return specs, broken
+}
+
+// Find resolves a user-supplied reference to one scenario. The reference may
+// be a directory containing scenario.yaml, a full id such as
+// linux/process/runaway-logger, a topic/name pair, or a bare name, as long
+// as it identifies exactly one scenario under root.
+func Find(root, ref string) (*Spec, error) {
+	ref = strings.TrimSpace(strings.TrimSuffix(ref, "/"))
+	if ref == "" {
+		return nil, errors.New("scenario reference is empty")
+	}
+	if info, err := os.Stat(filepath.Join(ref, FileSpec)); err == nil && !info.IsDir() {
+		return Load(ref)
+	}
+	if idPattern.MatchString(ref) {
+		if _, err := os.Stat(filepath.Join(root, ref, FileSpec)); err == nil {
+			return Load(filepath.Join(root, ref))
+		}
+	}
+
+	specs, broken := discover(root)
+	var matches []*Spec
+	for _, s := range specs {
+		if s.ID == ref || strings.HasSuffix(s.ID, "/"+ref) {
+			matches = append(matches, s)
+		}
+	}
+	switch len(matches) {
+	case 1:
+		return matches[0], nil
+	case 0:
+		for _, err := range broken {
+			if strings.Contains(err.Error(), ref) {
+				return nil, err
+			}
+		}
+		ids := make([]string, len(specs))
+		for i, s := range specs {
+			ids[i] = s.ID
+		}
+		if len(ids) == 0 {
+			return nil, fmt.Errorf("scenario %q not found: no scenarios under %s", ref, root)
+		}
+		return nil, fmt.Errorf("scenario %q not found; available: %s", ref, strings.Join(ids, ", "))
+	default:
+		ids := make([]string, len(matches))
+		for i, s := range matches {
+			ids[i] = s.ID
+		}
+		return nil, fmt.Errorf("scenario %q is ambiguous: %s", ref, strings.Join(ids, ", "))
+	}
+}
+
+func requireFile(dir, name string) error {
+	info, err := os.Stat(filepath.Join(dir, name))
+	switch {
+	case err != nil:
+		return fmt.Errorf("%s is missing", name)
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("%s is not a regular file", name)
+	case info.Size() == 0:
+		return fmt.Errorf("%s is empty", name)
+	}
+	return nil
+}
+
+func lastElements(path string, n int) string {
+	parts := strings.Split(filepath.ToSlash(filepath.Clean(path)), "/")
+	if len(parts) < n {
+		return filepath.ToSlash(path)
+	}
+	return strings.Join(parts[len(parts)-n:], "/")
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
