@@ -26,7 +26,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Thirteen scenarios across eleven topics, each an original incident with a
+Thirteen scenarios across twelve topics, each an original incident with a
 check that only accepts a fix a reviewer would sign off on.
 
 | Scenario | Level | Time | The incident |
