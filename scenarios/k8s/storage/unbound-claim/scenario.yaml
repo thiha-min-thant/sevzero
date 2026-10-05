@@ -1,0 +1,19 @@
+spec_version: 1
+id: k8s/storage/unbound-claim
+title: Pending on a claim
+description: |
+  ledger-store in namespace ledger has been Pending since it was deployed
+  to this cluster. It keeps its data on the PersistentVolumeClaim
+  ledger-data, which was copied from the previous cluster's manifests.
+
+  Get ledger-store Running and writing to its volume. It must keep using a
+  PersistentVolumeClaim named ledger-data; an emptyDir is not storage.
+track: k8s
+topic: storage
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "A Pending pod's events say what it is waiting for. The claim has events of its own: kubectl describe pvc ledger-data -n ledger."
+  - "kubectl get storageclass shows what this cluster can actually provision. A claim asking for a class that does not exist waits forever."
+  - "Most of a claim is immutable. Delete it and create it again with a class this cluster has, or with none to take the default."

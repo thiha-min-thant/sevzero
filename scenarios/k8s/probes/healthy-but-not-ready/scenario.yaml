@@ -1,0 +1,20 @@
+spec_version: 1
+id: k8s/probes/healthy-but-not-ready
+title: Healthy but never Ready
+description: |
+  The ledger-web Deployment in namespace ledger rolled out this morning.
+  The pod is Running, its log looks normal, and yet the Service in front
+  of it has no endpoints and users get nothing.
+
+  Make ledger-web Ready and reachable through its Service. A readiness
+  probe is required by the platform team's standards, so removing it is
+  not an option.
+track: k8s
+topic: probes
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "kubectl describe pod shows the events the kubelet records about readiness, including what it tried and what answered."
+  - "A readiness probe is an HTTP request the kubelet makes to the container. Compare its port and path with what the container actually listens on."
+  - "Fix the probe in the Deployment so it reaches the container's own port; the rollout takes care of the rest."

@@ -1,0 +1,21 @@
+spec_version: 1
+id: linux/dns/name-not-found
+title: Name or service not known
+description: |
+  ledger-api on this host cannot connect to its database. Its log says it
+  cannot resolve ledger-db, although the operations runbook is clear that
+  ledger-db is pinned in /etc/hosts on every API host, and the entry is
+  there.
+
+  Make the name resolve again. This host still has to use DNS for
+  everything else, and the application itself is not to be changed.
+track: linux
+topic: dns
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Does the name resolve for anyone? getent hosts ledger-db shows what the C library answers, which is what the application asks."
+  - "/etc/hosts is only consulted if the name service switch says so. Read the hosts line in /etc/nsswitch.conf."
+  - "The Debian default is hosts: files dns. Put files back and keep dns."
+privileges: [root]

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Starts ledger-shardd with the limits tuned for this host.
+set -u
+
+# Tuned last quarter, when the service had 40 shards.
+ulimit -Sn 64
+
+exec /usr/local/lib/ledger/ledger-shardd

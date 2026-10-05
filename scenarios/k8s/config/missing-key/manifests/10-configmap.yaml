@@ -1,0 +1,9 @@
+# Owned by the platform team. Keys are lowercase by convention.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ledger-config
+  namespace: ledger
+data:
+  log_level: info
+  region: eu-west

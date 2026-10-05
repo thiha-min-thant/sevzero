@@ -1,0 +1,22 @@
+spec_version: 1
+id: linux/disk/phantom-space
+title: The space that du could not find
+description: |
+  Monitoring shows the log volume on this host gaining space steadily, yet
+  du on /var/log/ledger finds almost nothing, and the audit log that should
+  live there is missing.
+
+  The audit writer, ledger-audit, is the compliance trail and must keep
+  running: a restart drops its in-memory batch, so the service owner has
+  vetoed one. Reclaim the space and make sure new audit records land in a
+  real file again.
+track: linux
+topic: disk
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "du only counts files that still have a name. Look for space held by open files whose name is gone: lsof +L1, or the links under /proc/<pid>/fd."
+  - "The writer documents how it handles a rotated or removed log: /usr/local/lib/ledger/ledger-audit --help."
+  - "Signal it to reopen instead of restarting it, then confirm /var/log/ledger/audit.log exists and keeps growing."
+privileges: []

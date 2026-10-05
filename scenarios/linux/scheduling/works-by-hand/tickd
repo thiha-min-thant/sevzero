@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# tickd: a small job scheduler. It reads /etc/tickd/jobs.d/*.job on every
+# tick, so edits take effect without a restart. A job file holds:
+#   every=<seconds>     how often to run the job
+#   run=<command line>  executed with /bin/sh -c in a minimal environment:
+#                       PATH=/usr/bin:/bin, HOME=/var/lib/tickd
+#   path=<dirs>         optional, replaces that PATH for this job only
+# Each run appends one line to /var/log/tickd/tickd.log.
+set -u
+
+JOBS=/etc/tickd/jobs.d
+LOG=/var/log/tickd/tickd.log
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+declare -A last
+while :; do
+  now=$(date +%s)
+  for job in "$JOBS"/*.job; do
+    [ -f "$job" ] || continue
+    name=$(basename "$job" .job)
+    every=$(sed -n 's/^every=//p' "$job" | head -n1)
+    run=$(sed -n 's/^run=//p' "$job" | head -n1)
+    path=$(sed -n 's/^path=//p' "$job" | head -n1)
+    if [ -z "$every" ] || [ -z "$run" ]; then
+      continue
+    fi
+    prev=${last[$name]:-0}
+    if [ $((now - prev)) -ge "$every" ]; then
+      last[$name]=$now
+      out=$(env -i PATH="${path:-/usr/bin:/bin}" HOME=/var/lib/tickd LOGNAME="$(id -un)" /bin/sh -c "$run" 2>&1)
+      code=$?
+      printf '%s job=%s exit=%d %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$code" \
+        "$(printf '%s' "$out" | tail -n1)" >> "$LOG"
+    fi
+  done
+  sleep 2
+done

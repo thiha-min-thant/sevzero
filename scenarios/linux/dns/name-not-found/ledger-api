@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# ledger-api: connects to the ledger database by name and keeps retrying
+# until it can.
+set -u
+
+DB_HOST=ledger-db
+LOG=/var/log/ledger/api.log
+STATUS=/var/lib/ledger/status/api.status
+
+log() {
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"
+}
+
+while :; do
+  addr=$(getent hosts "$DB_HOST" | awk '{print $1; exit}')
+  if [ -n "$addr" ]; then
+    log "connected to $DB_HOST at $addr"
+    echo "ok $addr $(date +%s)" > "$STATUS"
+  else
+    log "cannot resolve $DB_HOST: Name or service not known"
+    rm -f "$STATUS"
+  fi
+  sleep 3
+done

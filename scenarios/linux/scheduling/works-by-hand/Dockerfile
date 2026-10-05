@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Environment for linux/scheduling/works-by-hand.
+FROM debian:13-slim
+
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      procps \
+      psmisc \
+      less \
+      vim-tiny \
+      nano \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
+ && mkdir -p /etc/tickd/jobs.d /var/log/tickd /var/lib/tickd /var/lib/ledger/snapshots /usr/local/lib/tickd \
+ && chown -R sev:sev /etc/tickd /var/log/tickd /var/lib/tickd /var/lib/ledger
+
+COPY --chmod=0755 tickd /usr/local/lib/tickd/tickd
+COPY --chmod=0755 ledger-snapshot /usr/local/bin/ledger-snapshot
+COPY --chown=sev:sev --chmod=0644 ledger-snapshot.job /etc/tickd/jobs.d/ledger-snapshot.job
+RUN ln -s /usr/local/lib/tickd/tickd /usr/local/bin/tickd
+
+USER sev
+WORKDIR /home/sev
+CMD ["sleep", "infinity"]

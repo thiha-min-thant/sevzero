@@ -1,0 +1,21 @@
+spec_version: 1
+id: linux/config/invisible-character
+title: The name that resolves for everyone but the worker
+description: |
+  ledger-worker on this host has stopped processing postings. Its log says
+  it cannot resolve the queue host, which is localhost. Resolving localhost
+  by hand works, of course, and nobody admits to changing anything except
+  "a quick edit of the worker settings from a laptop".
+
+  Make the worker connect again. Keep the queue host as it is and leave
+  the application alone.
+track: linux
+topic: config
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "The log says it cannot resolve a name that resolves fine by hand. Look at the bytes of the settings file, not the glyphs: cat -A /etc/ledger/worker.env."
+  - "^M at the end of a line is a carriage return, the Windows line ending. The shell makes it part of the value."
+  - "Strip them in place with sed -i 's/\\r$//' /etc/ledger/worker.env. The worker re-reads the file on its next cycle."
+privileges: []

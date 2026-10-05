@@ -1,0 +1,21 @@
+spec_version: 1
+id: linux/scheduling/works-by-hand
+title: Works when I run it
+description: |
+  The finance dashboard has shown stale numbers since the weekend. It reads
+  snapshots that ledger-snapshot is supposed to write every ten seconds
+  under /var/lib/ledger/snapshots, scheduled through tickd, the host's
+  small job scheduler. Run by hand, ledger-snapshot works every time.
+
+  Make the scheduled run work again. tickd also runs other teams' jobs, so
+  do not restart it; it picks up job changes on its own.
+track: linux
+topic: scheduling
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "tickd writes the outcome of every run to /var/log/tickd/tickd.log, including the command's last line of output."
+  - "Scheduled jobs do not get your shell's environment. Compare your PATH with what tickd gives a job: tickd --help explains it."
+  - "Use the command's full path in the job file, or give the job its own path= line."
+privileges: []

@@ -1,0 +1,13 @@
+# Set by the platform team for every tenant namespace.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ledger-compute
+  namespace: ledger
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 1Gi
+    limits.cpu: "4"
+    limits.memory: 2Gi
+    pods: "10"

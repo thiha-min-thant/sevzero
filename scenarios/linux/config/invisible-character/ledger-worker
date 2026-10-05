@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# ledger-worker: processes queued postings. It reads its settings from
+# /etc/ledger/worker.env on every cycle, so edits need no restart.
+set -u
+
+ENV_FILE=/etc/ledger/worker.env
+LOG=/var/log/ledger/worker.log
+STATUS=/var/lib/ledger/status/worker.status
+
+log() {
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"
+}
+
+while :; do
+  QUEUE_HOST=""
+  if [ -f "$ENV_FILE" ]; then
+    # shellcheck disable=SC1090
+    . "$ENV_FILE"
+  fi
+  addr=""
+  if [ -n "${QUEUE_HOST:-}" ]; then
+    addr=$(getent hosts "$QUEUE_HOST" | awk '{print $1; exit}')
+  fi
+  if [ -n "$addr" ]; then
+    log "connected to queue $QUEUE_HOST at $addr"
+    echo "ok $(date +%s)" > "$STATUS"
+  else
+    log "cannot resolve queue host \"${QUEUE_HOST:-unset}\": Name or service not known"
+    rm -f "$STATUS"
+  fi
+  sleep 3
+done

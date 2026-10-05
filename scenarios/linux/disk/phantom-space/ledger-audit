@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# ledger-audit: appends audit records for the Ledger service to
+# /var/log/ledger/audit.log and keeps the file open for performance.
+# Send SIGHUP to make it close and reopen the log, for example after the
+# file has been rotated or removed. Do not restart it during business
+# hours: the in-memory batch is lost.
+set -u
+
+LOG=/var/log/ledger/audit.log
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+  sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+umask 027
+reopen=0
+trap 'reopen=1' HUP
+
+exec 3>>"$LOG"
+seq_no=0
+while :; do
+  if [ "$reopen" -eq 1 ]; then
+    exec 3>&-
+    exec 3>>"$LOG"
+    reopen=0
+  fi
+  ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  for _ in $(seq 1 100); do
+    seq_no=$((seq_no + 1))
+    printf '%s audit seq=%d actor=svc-%02d action=posting amount=%d.%02d\n' \
+      "$ts" "$seq_no" $((RANDOM % 40)) $((RANDOM % 5000)) $((RANDOM % 100)) >&3
+  done
+  sleep 0.5
+done

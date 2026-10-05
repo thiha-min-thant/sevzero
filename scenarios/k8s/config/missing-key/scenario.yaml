@@ -1,0 +1,21 @@
+spec_version: 1
+id: k8s/config/missing-key
+title: The key that is not there
+description: |
+  After a routine redeploy, ledger-api in namespace ledger will not start.
+  The pod exists but its container never does. The ConfigMap it reads,
+  ledger-config, is owned by the platform team, who have confirmed it is
+  correct and unchanged.
+
+  Get ledger-api running with LOG_LEVEL set from the ConfigMap. Do not
+  edit the ConfigMap, and do not replace the ConfigMap reference with a
+  literal value or make it optional.
+track: k8s
+topic: config
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "A pod whose container never starts has the reason in its status and events: kubectl describe pod -n ledger."
+  - "Compare the key the Deployment asks for with the keys the ConfigMap actually has: kubectl get configmap ledger-config -n ledger -o yaml."
+  - "Fix the key name in the Deployment's env entry; the ConfigMap is right."

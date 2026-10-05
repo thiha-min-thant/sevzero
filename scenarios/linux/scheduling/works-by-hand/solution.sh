@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Reference fix: use the command's full path in the job file. tickd picks
+# the change up on its next tick.
+set -euo pipefail
+
+sed -i 's#^run=ledger-snapshot #run=/usr/local/bin/ledger-snapshot #' /etc/tickd/jobs.d/ledger-snapshot.job
+
+for _ in $(seq 1 15); do
+  if grep 'job=ledger-snapshot ' /var/log/tickd/tickd.log | tail -n1 | grep -q ' exit=0 '; then
+    exit 0
+  fi
+  sleep 1
+done
+echo "solution: the job did not succeed in time" >&2
+exit 1

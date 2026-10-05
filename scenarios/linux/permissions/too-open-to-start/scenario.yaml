@@ -1,0 +1,19 @@
+spec_version: 1
+id: linux/permissions/too-open-to-start
+title: Refusing to start
+description: |
+  Since last night's configuration push, the Ledger API on this host is
+  down. The deploy tooling reports success, the process is there, but
+  nothing listens on port 8080 and the dashboard is red.
+
+  Get the API serving again without changing the application.
+track: linux
+topic: permissions
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "The API explains itself in /var/log/ledger/api.log."
+  - "Secrets files follow the same rule as SSH keys: readable by their owner and nobody else."
+  - "chmod 600 the credentials file; the API retries on its own every few seconds."
+privileges: []

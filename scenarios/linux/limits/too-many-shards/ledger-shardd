@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# ledger-shardd: keeps every shard file open for low-latency writes.
+set -u
+
+SHARDS=/var/lib/ledger/shards
+LOG=/var/log/ledger/shardd.log
+STATUS=/var/lib/ledger/status/shardd.status
+
+log() {
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"
+}
+
+while :; do
+  total=$(find "$SHARDS" -name 'shard-*.dat' | wc -l | tr -d ' ')
+  opened=0
+  fds=()
+  for f in "$SHARDS"/shard-*.dat; do
+    if { exec {fd}<>"$f"; } 2>/dev/null; then
+      fds+=("$fd")
+      opened=$((opened + 1))
+    else
+      break
+    fi
+  done
+  if [ "$total" -gt 0 ] && [ "$opened" -eq "$total" ]; then
+    log "all $total shards open; serving"
+    echo "ok $opened/$total $(date +%s)" > "$STATUS"
+  else
+    log "cannot open shard $((opened + 1)) of $total: Too many open files (EMFILE); retrying"
+    rm -f "$STATUS"
+  fi
+  sleep 3
+  for fd in "${fds[@]}"; do
+    exec {fd}<&-
+  done
+done

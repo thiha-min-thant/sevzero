@@ -26,14 +26,28 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
+Thirteen scenarios across eleven topics, each an original incident with a
+check that only accepts a fix a reviewer would sign off on.
+
 | Scenario | Level | Time | The incident |
 |---|---|---|---|
-| `linux/process/runaway-logger` | intermediate | 20m | A telemetry agent with a stuck debug flag is filling the disk. Stop it without losing the log the review needs. |
+| `linux/process/runaway-logger` | intermediate | 20m | A telemetry agent with a stuck debug flag is filling the disk, and something keeps restarting it. Stop it without losing the log the review needs. |
+| `linux/disk/phantom-space` | intermediate | 20m | Space keeps disappearing but `du` finds nothing: a writer holds a deleted log open. Reclaim it without restarting the writer. |
+| `linux/scheduling/works-by-hand` | beginner | 15m | A scheduled job fails every time but works by hand. The scheduler's environment is not your shell's. |
+| `linux/dns/name-not-found` | intermediate | 20m | A pinned hostname in `/etc/hosts` stops resolving. The name service switch has been "simplified". Needs the `root` privilege. |
+| `linux/permissions/too-open-to-start` | beginner | 15m | An API refuses to start after a config push left its credentials file readable by everyone. |
+| `linux/config/invisible-character` | beginner | 15m | A worker cannot resolve `localhost`. A settings file edited on a laptop carries invisible characters. |
+| `linux/limits/too-many-shards` | intermediate | 20m | A daemon that keeps a file open per shard hits "Too many open files" after the shard count grew. |
 | `k8s/rbac/forbidden-settings` | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
+| `k8s/probes/healthy-but-not-ready` | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
+| `k8s/networking/no-endpoints` | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
+| `k8s/resources/over-quota` | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
+| `k8s/storage/unbound-claim` | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
+| `k8s/config/missing-key` | beginner | 15m | A container never starts because the Deployment asks the ConfigMap for a key that is not there. |
 
 `sev list` prints them; `sev check` tells you what a reviewer would reject
 (`chmod 777`, `cluster-admin`, deleting the evidence, pausing instead of
-stopping...).
+stopping, editing the application instead of the platform...).
 
 ## Prerequisites
 

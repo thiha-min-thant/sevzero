@@ -1,0 +1,19 @@
+spec_version: 1
+id: linux/limits/too-many-shards
+title: Too many open files
+description: |
+  ledger-shardd keeps one file open per ledger shard. Since the shard
+  count grew to 120 last week it never finishes starting: the log shows it
+  opening shards, giving up with "Too many open files", and trying again.
+
+  Get it serving all 120 shards. The shards stay; the daemon's code stays.
+track: linux
+topic: limits
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Too many open files means this process hit its own limit, not the system's. cat /proc/<pid>/limits shows the number it lives under."
+  - "prlimit can raise the soft limit of a running process. If you prefer a restart, first find where the low limit comes from."
+  - "Look at how the daemon is started: /usr/local/lib/ledger/start-shardd."
+privileges: []

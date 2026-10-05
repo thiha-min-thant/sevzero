@@ -1,0 +1,19 @@
+spec_version: 1
+id: k8s/resources/over-quota
+title: The Deployment with no pods
+description: |
+  The ledger-batch Deployment in namespace ledger shows 0 of 1 replicas and
+  has for an hour. There is no pod to describe, no CrashLoopBackOff,
+  nothing Pending. The namespace has a ResourceQuota that the platform
+  team sets for every tenant; it is not up for negotiation.
+
+  Get a ledger-batch pod running within the quota.
+track: k8s
+topic: resources
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "When a Deployment has no pods at all, the ReplicaSet is where the controller records why: kubectl describe rs -n ledger, or kubectl get events -n ledger."
+  - "Read the request the pod makes next to what the quota allows. Mind the units: Mi and Gi are a thousand apart."
+  - "Right-size the container's requests and limits in the Deployment; the quota stays exactly as it is."
