@@ -26,8 +26,11 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Thirteen scenarios across twelve topics, each an original incident with a
-check that only accepts a fix a reviewer would sign off on.
+Twenty scenarios across seventeen topics, each an original incident with a
+check that only accepts a fix a reviewer would sign off on. Seven of them use
+real chaos engineering tools as the fault injector (stress-ng, toxiproxy,
+libfaketime, libfiu, Chaos Mesh and chaoskube); the design is in
+[docs/chaos-engineering.md](docs/chaos-engineering.md).
 
 | Scenario | Level | Time | The incident |
 |---|---|---|---|
@@ -44,6 +47,13 @@ check that only accepts a fix a reviewer would sign off on.
 | `k8s/resources/over-quota` | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
 | `k8s/storage/unbound-claim` | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
 | `k8s/config/missing-key` | beginner | 15m | A container never starts because the Deployment asks the ConfigMap for a key that is not there. |
+| `linux/load/noisy-neighbour` | intermediate | 20m | The capacity team's soak harness kept `stress-ng` running after the test window; `ledger-api` is several times slower than its baseline. Stop the load for good without touching the API. |
+| `linux/network/toxic-upstream` | intermediate | 20m | Every settlement times out: last night's resilience drill left a latency toxic on the toxiproxy the app is configured to use. Take the toxic off; the proxy layer stays. |
+| `linux/time/three-days-behind` | intermediate | 20m | A signer rejects every token as "not yet valid" while the host clock is right. QA's time-travel kit is still preloaded into the service through the env file its supervisor sources. |
+| `linux/io/flaky-writes` | intermediate | 20m | A third of export batches fail with I/O errors on a healthy disk. The drill runbook started the exporter under libfiu's `fiu-run`, and nobody started it the normal way since. |
+| `k8s/chaos/latency-left-behind` | intermediate | 25m | Since yesterday's game day every call to `ledger-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
+| `k8s/chaos/scheduled-pod-kill` | intermediate | 25m | `ledger-api` pods are replaced every thirty seconds without crashing. A Chaos Mesh `Schedule` in another namespace spawns a `PodChaos` on a cron. |
+| `k8s/chaos/wrong-target` | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `ledger-api` pods too. Scope the tool and its permissions; it must keep running. |
 
 `sev list` prints them; `sev check` tells you what a reviewer would reject
 (`chmod 777`, `cluster-admin`, deleting the evidence, pausing instead of
@@ -118,7 +128,10 @@ environment. The full threat model is in [SECURITY.md](SECURITY.md).
 ## Writing scenarios
 
 See [spec/scenario-format.md](spec/scenario-format.md) for the file layout,
-the script contract and the environment variables, and
+the script contract and the environment variables,
+[docs/chaos-engineering.md](docs/chaos-engineering.md) for how scenarios use
+chaos engineering tools as fault injectors (which tools work under the
+sandbox, the authoring pattern, what checks must reject), and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the originality rule and the
 checklist. `sev validate` is the gate, locally and in CI.
 

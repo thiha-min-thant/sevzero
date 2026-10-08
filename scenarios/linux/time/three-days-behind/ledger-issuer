@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# ledger-issuer: mints the Ledger session token on this host. Every two
+# seconds it writes a fresh token carrying its sequence number and the time
+# it was issued, replacing the file atomically so the signer never reads a
+# half-written one.
+set -u
+
+TOKEN_DIR=/var/lib/ledger/tokens
+TOKEN=$TOKEN_DIR/current.token
+LOG=/var/log/ledger/issuer.log
+
+n=0
+while :; do
+  n=$((n + 1))
+  printf 'id=%d issued=%d\n' "$n" "$(date +%s)" > "$TOKEN_DIR/.current.token.tmp"
+  mv -f "$TOKEN_DIR/.current.token.tmp" "$TOKEN"
+  printf '%s issued id=%d\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$n" >> "$LOG"
+  sleep 2
+done

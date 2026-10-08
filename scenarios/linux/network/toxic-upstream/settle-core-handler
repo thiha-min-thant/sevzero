@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# settle-core-handler: answers one settlement request. socat starts one of
+# these per connection with the socket on stdin and stdout; it reads a single
+# "settle <id>" line and confirms it.
+set -u
+
+read -r -t 10 verb id || exit 0
+if [ "$verb" = settle ] && [ -n "${id:-}" ]; then
+  printf 'settled %s\n' "$id"
+else
+  printf 'rejected %s\n' "${verb:-empty}"
+fi

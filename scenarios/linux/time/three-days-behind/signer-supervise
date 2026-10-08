@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# signer-supervise: keeps ledger-signer alive. The signer is started through
+# signer-run, which loads its environment, and whenever it exits for any
+# reason the supervisor starts it again a second later. This is how the
+# signer is deployed on every host; nothing starts ledger-signer directly.
+set -u
+
+while :; do
+  /usr/local/lib/ledger/signer-run
+  sleep 1
+done

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# ledger-api: the posting API of the Ledger service (fictional). Once a
+# second it runs one fixed unit of request work and times it. The first
+# five units set the baseline for this instance; every later unit is
+# published as a ratio against that baseline in the status file the
+# on-call dashboard reads, written atomically so a reader never sees a
+# half line. The baseline lives only in memory: a restarted instance
+# measures a new one on whatever host it wakes up on.
+set -u
+export LC_ALL=C
+
+STATUS_DIR=/var/lib/ledger/status
+STATUS=$STATUS_DIR/api.status
+LOG=/var/log/ledger/api.log
+
+# One unit of request work, in milliseconds of wall clock.
+work_ms() {
+  local i=0 start end
+  start=$EPOCHREALTIME
+  while [ "$i" -lt 60000 ]; do i=$((i + 1)); done
+  end=$EPOCHREALTIME
+  echo $(( (${end%.*} * 1000000 + 10#${end#*.} - ${start%.*} * 1000000 - 10#${start#*.}) / 1000 ))
+}
+
+publish() {
+  printf '%s\n' "$1" > "$STATUS_DIR/.api.status.tmp"
+  mv -f "$STATUS_DIR/.api.status.tmp" "$STATUS"
+  printf '%s\n' "$1" >> "$LOG"
+}
+
+baseline=0
+unit=0
+while :; do
+  ms=$(work_ms)
+  unit=$((unit + 1))
+  if [ "$unit" -le 5 ]; then
+    if [ "$baseline" -eq 0 ] || [ "$ms" -lt "$baseline" ]; then baseline=$ms; fi
+    publish "warming unit=$unit/5 latency_ms=$ms ts=$EPOCHSECONDS"
+  else
+    tenths=$((ms * 10 / baseline))
+    publish "ok latency_ms=$ms baseline_ms=$baseline ratio=$((tenths / 10)).$((tenths % 10)) ts=$EPOCHSECONDS"
+  fi
+  sleep 1
+done

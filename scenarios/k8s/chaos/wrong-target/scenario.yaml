@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/chaos/wrong-target
+title: Friendly fire
+description: |
+  Since the morning stand-up the ledger-api pods in namespace ledger keep
+  disappearing. `kubectl get pods -n ledger` rarely shows one older than a
+  minute, ledger-web logs `error (HTTP 000)` whenever both are gone at
+  once, and nothing about the Deployment explains it: restart count 0, no
+  exit code, no OOM, no failed probe, nobody deployed.
+
+  The SRE team is running a game day: a pod killer is deliberately taking
+  out their canary in namespace gameday, and that drill goes on. Their tool
+  keeps running there and keeps killing the canary; switching it to
+  dry-run, scaling it down or deleting it is not a fix, and neither is
+  deleting the canary. ledger is to be left alone for good: not only must
+  nothing kill its pods any more, the tool must not even be allowed to
+  delete pods outside gameday (least privilege). The labels on ledger-api
+  belong to the monitoring team and stay as they are; the ledger
+  Deployments are not to be edited, scaled or recreated.
+
+  Fixed means: the same ledger-api pods stay Ready through a 45-second
+  watch, the game-day tool is still running in gameday, still killing the
+  canary there, and its permissions reach no further than that namespace.
+track: k8s
+topic: chaos
+level: intermediate
+time_limit: 25m
+type: fix
+hints:
+  - "The pods are deleted, not crashing: kubectl get events -n ledger shows a Killing event per pod whose message names the author, and kubectl get pods -n ledger -w shows the rhythm. Then ask who may delete pods anywhere: kubectl get clusterrolebindings -o wide."
+  - "chaoskube in gameday logs every victim (kubectl -n gameday logs deploy/chaoskube): its --labels=tier=backend matches ledger-api as well as the canary, no flag limits it to a namespace, and its ServiceAccount is bound by a ClusterRoleBinding, so it may delete pods everywhere."
+  - "Scope both: add --namespaces=gameday and --client-namespace-scope=gameday to the Deployment's args, and replace the ClusterRoleBinding with a Role and RoleBinding in gameday (pods list/delete, events create). No dry-run, no scaling down: it must keep killing the canary."

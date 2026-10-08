@@ -1,0 +1,13 @@
+# Two homes: the application and the SRE team's game-day namespace, where
+# their canary and their pod killer live.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ledger
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gameday
+  labels:
+    team: sre

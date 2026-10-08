@@ -1,0 +1,23 @@
+# The platform team keeps its game-day notes next to the experiments it runs.
+# Nothing in this namespace is the application's; it is theirs to keep, and
+# the one leftover experiment is the only thing a fix may remove from it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gameday-runbook
+  namespace: gameday
+  labels:
+    team: platform
+data:
+  slow-backend.md: |
+    # Game day: checkout under a slow backend
+
+    One experiment per step, each stopped by hand once the graphs are in.
+    Keep this namespace: the next drill reuses it, and the auditors ask for
+    what ran where.
+
+    1. baseline: ten minutes of normal checkout traffic, note p50 and p99
+    2. kill one ledger-api pod and watch the Service fail over
+    3. five percent packet loss on ledger-api, does checkout retry?
+    4. two seconds of delay on ledger-api, does the client budget hold?
+    5. recovery: confirm checkout is green, write up the findings

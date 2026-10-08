@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# ledger-signer: countersigns the token ledger-issuer mints on this host.
+# Every two seconds it reads the current token and checks its issue time
+# against the clock: a token is accepted when it was issued no more than
+# 30 s ahead of the signer's clock and is at most 120 s old. The verdict
+# goes to the status file the on-call dashboard reads (replaced atomically)
+# and to the signer's log.
+set -u
+
+: "${LEDGER_SIGNING_KEY:?LEDGER_SIGNING_KEY must be set}"
+: "${LEDGER_TOKEN_FILE:?LEDGER_TOKEN_FILE must be set}"
+STATUS_DIR=/var/lib/ledger/status
+STATUS=$STATUS_DIR/signer.status
+LOG=/var/log/ledger/signer.log
+AHEAD_MAX=30
+AGE_MAX=120
+
+if [ ! -r "$LEDGER_SIGNING_KEY" ]; then
+  echo "ledger-signer: signing key $LEDGER_SIGNING_KEY is not readable" >> "$LOG"
+  exit 1
+fi
+
+publish() {
+  printf '%s\n' "$1" > "$STATUS_DIR/.signer.status.tmp"
+  mv -f "$STATUS_DIR/.signer.status.tmp" "$STATUS"
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG"
+}
+
+while :; do
+  now=$(date +%s)
+  id=0
+  issued=0
+  IFS=' =' read -r _ id _ issued < "$LEDGER_TOKEN_FILE" 2>/dev/null || true
+  if [ "$issued" -gt $((now + AHEAD_MAX)) ]; then
+    verdict="reject reason=not-yet-valid ahead_s=$((issued - now))"
+  elif [ $((now - issued)) -gt "$AGE_MAX" ]; then
+    verdict="reject reason=expired age_s=$((now - issued))"
+  else
+    verdict="ok"
+  fi
+  publish "$verdict signer_clock=$now token_issued=$issued id=$id"
+  sleep 2
+done

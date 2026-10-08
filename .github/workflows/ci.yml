@@ -65,9 +65,23 @@ jobs:
             $(git ls-files 'scenarios/*/*/*/scenario.yaml')
 
   validate:
-    name: sev validate
+    name: sev validate (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Scenarios run serially inside sev, so they are sharded across runners:
+    # linux, the k8s scenarios, and the chaos k8s scenarios that each install
+    # Chaos Mesh into a fresh kind node. A scenario belongs to exactly one
+    # shard by its id, so a new one is covered without touching this file.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: linux
+            select: 'startswith("linux/")'
+          - shard: k8s
+            select: 'startswith("k8s/") and (startswith("k8s/chaos/") | not)'
+          - shard: k8s-chaos
+            select: 'startswith("k8s/chaos/")'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -75,6 +89,7 @@ jobs:
           go-version-file: go.mod
           check-latest: true
       - name: Install kind and kubectl (pinned and checksummed)
+        if: matrix.shard != 'linux'
         run: |
           curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
           echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
@@ -89,9 +104,18 @@ jobs:
       - name: Build sev
         run: go build -o bin/sev ./cmd/sev
       - name: Prove the container baseline (non-root, no capabilities, no network)
+        if: matrix.shard == 'linux'
         run: SEV_REQUIRE_DOCKER=1 go test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
-      - name: Validate every scenario
-        run: bin/sev validate --all
+      - name: Validate the scenarios of this shard
+        run: |
+          ids=$(bin/sev list --json | jq -r '.[].id | select(${{ matrix.select }})')
+          test -n "$ids"
+          echo "$ids"
+          failed=0
+          for id in $ids; do
+            bin/sev validate "$id" || failed=1
+          done
+          exit "$failed"
       - name: Nothing left behind
         if: always()
         run: |

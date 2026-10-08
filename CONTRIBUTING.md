@@ -68,6 +68,12 @@ Guidelines:
    `solution.sh` with the reference fix. The contract (stdin streaming,
    environment variables, exit codes, timeouts) is in
    [spec/scenario-format.md](spec/scenario-format.md).
+   If the fault is injected by a chaos engineering tool (stress-ng,
+   toxiproxy, libfaketime, libfiu, Chaos Mesh, chaoskube, ...), follow
+   [docs/chaos-engineering.md](docs/chaos-engineering.md): only tools in its
+   compatibility matrix work under the sandbox, the setup waits for the
+   symptom with its own deadline, and the check rejects pausing, silencing
+   or uninstalling the tool as well as routing the application around it.
 5. Make `check.sh` reject the shortcuts: loosening permissions, disabling
    what should keep running, deleting what the brief said to keep,
    granting broad RBAC, changing the application instead of the platform.

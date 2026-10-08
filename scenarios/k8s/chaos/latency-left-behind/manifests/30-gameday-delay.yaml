@@ -1,0 +1,26 @@
+# Game day, step 4, "slow backend": every packet leaving the ledger-api pods
+# waits about two seconds so we can watch checkout degrade and see whether
+# ledger-web's client budget holds. Same shape as the step-3 loss test, with
+# delay instead of loss. I will stop it by hand once we have the graphs.
+# -- platform team, game-day runbook
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: gameday-api-delay
+  namespace: gameday
+  labels:
+    drill: slow-backend
+    step: "4"
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+      - ledger
+    labelSelectors:
+      app: ledger-api
+  delay:
+    latency: 2000ms
+    jitter: 200ms
+    correlation: "0"
+  direction: to
