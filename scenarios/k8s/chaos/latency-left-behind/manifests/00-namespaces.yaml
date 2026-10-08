@@ -1,0 +1,20 @@
+# Three homes: the application, the platform team's game-day objects, and the
+# chaos tooling itself (the vendored chart expects its namespace to exist).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ledger
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gameday
+  labels:
+    team: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chaos-mesh
+  labels:
+    team: platform

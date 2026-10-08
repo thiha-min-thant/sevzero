@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# ledger-export: the batch exporter of the Ledger service (fictional).
+# Every two seconds it writes one CSV batch into /var/lib/ledger/export,
+# numbered on from the highest batch already there: a header line, twenty
+# postings and an end-of-batch marker. The loader on the far side tails
+# the directory and must never see a torn row, so every line is handed to
+# the file as one write of its own, and the batch is assembled under a
+# temporary name of its own (so two exporters never trip over each other)
+# and only renamed into place once every line has landed. A batch that
+# fails part-way, or cannot be renamed, is discarded, the failure is
+# recorded in /var/log/ledger/export.log, and the next batch is tried.
+set -u
+umask 022
+
+EXPORT=/var/lib/ledger/export
+LOG=/var/log/ledger/export.log
+INTERVAL=2
+
+log() {
+  printf '%s %s\n' "$EPOCHSECONDS" "$*" >> "$LOG" 2>/dev/null || true
+}
+
+# One line, one write. On failure the reason is left in $reason.
+put() {
+  local err
+  if err=$(printf '%s\n' "$1" | cat 2>&1 >> "$tmp"); then
+    return 0
+  fi
+  reason=${err##*: }
+  return 1
+}
+
+write_batch() {
+  local i
+  put "posting,account,amount,currency" || return 1
+  for ((i = 1; i <= 20; i++)); do
+    put "$((seq_no * 100 + i)),ACC-$((RANDOM % 900 + 100)),$((RANDOM % 5000)).$((RANDOM % 90 + 10)),EUR" || return 1
+  done
+  put "end-of-batch"
+}
+
+# Continue the numbering from whatever is already exported.
+seq_no=0
+for f in "$EXPORT"/batch-[0-9][0-9][0-9][0-9].csv; do
+  [ -e "$f" ] || continue
+  n=${f##*/batch-}
+  n=$((10#${n%.csv}))
+  if [ "$n" -gt "$seq_no" ]; then seq_no=$n; fi
+done
+log "exporter started, last batch on disk: $seq_no"
+
+while :; do
+  seq_no=$((seq_no + 1))
+  name=$(printf 'batch-%04d.csv' "$seq_no")
+  tmp="$EXPORT/.$name.$$.part"
+  reason="unknown"
+  rm -f "$tmp"
+  if write_batch && mv -f "$tmp" "$EXPORT/$name"; then
+    log "batch=$seq_no ok"
+  else
+    rm -f "$tmp"
+    log "batch=$seq_no FAIL: write failed: $reason"
+  fi
+  sleep "$INTERVAL"
+done

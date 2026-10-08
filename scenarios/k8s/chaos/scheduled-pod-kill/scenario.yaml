@@ -1,0 +1,34 @@
+spec_version: 1
+id: k8s/chaos/scheduled-pod-kill
+title: Thirty seconds to live
+description: |
+  Noticed at the morning stand-up: the ledger-api pods in namespace ledger
+  refuse to grow old. `kubectl get pods -n ledger` always shows a pod that
+  is under a minute old, ledger-web logs the odd `error (HTTP 000)` in step
+  with it, and nothing explains it: the ledger-api Deployment is exactly
+  what was shipped, nobody deployed, the containers do not crash (restart
+  count 0, no exit code, no OOM) and the node is healthy.
+
+  The platform team runs Chaos Mesh in this cluster for game days, and
+  yesterday was one. Chaos Mesh stays installed and healthy, and so does
+  the namespace they drill in; only yesterday's leftover is yours to deal
+  with.
+
+  Make the churn stop for good: find what keeps taking the pods out and
+  remove it. Switching it off, muting it, or deleting only its latest
+  by-product leaves the drill armed and does not count. The ledger-api and
+  ledger-web Deployments are not to be edited, scaled or relabelled, and do
+  not add a PodDisruptionBudget or any other guard around the pods.
+
+  Fixed means: nothing anywhere in the cluster still aims at ledger, the
+  same ledger-api pods stay Ready through a 45-second watch, and the
+  platform team could run the next game day without reinstalling anything.
+track: k8s
+topic: chaos
+level: intermediate
+time_limit: 25m
+type: fix
+hints:
+  - "The pods are deleted, not crashing: kubectl get events -n ledger shows SuccessfulCreate every half minute with no crash or probe failure in between, and kubectl get pods -n ledger -w shows the rhythm. Nothing inside ledger does this; think about what the game day left behind."
+  - "Chaos Mesh's objects are custom resources: kubectl get schedule,podchaos -A. A Schedule in another namespace spawns a fresh PodChaos on a cron; kubectl describe it to read the cron expression and the selector that lands on ledger."
+  - "Delete the Schedule itself with kubectl; its PodChaos children are owned by it and go with it. Pausing it or deleting only a child leaves the game day armed, and Chaos Mesh in chaos-mesh stays exactly as it is."

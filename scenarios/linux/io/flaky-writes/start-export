@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# start-export: how ops start the Ledger batch exporter on this host.
+# Detached in its own session, no terminal, everything it prints goes to
+# the export log. Run it once; it keeps going until it is stopped.
+set -euo pipefail
+umask 022
+
+setsid /usr/local/lib/ledger/ledger-export </dev/null >>/var/log/ledger/export.log 2>&1 &

@@ -1,0 +1,100 @@
+# Game day, SRE team: "canary under fire".
+# chaoskube takes out one canary pod every ten seconds for as long as the
+# drill runs, so we can watch the canary's replacement come up and the
+# dashboards count it (chaoskube_pods_deleted_total on :8080/metrics).
+# The canary is the only thing tagged tier=backend in our namespace, so the
+# label selector is all the targeting we need. Permissions are the ones
+# from the upstream example manifest. Dry-run is off: we validated the
+# selector on Tuesday.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chaoskube
+  namespace: gameday
+  labels:
+    app: chaoskube
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chaoskube
+  labels:
+    app: chaoskube
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: chaoskube
+  labels:
+    app: chaoskube
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: chaoskube
+subjects:
+  - kind: ServiceAccount
+    name: chaoskube
+    namespace: gameday
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chaoskube
+  namespace: gameday
+  labels:
+    app: chaoskube
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chaoskube
+  template:
+    metadata:
+      labels:
+        app: chaoskube
+    spec:
+      serviceAccountName: chaoskube
+      securityContext:
+        # The image runs as nobody (uid 65534); say so explicitly so the
+        # kubelet can verify runAsNonRoot.
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: chaoskube
+          image: ghcr.io/linki/chaoskube:v0.39.1@sha256:b5b90f17ba68d7165fe535cf5d645c6ce0ef5f2f1927091ac27a257a0713eaa5
+          args:
+            - --interval=10s
+            - --labels=tier=backend
+            - --no-dry-run
+            - --metrics-address=:8080
+            - --log-format=text
+          ports:
+            - name: metrics
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,24 @@
+# Game day, platform team.
+# Rolling kills on ledger-api for the resilience drill: one pod every half
+# minute, no grace, so the on-call sees the churn in the dashboards and we
+# can watch the Service re-route. Lives in our gameday namespace, aims at
+# ledger. TODO delete after the drill.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: gameday-api-kill
+  namespace: gameday
+spec:
+  schedule: "@every 30s"
+  type: PodChaos
+  historyLimit: 3
+  concurrencyPolicy: Forbid
+  podChaos:
+    action: pod-kill
+    mode: one
+    gracePeriod: 0
+    selector:
+      namespaces:
+        - ledger
+      labelSelectors:
+        app: ledger-api

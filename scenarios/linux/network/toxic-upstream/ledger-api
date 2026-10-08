@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# ledger-api: settles one batch every two seconds against settle-core and
+# records how each settlement went. SETTLE_ADDR is the settlement endpoint
+# this host was provisioned with; what sits behind it belongs to the
+# resilience team and is not this service's business.
+set -u
+
+SETTLE_ADDR=${SETTLE_ADDR:-127.0.0.1:7001}
+LOG=/var/log/ledger/api.log
+STATUS=/var/lib/ledger/status/api.status
+TIMEOUT_MS=2000
+
+log() {
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"
+}
+
+# The status file is replaced atomically so a reader never sees a half line.
+status() {
+  printf '%s ts=%s\n' "$*" "$(date +%s)" > "$STATUS.tmp" && mv -f "$STATUS.tmp" "$STATUS"
+}
+
+# One settlement round trip in a bash of its own, so connect, send and reply
+# together are bounded by a single timeout. Exit 2 means it never connected,
+# 4 that the peer hung up without answering.
+settle() {
+  # shellcheck disable=SC2016  # the inner bash expands these, not this one
+  timeout "$((TIMEOUT_MS / 1000))" bash -c '
+    exec 3<>"/dev/tcp/$1/$2" || exit 2
+    printf "settle %s\n" "$3" >&3
+    IFS= read -r -t 2 reply <&3 || exit $(( $? > 128 ? 3 : 4 ))
+    printf "%s" "$reply"
+  ' settle-client "${SETTLE_ADDR%:*}" "${SETTLE_ADDR##*:}" "$1"
+}
+
+seq_no=0
+while :; do
+  seq_no=$((seq_no + 1))
+  t0=${EPOCHREALTIME/./}
+  reply=$(settle "$seq_no")
+  rc=$?
+  ms=$(( (${EPOCHREALTIME/./} - t0) / 1000 ))
+  if [ "$rc" -eq 0 ] && [ "$reply" = "settled $seq_no" ]; then
+    log "settle seq=$seq_no ok latency_ms=$ms"
+    status "ok seq=$seq_no latency_ms=$ms"
+  elif [ "$rc" -eq 2 ]; then
+    log "settle seq=$seq_no connect to $SETTLE_ADDR failed"
+    status "error seq=$seq_no"
+  elif [ "$rc" -eq 4 ]; then
+    log "settle seq=$seq_no no reply, connection closed by $SETTLE_ADDR"
+    status "error seq=$seq_no"
+  else
+    log "settle seq=$seq_no timeout after ${TIMEOUT_MS}ms"
+    status "timeout seq=$seq_no"
+  fi
+  sleep 2
+done

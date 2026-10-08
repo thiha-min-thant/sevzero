@@ -1,0 +1,51 @@
+# Game day, SRE team: the canary. Two replicas of the same backend image the
+# real services run, in our own namespace, labelled like a backend so the
+# dashboards treat it as one. This is what the pod killer is for.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canary
+  namespace: gameday
+  labels:
+    app: canary
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: canary
+  template:
+    metadata:
+      labels:
+        app: canary
+        tier: backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: canary
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          args: ["netexec", "--http-port=8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

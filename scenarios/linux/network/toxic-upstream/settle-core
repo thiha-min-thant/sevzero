@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# settle-core: the settlement service, bound to loopback only. Every client on
+# this host reaches it through the proxy layer the resilience team runs in
+# front of it, never directly.
+set -u
+
+exec socat TCP-LISTEN:7101,bind=127.0.0.1,reuseaddr,fork \
+  EXEC:/usr/local/lib/settle/settle-core-handler

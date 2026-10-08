@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ledger-soak: the capacity team's soak runner. It holds a steady synthetic
+# load on the host with stress-ng for the whole of a booked test window.
+# Stressors have crashed mid-window before, which spoiled a week of
+# numbers, so the runner relaunches the load a couple of seconds after
+# stress-ng exits for any reason. Owned by the capacity team; the load
+# profile below is the one agreed for this host class.
+set -u
+
+PROFILE=(--cpu 6 --vm 1 --vm-bytes 96M --vm-keep --cache-size 4M)
+
+while :; do
+  stress-ng "${PROFILE[@]}" --timeout 0 --quiet
+  sleep 2
+done

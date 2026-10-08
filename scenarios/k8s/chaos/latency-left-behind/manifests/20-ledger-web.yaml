@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-web
+  namespace: ledger
+  labels:
+    app: ledger-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-web
+  template:
+    metadata:
+      labels:
+        app: ledger-web
+        tier: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              # Checkout's latency probe: one call to ledger-api every 5 s.
+              # ok below one second, slow from one second up, unreachable
+              # when curl gives up after five.
+              url=http://ledger-api.ledger.svc.cluster.local:8080/hostname
+              while true; do
+                if t=$(curl -s -o /dev/null -w '%{time_total}' --max-time 5 "$url"); then
+                  ms=$(echo "$t" | awk '{ printf "%d", $1 * 1000 }')
+                  if [ "$ms" -lt 1000 ]; then
+                    echo "$(date -u +%FT%TZ) ok ${ms}ms"
+                  else
+                    echo "$(date -u +%FT%TZ) slow ${ms}ms"
+                  fi
+                else
+                  echo "$(date -u +%FT%TZ) unreachable"
+                fi
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

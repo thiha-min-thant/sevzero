@@ -1,0 +1,34 @@
+spec_version: 1
+id: linux/time/three-days-behind
+title: Three days behind
+description: |
+  Since this morning ledger-signer on this host rejects every token that
+  ledger-issuer mints right next to it. /var/log/ledger/signer.log repeats
+  "reject reason=not-yet-valid ahead_s=259200", and the dashboard, which
+  reads /var/lib/ledger/status/signer.status, has been red for hours. The
+  host clock is right, NTP is healthy, and the issuer's tokens carry the
+  correct issue time.
+
+  QA had this host last week for their token-expiry suite (ticket QA-2291).
+  Their time-travel kit, libfaketime, is installed here on purpose and
+  stays: they are back with the next release.
+
+  Make the signer agree with the host clock and sign again. It must keep
+  running the way it is deployed: under its supervisor, signer-supervise,
+  which stays up throughout; a signer started by hand does not count.
+  ledger-issuer is not to be touched or restarted, and nothing of QA's kit
+  may be removed. The signer's configuration stays as deployed: the
+  service's own file in /etc/ledger, writable by sev alone, not a link to
+  somewhere else. Fixed means consecutive "ok" verdicts in the status file
+  whose signer_clock matches date on the host, with nothing left behind
+  that would put the signer back in the past the next time it restarts.
+track: linux
+topic: time
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "The host clock is fine, so ask which clock the signer sees. Compare signer_clock= in /var/lib/ledger/status/signer.status with date +%s on the host: a process can live on a different clock than the machine it runs on."
+  - "A process wears its environment: ps eww -p <pid> of ledger-signer, or /proc/<pid>/environ and /proc/<pid>/maps. A preloaded library and a FAKETIME variable are QA's kit at work (try faketime -f -3d date), inherited from whatever signer-run sources."
+  - "Take QA's lines out of the file signer-run sources, then end the signer itself, not its supervisor: kill the ledger-signer pid shown under signer-supervise in ps -ef --forest (or pkill -f '/ledger-signer$'); the supervisor starts a clean one from the fixed file. Leave the issuer and the kit alone."
+privileges: []
