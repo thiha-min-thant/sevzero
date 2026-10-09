@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# ledger-admin request handler: one HTTP request on stdin, one response on
+# stdout. The access header is checked against admin_key in the config.
+set -u
+
+CONF=/etc/ledger-admin/admin.conf
+key=$(sed -n 's/^admin_key *= *//p' "$CONF")
+
+respond() {
+  printf 'HTTP/1.1 %s\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s' "$1" "${#2}" "$2"
+}
+
+read -r method path _ || exit 0
+auth=""
+while IFS= read -r line; do
+  line=${line%$'\r'}
+  [ -z "$line" ] && break
+  case "$line" in
+    [Xx]-[Ll]edger-[Aa]dmin-[Kk]ey:*) auth=${line#*:}; auth=${auth# } ;;
+  esac
+done
+
+if [ "$method" != "GET" ]; then
+  respond "405 Method Not Allowed" "GET only"$'\n'
+  exit 0
+fi
+case "$path" in
+  /healthz)
+    respond "200 OK" "ok"$'\n'
+    ;;
+  /receipt)
+    if [ -z "$auth" ] || [ "$auth" != "$key" ]; then
+      respond "403 Forbidden" "X-Ledger-Admin-Key missing or wrong"$'\n'
+      exit 0
+    fi
+    receipt=$(printf '%s' "${LEDGER_ADMIN_RECEIPT:-}" | base64 -d 2>/dev/null || true)
+    respond "200 OK" "settlement receipt, batches 0001-0120 accepted"$'\n'"receipt-id=$receipt"$'\n'
+    ;;
+  *)
+    respond "404 Not Found" "paths: /healthz /receipt"$'\n'
+    ;;
+esac

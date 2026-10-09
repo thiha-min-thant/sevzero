@@ -1,0 +1,22 @@
+spec_version: 1
+id: linux/network/port-nobody-wrote-down
+title: The port nobody wrote down
+description: |
+  ledger-admin runs a maintenance endpoint on this host, loopback only,
+  for the on-call to pull the settlement receipt the audit team asks for
+  every morning. The port is chosen when the service starts, and the
+  runbook page that recorded today's port and the access header did not
+  survive the wiki migration.
+
+  Pull the receipt: its receipt-id is the flag. The endpoint stays up and
+  the key file stays as it is; the audit team pulls again at noon.
+track: linux
+topic: network
+level: intermediate
+time_limit: 20m
+type: ctf
+hints:
+  - "Something is listening on loopback. ss -ltnp shows the port and the process that owns it; so does /proc/net/tcp, with the port in hex."
+  - "The listener's command line names the handler it runs per connection; the handler names the config file it reads the access header from."
+  - "curl -H 'X-Ledger-Admin-Key: <key>' http://127.0.0.1:<port>/receipt"
+privileges: []
