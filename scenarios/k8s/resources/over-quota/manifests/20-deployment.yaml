@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-batch
+  name: phoenix-batch
   namespace: ledger
   labels:
-    app: ledger-batch
+    app: phoenix-batch
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-batch
+      app: phoenix-batch
   template:
     metadata:
       labels:
-        app: ledger-batch
+        app: phoenix-batch
     spec:
       securityContext:
         runAsNonRoot: true

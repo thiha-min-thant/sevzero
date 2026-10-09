@@ -2,12 +2,12 @@ spec_version: 1
 id: k8s/resources/over-quota
 title: The Deployment with no pods
 description: |
-  The ledger-batch Deployment in namespace ledger shows 0 of 1 replicas and
+  The phoenix-batch Deployment in namespace ledger shows 0 of 1 replicas and
   has for an hour. There is no pod to describe, no CrashLoopBackOff,
   nothing Pending. The namespace has a ResourceQuota that the platform
   team sets for every tenant; it is not up for negotiation.
 
-  Get a ledger-batch pod running within the quota.
+  Get a phoenix-batch pod running within the quota.
 track: k8s
 topic: resources
 level: intermediate

@@ -18,24 +18,24 @@ if [ "$req_mem" != "1Gi" ] || [ "$lim_mem" != "2Gi" ] || [ "$pods" != "10" ]; th
   say_fail "the namespace quota was changed or removed; it is not yours to change"
 fi
 
-replicas=$(kubectl -n "$NS" get deploy ledger-batch -o jsonpath='{.spec.replicas}' 2>/dev/null)
+replicas=$(kubectl -n "$NS" get deploy phoenix-batch -o jsonpath='{.spec.replicas}' 2>/dev/null)
 if [ "${replicas:-0}" -lt 1 ]; then
-  say_fail "ledger-batch was scaled to zero; it has to run"
+  say_fail "phoenix-batch was scaled to zero; it has to run"
 fi
 
 available=""
 for _ in $(seq 1 10); do
-  available=$(kubectl -n "$NS" get deploy ledger-batch -o jsonpath='{.status.availableReplicas}' 2>/dev/null)
+  available=$(kubectl -n "$NS" get deploy phoenix-batch -o jsonpath='{.status.availableReplicas}' 2>/dev/null)
   if [ "${available:-0}" -ge 1 ]; then
     break
   fi
   sleep 2
 done
 if [ "${available:-0}" -lt 1 ]; then
-  say_fail "ledger-batch still has no available pod"
+  say_fail "phoenix-batch still has no available pod"
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: ledger-batch runs within the namespace quota"
+echo "PASS: phoenix-batch runs within the namespace quota"
