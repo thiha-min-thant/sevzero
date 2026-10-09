@@ -1,9 +1,11 @@
 # sevzero
 
-A local-first lab for practising Linux and Kubernetes troubleshooting, built
-for SRE, platform and DevOps interview preparation. You get a deliberately
-broken environment, a shell, a clock, and a grader that only accepts fixes
-you could defend in a code review.
+A local-first chaos engineering lab for Linux and Kubernetes. Real chaos
+tools (stress-ng, toxiproxy, libfaketime, libfiu, Chaos Mesh, chaoskube)
+break a deliberately isolated environment; you get a shell, a clock, and a
+grader that only accepts fixes you could defend in a code review. The same
+scenarios double as practice for SRE, platform and DevOps interviews and for
+hands-on exams.
 
 ```
 $ sev start runaway-logger
@@ -27,9 +29,12 @@ Everything is local; nothing phones home.
 ## Scenarios
 
 Twenty scenarios across seventeen topics, each an original incident with a
-check that only accepts a fix a reviewer would sign off on. Seven of them use
-real chaos engineering tools as the fault injector (stress-ng, toxiproxy,
-libfaketime, libfiu, Chaos Mesh and chaoskube); the design is in
+check that only accepts a fix a reviewer would sign off on. Seven put the
+chaos tooling itself at the centre of the incident (stress-ng, toxiproxy,
+libfaketime, libfiu, Chaos Mesh and chaoskube): the experiment that was
+left running, the pod killer aimed at the wrong namespace, the fault
+injector that never came off. The others are the classic failures those
+tools are used to rehearse. The design is in
 [docs/chaos-engineering.md](docs/chaos-engineering.md).
 
 | Scenario | Level | Time | The incident |
