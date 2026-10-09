@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ledger-reconcile (fictional): replays last night's settlement batches and
+# waits for the partner's acknowledgement of each. It keeps its checkpoint
+# file open for the whole run: the first line is the run's resume token,
+# written by whoever started the run; every line after is progress.
+set -u
+
+CHECKPOINT=/var/lib/ledger-reconcile/run/checkpoint
+STATUS=/var/lib/ledger-reconcile/status/ledger-reconcile.status
+LOG=/var/log/ledger-reconcile/ledger-reconcile.log
+
+# Append mode: progress goes after the token line, never over it.
+exec 7>>"$CHECKPOINT"
+batch=41
+while :; do
+  now=$(date +%s)
+  printf 'batch %04d sent, waiting for partner ack (ts=%s)\n' "$batch" "$now" >&7
+  printf 'waiting batch=%04d partner-ack=pending ts=%s\n' "$batch" "$now" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  printf '%s batch %04d: no acknowledgement yet, holding\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$batch" >> "$LOG"
+  sleep 5
+done

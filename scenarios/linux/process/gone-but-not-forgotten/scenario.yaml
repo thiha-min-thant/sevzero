@@ -1,0 +1,24 @@
+spec_version: 1
+id: linux/process/gone-but-not-forgotten
+title: Gone but not forgotten
+description: |
+  Last night's settlement replay, ledger-reconcile, is stuck halfway: the
+  partner bank never acknowledged batch 0041 and the run is waiting for
+  it. To re-request the acknowledgement the partner wants the run's
+  resume token. The token is written exactly once, on the first line of
+  the run's checkpoint file, and this morning's cleanup job removed that
+  file by mistake.
+
+  Recover the resume token: it is the flag. The run itself must keep
+  going exactly as it is. A restart starts a new run with a new token,
+  and the partner would reject it.
+track: linux
+topic: process
+level: intermediate
+time_limit: 20m
+type: ctf
+hints:
+  - "The run is a process. Find it (ps -ef --forest, pgrep -f ledger-reconcile) and look at what it holds open: ls -l /proc/<pid>/fd."
+  - "A file deleted while a process still has it open is not gone. The descriptor link in /proc says '(deleted)' and still reads."
+  - "cat /proc/<pid>/fd/<n> for the deleted checkpoint; the token is on its first line. Leave the process alone."
+privileges: []
