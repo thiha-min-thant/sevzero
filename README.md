@@ -28,8 +28,13 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Twenty scenarios across seventeen topics, each an original incident with a
-check that only accepts a fix a reviewer would sign off on. Scenarios are
+Twenty-three scenarios across seventeen topics, each an original incident
+with a check that only accepts a fix a reviewer would sign off on. Three
+are capture-the-flag scenarios: the flag sits where an investigation leads
+(a deleted file a process still holds open, a loopback listener nobody
+wrote down, a value a container snapshotted before it was rotated) and is
+submitted with `sev check --flag`; the check still grades what had to stay
+intact. Scenarios are
 filed by failure domain, never by tool; wherever the fault is something a
 chaos tool injects (latency, lost packets, killed pods, CPU and memory
 pressure, clock skew, failing writes) the scenario uses the real tool:
@@ -46,6 +51,8 @@ The design is in [docs/chaos-engineering.md](docs/chaos-engineering.md).
 | `linux/permissions/too-open-to-start` | beginner | 15m | An API refuses to start after a config push left its credentials file readable by everyone. |
 | `linux/config/invisible-character` | beginner | 15m | A worker cannot resolve `localhost`. A settings file edited on a laptop carries invisible characters. |
 | `linux/limits/too-many-shards` | intermediate | 20m | A daemon that keeps a file open per shard hits "Too many open files" after the shard count grew. |
+| `linux/process/gone-but-not-forgotten` | intermediate | 20m | CTF. A settlement replay is waiting on the partner; its single-use resume token was on the first line of a checkpoint file the cleanup job deleted. The run still holds it open. Recover the token without touching the run. |
+| `linux/network/port-nobody-wrote-down` | intermediate | 20m | CTF. A maintenance endpoint listens on loopback on a port chosen at start, behind a header whose key is in a config file; the runbook page is gone. Pull the receipt and leave the endpoint up. |
 | `k8s/rbac/forbidden-settings` | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
 | `k8s/probes/healthy-but-not-ready` | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/networking/no-endpoints` | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
@@ -58,6 +65,7 @@ The design is in [docs/chaos-engineering.md](docs/chaos-engineering.md).
 | `linux/io/flaky-writes` | intermediate | 20m | A third of export batches fail with I/O errors on a healthy disk. The drill runbook started the exporter under libfiu's `fiu-run`, and nobody started it the normal way since. |
 | `k8s/networking/latency-left-behind` | intermediate | 25m | Since yesterday's game day every call to `ledger-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/workloads/scheduled-pod-kill` | intermediate | 25m | `ledger-api` pods are replaced every thirty seconds without crashing. A Chaos Mesh `Schedule` in another namespace spawns a `PodChaos` on a cron. |
+| `k8s/config/stale-environment` | intermediate | 20m | CTF. The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
 | `k8s/rbac/wrong-target` | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `ledger-api` pods too. Scope the tool and its permissions; it must keep running. |
 
 `sev list` prints them; `sev check` tells you what a reviewer would reject
@@ -99,7 +107,7 @@ copy of the `scenarios` directory.
 | `sev list [--json]` | Scenarios available, and your active sessions. |
 | `sev start <scenario> [--no-shell] [--yes]` | Print the brief and the sandbox baseline, build the environment, break it, open a shell. Extra privileges a scenario declares are shown and must be confirmed. |
 | `sev shell` | Re-attach to the running session. |
-| `sev check` | Grade the fix. Exit 0 passed, 1 not yet, 2 could not check. |
+| `sev check [--flag sev{...}]` | Grade the fix, or the flag in a capture-the-flag scenario. Exit 0 passed, 1 not yet, 2 could not check. |
 | `sev hint [--all]` | Reveal the next hint (counted in your run record). |
 | `sev stop [--all]` | Tear the environment down. |
 | `sev validate <scenario> \| --all [--keep]` | Prove a scenario works: start, check must fail, solution must pass, stop. |
@@ -144,7 +152,7 @@ checklist. `sev validate` is the gate, locally and in CI.
 
 - AI agents: a scenario generator, a tutor, a reviewer that reads the
   transcript, and a solver to validate difficulty.
-- `ctf` and `guided` scenario types (the schema already allows them).
+- The `guided` scenario type (the schema already allows it).
 - A VM runtime for kernel, boot and storage scenarios.
 
 ## License
