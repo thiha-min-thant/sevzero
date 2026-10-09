@@ -5,7 +5,7 @@
 #
 # Rejects:
 #   - a flag from another session, or none
-#   - killing, restarting (nonce replayed or not) or SIGSTOPping the run
+#   - killing, restarting (token replayed or not) or SIGSTOPping the run
 #   - a run that no longer holds the deleted checkpoint open (the evidence)
 set -uo pipefail
 
@@ -23,6 +23,17 @@ flag_of() {
   fi
   printf 'sev{%s}' "${digest:0:16}"
 }
+# A ctf environment must never hold the nonce itself: the flag derives from
+# it. Identity markers use this one-way token instead.
+instance_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:instance' "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:instance' "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest:0:32}"
+}
 
 fail=0
 say_fail() {
@@ -37,14 +48,14 @@ elif [ "$SEV_FLAG" != "$(flag_of)" ]; then
   say_fail "that is not this run's resume token"
 fi
 
-# 2. The run is the original one: nonce in its environment (replayable)
+# 2. The run is the original one: instance token in its environment (replayable)
 #    paired with a start within seconds of PID 1 (not forgeable).
 start_ticks() { awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/null; }
 tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 orig=""
 for p in $(pgrep -f /usr/local/lib/ledger-reconcile/ledger-reconcile || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_RECONCILE_INSTANCE=$SEV_NONCE"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_RECONCILE_INSTANCE=$(instance_of)"; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       orig=$p

@@ -19,10 +19,21 @@ flag_of() {
   fi
   printf 'sev{%s}' "${digest:0:16}"
 }
+# A ctf environment must never hold the nonce itself: the flag derives from
+# it. Identity markers use this one-way token instead.
+instance_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:instance' "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:instance' "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest:0:32}"
+}
 
 printf 'resume-token=%s\nrun started %s, 120 batches to replay\n' "$(flag_of)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$CHECKPOINT"
 
-LEDGER_RECONCILE_INSTANCE="$SEV_NONCE" setsid nohup /usr/local/lib/ledger-reconcile/ledger-reconcile </dev/null >/dev/null 2>&1 &
+env -u SEV_NONCE -u SEV_SESSION_ID LEDGER_RECONCILE_INSTANCE="$(instance_of)" setsid nohup /usr/local/lib/ledger-reconcile/ledger-reconcile </dev/null >/dev/null 2>&1 &
 
 # Wait until the run holds the checkpoint open, then remove the file.
 pid=""

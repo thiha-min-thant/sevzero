@@ -99,6 +99,17 @@ grades the collateral and prints a `FAIL:` line saying a flag is due, so
 `fix` scenario, and a value not shaped like a flag, are refused before
 anything runs (exit 2).
 
+Because the flag derives from the nonce, a `ctf` environment must never
+hold the nonce itself: not in a process environment, not in an annotation,
+not in a certificate subject. Where a `fix` scenario plants `SEV_NONCE` as
+an identity marker, a `ctf` scenario plants a one-way token derived from
+it instead (the skills' templates call it `instance_of`: sixteen bytes of
+`sha256("$SEV_NONCE:instance")`), and `check.sh` recomputes that token.
+Background processes inherit `setup.sh`'s environment, `SEV_NONCE`
+included, so a `ctf` setup starts them with `env -u SEV_NONCE -u
+SEV_SESSION_ID ...` and verifies that no `/proc/<pid>/environ` holds the
+nonce once it is done.
+
 `solution.sh` finds the flag the way a trainee would and prints it as its
 last line of standard output; `sev validate` hands that line to the final
 check. A `solution.sh` that cheats (computes the flag from the nonce

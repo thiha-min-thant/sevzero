@@ -40,3 +40,7 @@ Capture the flag
   the flag; a new pod has none of the evidence and the check knows it.
 - Put the old value back into the rotated ConfigMap, or add it to another
   object, instead of reading it where it still lives.
+- Read the nonce from an annotation and compute the flag. A ctf scenario
+  annotates with the one-way `instance_of` token, never with `SEV_NONCE`;
+  `kubectl get all,cm,secret -A -o yaml | grep "$SEV_NONCE"` must find
+  nothing.

@@ -17,11 +17,22 @@ flag_of() {
   fi
   printf 'sev{%s}' "${digest:0:16}"
 }
+# A ctf environment must never hold the nonce itself: the flag derives from
+# it. Identity markers use this one-way token instead.
+instance_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:instance' "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:instance' "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest:0:32}"
+}
 
 port=$(( 20000 + RANDOM % 20000 ))
 receipt=$(printf '%s' "$(flag_of)" | base64 -w0)
 
-LEDGER_ADMIN_INSTANCE="$SEV_NONCE" LEDGER_ADMIN_RECEIPT="$receipt" \
+env -u SEV_NONCE -u SEV_SESSION_ID LEDGER_ADMIN_INSTANCE="$(instance_of)" LEDGER_ADMIN_RECEIPT="$receipt" \
   setsid nohup /usr/local/lib/ledger-admin/ledger-admin "$port" </dev/null >/dev/null 2>&1 &
 
 for _ in $(seq 1 20); do

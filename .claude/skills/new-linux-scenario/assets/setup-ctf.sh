@@ -20,15 +20,28 @@ flag_of() {
   fi
   printf 'sev{%s}' "${digest:0:16}"
 }
+# A ctf environment must never hold the nonce itself: the flag derives from
+# it. Identity markers use this one-way token instead.
+instance_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:instance' "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:instance' "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest:0:32}"
+}
 FLAG=$(flag_of)
 
 # TODO: put the flag where only the investigation finds it. Never leave it
 #       in a file the trainee can grep for: `grep -r 'sev{' /` must come
 #       up empty once setup is done.
 
-# The nonce rides on the original process so check.sh can tell it from a
-# restart. Fully detached: new session, no stdio.
-__SVC_ENV__="$SEV_NONCE" setsid nohup /usr/local/lib/__SVC__/__SVC__ </dev/null >/dev/null 2>&1 &
+# Background processes inherit this script's environment, SEV_NONCE included,
+# so they are started with env -u: the nonce must not be readable from
+# /proc/<pid>/environ. The instance token (never the nonce) rides on the original process so
+# check.sh can tell it from a restart. Fully detached: new session, no stdio.
+env -u SEV_NONCE -u SEV_SESSION_ID __SVC_ENV__="$(instance_of)" setsid nohup /usr/local/lib/__SVC__/__SVC__ </dev/null >/dev/null 2>&1 &
 
 # Wait for the state the trainee will meet. Bounded: 30 tries of 2 s.
 for _ in $(seq 1 30); do

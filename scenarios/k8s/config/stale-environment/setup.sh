@@ -39,6 +39,17 @@ flag_of() {
   fi
   printf 'sev{%s}' "${digest:0:16}"
 }
+# A ctf environment must never hold the nonce itself: the flag derives from
+# it. Identity markers use this one-way token instead.
+instance_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:instance' "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:instance' "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest:0:32}"
+}
 FLAG=$(flag_of)
 
 # The ConfigMap first, with the previous token, so the pod starts with it.
@@ -47,9 +58,9 @@ k apply -f manifests/10-configmap.yaml >/dev/null || die "could not apply the Co
 k -n "$NS" patch configmap ledger-config --type=merge -p "{\"data\":{\"SETTLEMENT_BATCH_TOKEN\":\"$FLAG\"}}" >/dev/null \
   || die "could not set the previous token"
 k apply -f manifests/20-ledger-api.yaml >/dev/null || die "could not apply the Deployment"
-# The nonce on the Deployment lets check.sh tell the deployed object from a
+# The instance token (never the nonce) on the Deployment lets check.sh tell the deployed object from a
 # recreated look-alike; this is its only update, so metadata.generation is 2.
-k -n "$NS" annotate deploy ledger-api "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+k -n "$NS" annotate deploy ledger-api "ledger.internal/instance=$(instance_of)" --overwrite >/dev/null \
   || die "could not tag the Deployment"
 kubectl -n "$NS" rollout status deploy/ledger-api --timeout="$(budget 120)s" >/dev/null || die "ledger-api did not roll out"
 mark "ledger-api running with the previous token"

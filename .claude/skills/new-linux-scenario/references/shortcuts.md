@@ -33,11 +33,14 @@ Capture the flag
 - Kill, restart or `SIGSTOP` the process that carried the flag after
   reading it; delete or truncate the file it was read from when the brief
   said to keep it.
-- Read `SEV_NONCE` from a running check's `/proc/<pid>/environ` and
-  compute the flag. A race the baseline cannot close (same uid); the
-  check's window is seconds, and the spec says the flag derives from the
-  nonce, so do not make a scenario whose only secret is the nonce: pair
-  the capture with evidence that must stay intact.
+- Read the nonce and compute the flag. The environment must therefore
+  never hold the nonce: identity markers in a ctf scenario are the
+  one-way `instance_of` token, and no certificate subject, file or
+  annotation carries `SEV_NONCE`. Check with `grep -r "$SEV_NONCE" /`
+  from a check-like exec. What remains is the race on a running check's
+  `/proc/<pid>/environ` (same uid, a window of seconds), which the
+  baseline cannot close; pair every capture with evidence that must stay
+  intact.
 
 Evidence and collateral
 - Delete, truncate or replace the log or the oldest data the brief said

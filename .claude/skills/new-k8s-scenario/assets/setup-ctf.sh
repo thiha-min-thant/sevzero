@@ -42,6 +42,17 @@ flag_of() {
   fi
   printf 'sev{%s}' "${digest:0:16}"
 }
+# A ctf environment must never hold the nonce itself: the flag derives from
+# it. Identity markers use this one-way token instead.
+instance_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:instance' "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:instance' "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest:0:32}"
+}
 FLAG=$(flag_of)
 
 k apply -f manifests/ >/dev/null || die "could not apply the manifests"
@@ -51,9 +62,9 @@ k apply -f manifests/ >/dev/null || die "could not apply the manifests"
 #       must find nothing.
 : "$FLAG"
 
-# The nonce on the Deployment lets check.sh tell the deployed object from a
+# The instance token (never the nonce) on the Deployment lets check.sh tell the deployed object from a
 # recreated look-alike; this is its only update, so metadata.generation is 2.
-k -n "$NS" annotate deploy __APP__ "__NS__.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+k -n "$NS" annotate deploy __APP__ "__NS__.internal/instance=$(instance_of)" --overwrite >/dev/null \
   || die "could not tag the Deployment"
 kubectl -n "$NS" rollout status deploy/__APP__ --timeout="$(budget 120)s" >/dev/null || die "__APP__ did not roll out"
 mark "manifests applied"
