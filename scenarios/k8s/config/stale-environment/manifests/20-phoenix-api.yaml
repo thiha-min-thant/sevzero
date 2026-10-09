@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-api
+  name: phoenix-api
   namespace: ledger
   labels:
-    app: ledger-api
+    app: phoenix-api
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-api
+      app: phoenix-api
   template:
     metadata:
       labels:
-        app: ledger-api
+        app: phoenix-api
     spec:
       securityContext:
         runAsNonRoot: true

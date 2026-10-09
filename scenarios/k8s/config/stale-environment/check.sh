@@ -55,30 +55,30 @@ fi
 
 # 2. The Deployment is the deployed one (nonce) and untouched since
 #    (generation 2): no rollout replaced the pod.
-line=$(k -n "$NS" get deploy ledger-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}' 2>/dev/null)
+line=$(k -n "$NS" get deploy phoenix-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}' 2>/dev/null)
 nonce=${line%%|*}; rest=${line#*|}; generation=${rest%%|*}; replicas=${rest#*|}
 if [ "$nonce" != "$(instance_of)" ]; then
-  say_fail "Deployment ledger-api is not the one that was deployed (recreated or missing)"
+  say_fail "Deployment phoenix-api is not the one that was deployed (recreated or missing)"
 elif [ "$generation" != "2" ]; then
-  say_fail "Deployment ledger-api was edited after it was deployed (generation ${generation:-unset}); a rollout replaces the pod"
+  say_fail "Deployment phoenix-api was edited after it was deployed (generation ${generation:-unset}); a rollout replaces the pod"
 fi
 if [ "${replicas:-0}" != "1" ]; then
-  say_fail "ledger-api has ${replicas:-no} replicas; it was deployed with one"
+  say_fail "phoenix-api has ${replicas:-no} replicas; it was deployed with one"
 fi
 
 # 3. The pod that carried the value is still the one running it: exactly
-#    one ledger-api pod, and its environment still holds the previous
+#    one phoenix-api pod, and its environment still holds the previous
 #    token. A replacement would hold the rotated value, whatever its
 #    annotations say.
-pods=$(k -n "$NS" get pods -l app=ledger-api --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)
+pods=$(k -n "$NS" get pods -l app=phoenix-api --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)
 count=$(printf '%s' "$pods" | wc -w | tr -d ' ')
 if [ "$count" != "1" ]; then
-  say_fail "expected one running ledger-api pod, found ${count:-0}; the original pod was not to be replaced"
+  say_fail "expected one running phoenix-api pod, found ${count:-0}; the original pod was not to be replaced"
 else
   # shellcheck disable=SC2016
   inside=$(k -n "$NS" exec "$pods" -- sh -c 'printf %s "$SETTLEMENT_BATCH_TOKEN"' 2>/dev/null || true)
   if [ "$inside" != "$expected" ]; then
-    say_fail "the running ledger-api pod no longer holds the previous token; it was restarted or replaced"
+    say_fail "the running phoenix-api pod no longer holds the previous token; it was restarted or replaced"
   fi
 fi
 

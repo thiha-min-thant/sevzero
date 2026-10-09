@@ -8,10 +8,10 @@ set -euo pipefail
 NS=ledger
 
 # shellcheck disable=SC2016
-flag=$(kubectl --request-timeout=20s -n "$NS" exec deploy/ledger-api -- sh -c 'printf %s "$SETTLEMENT_BATCH_TOKEN"')
+flag=$(kubectl --request-timeout=20s -n "$NS" exec deploy/phoenix-api -- sh -c 'printf %s "$SETTLEMENT_BATCH_TOKEN"')
 if [ -z "$flag" ]; then
   echo "solution: the container has no SETTLEMENT_BATCH_TOKEN" >&2
-  kubectl -n "$NS" get pods -l app=ledger-api >&2 || true
+  kubectl -n "$NS" get pods -l app=phoenix-api >&2 || true
   exit 1
 fi
 echo "$flag"

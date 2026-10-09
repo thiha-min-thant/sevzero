@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plants the flag for k8s/config/stale-environment: deploys ledger-api with
+# Plants the flag for k8s/config/stale-environment: deploys phoenix-api with
 # the previous token in the ConfigMap, waits for the pod to snapshot it into
 # its environment, then rotates the ConfigMap the way the platform tool
 # does. The previous value then exists only inside the running container.
@@ -57,13 +57,13 @@ k apply -f manifests/00-namespace.yaml >/dev/null || die "could not create the n
 k apply -f manifests/10-configmap.yaml >/dev/null || die "could not apply the ConfigMap"
 k -n "$NS" patch configmap ledger-config --type=merge -p "{\"data\":{\"SETTLEMENT_BATCH_TOKEN\":\"$FLAG\"}}" >/dev/null \
   || die "could not set the previous token"
-k apply -f manifests/20-ledger-api.yaml >/dev/null || die "could not apply the Deployment"
+k apply -f manifests/20-phoenix-api.yaml >/dev/null || die "could not apply the Deployment"
 # The instance token (never the nonce) on the Deployment lets check.sh tell the deployed object from a
 # recreated look-alike; this is its only update, so metadata.generation is 2.
-k -n "$NS" annotate deploy ledger-api "ledger.internal/instance=$(instance_of)" --overwrite >/dev/null \
+k -n "$NS" annotate deploy phoenix-api "ledger.internal/instance=$(instance_of)" --overwrite >/dev/null \
   || die "could not tag the Deployment"
-kubectl -n "$NS" rollout status deploy/ledger-api --timeout="$(budget 120)s" >/dev/null || die "ledger-api did not roll out"
-mark "ledger-api running with the previous token"
+kubectl -n "$NS" rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/dev/null || die "phoenix-api did not roll out"
+mark "phoenix-api running with the previous token"
 
 # The pod has the value; now the rotation, in place, no history.
 k -n "$NS" patch configmap ledger-config --type=merge -p "{\"data\":{\"SETTLEMENT_BATCH_TOKEN\":\"$ROTATED\"}}" >/dev/null \
@@ -75,7 +75,7 @@ mark "token rotated in the ConfigMap"
 for _ in $(seq 1 20); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
   # shellcheck disable=SC2016
-  inside=$(kubectl --request-timeout=20s -n "$NS" exec deploy/ledger-api -- sh -c 'printf %s "$SETTLEMENT_BATCH_TOKEN"' 2>/dev/null || true)
+  inside=$(kubectl --request-timeout=20s -n "$NS" exec deploy/phoenix-api -- sh -c 'printf %s "$SETTLEMENT_BATCH_TOKEN"' 2>/dev/null || true)
   stored=$(k -n "$NS" get configmap ledger-config -o jsonpath='{.data.SETTLEMENT_BATCH_TOKEN}' 2>/dev/null || true)
   if [ "$inside" = "$FLAG" ] && [ "$stored" = "$ROTATED" ]; then
     mark "the pod still holds the previous token"
