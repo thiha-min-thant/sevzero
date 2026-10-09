@@ -2,7 +2,7 @@
 # Reference fix: delete the game-day Schedule through Chaos Mesh's own API. Its
 # PodChaos children carry a controller ownerReference, so the garbage collector
 # removes them and the controller clears their finalizer within seconds. Then
-# confirm that the ledger-api pods stay put. Chaos Mesh itself is left alone.
+# confirm that the phoenix-api pods stay put. Chaos Mesh itself is left alone.
 set -euo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
@@ -26,17 +26,17 @@ if [ -n "$left" ]; then
   exit 1
 fi
 
-# 45 s of unchanged ledger-api pod UIDs, then all Ready.
+# 45 s of unchanged phoenix-api pod UIDs, then all Ready.
 snapshot() {
-  k -n ledger get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
+  k -n ledger get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
 }
 before=$(snapshot || true)
 sleep 45
 after=$(snapshot || true)
 if [ -z "$before" ] || [ "$before" != "$after" ]; then
-  echo "solution: ledger-api pods were still replaced after the Schedule was deleted" >&2
+  echo "solution: phoenix-api pods were still replaced after the Schedule was deleted" >&2
   k -n ledger get pods >&2 || true
   k get schedule,podchaos -A >&2 || true
   exit 1
 fi
-kubectl -n ledger wait --for=condition=Ready pod -l app=ledger-api --timeout=30s
+kubectl -n ledger wait --for=condition=Ready pod -l app=phoenix-api --timeout=30s

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the broken state for k8s/workloads/scheduled-pod-kill: installs the
-# platform team's Chaos Mesh from the vendored manifests, deploys ledger-api and
-# ledger-web, then arms yesterday's game-day Schedule and waits until it has
-# really replaced a ledger-api pod. The symptom is the churn, not the install:
+# platform team's Chaos Mesh from the vendored manifests, deploys phoenix-api and
+# phoenix-web, then arms yesterday's game-day Schedule and waits until it has
+# really replaced a phoenix-api pod. The symptom is the churn, not the install:
 # setup fails with a diagnostic if no pod was killed inside the budget.
 set -euo pipefail
 
@@ -64,9 +64,9 @@ die() {
   exit 1
 }
 
-# Sorted ledger-api pod UIDs on one line; empty when there are none.
+# Sorted phoenix-api pod UIDs on one line; empty when there are none.
 snapshot() {
-  kq -n ledger get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
+  kq -n ledger get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
 }
 
 # 1. Namespaces first: the vendored chart render has no Namespace object.
@@ -91,10 +91,10 @@ k apply -f manifests/chaos-mesh/20-webhook-certs.yaml >/dev/null \
 #    session nonce goes on the Deployments so that check can tell the deployed
 #    objects from recreated look-alikes; this is their one and only update, so
 #    their metadata.generation is 2 from here on.
-mark "deploying ledger-api and ledger-web"
-k apply -f manifests/10-ledger-api.yaml -f manifests/20-ledger-web.yaml >/dev/null \
+mark "deploying phoenix-api and phoenix-web"
+k apply -f manifests/10-phoenix-api.yaml -f manifests/20-phoenix-web.yaml >/dev/null \
   || die "could not apply the ledger manifests"
-k -n ledger annotate deploy ledger-api ledger-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+k -n ledger annotate deploy phoenix-api phoenix-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
   || die "could not tag the ledger Deployments"
 
 # 4. The webhook certificate Secret. The controller-manager pod was created a
@@ -125,10 +125,10 @@ kubectl -n chaos-mesh rollout status deploy/chaos-controller-manager --timeout="
 kubectl -n chaos-mesh rollout status daemonset/chaos-daemon --timeout="$(budget 180)s" >/dev/null \
   || die "chaos-daemon did not roll out"
 mark "Chaos Mesh is ready"
-kubectl -n ledger rollout status deploy/ledger-api --timeout="$(budget 120)s" >/dev/null \
-  || die "ledger-api did not roll out"
-kubectl -n ledger rollout status deploy/ledger-web --timeout="$(budget 60)s" >/dev/null \
-  || die "ledger-web did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/dev/null \
+  || die "phoenix-api did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-web --timeout="$(budget 60)s" >/dev/null \
+  || die "phoenix-web did not roll out"
 
 # 7. Arm the game day. The Schedule goes through Chaos Mesh's admission
 #    webhook (timeoutSeconds 5, failurePolicy Fail); the controller has no
@@ -136,7 +136,7 @@ kubectl -n ledger rollout status deploy/ledger-web --timeout="$(budget 60)s" >/d
 #    returns. Retry for up to a minute.
 mark "arming the game-day Schedule"
 before=$(snapshot || true)
-[ -n "$before" ] || die "no ledger-api pods found before arming the Schedule"
+[ -n "$before" ] || die "no phoenix-api pods found before arming the Schedule"
 armed=0
 for _ in $(seq 1 12); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then
@@ -152,7 +152,7 @@ done
 
 # 8. Wait for the symptom. "@every 30s" fires 30 s after the Schedule's
 #    creation and every 30 s after that; each run spawns a PodChaos child that
-#    deletes one ledger-api pod with no grace. Done when the pod set changed and
+#    deletes one phoenix-api pod with no grace. Done when the pod set changed and
 #    a child exists; bounded by the loop and by the script deadline.
 churned=0
 for _ in $(seq 1 60); do
@@ -167,6 +167,6 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
-[ "$churned" -eq 1 ] || die "the Schedule never replaced a ledger-api pod (pods before: $before)"
+[ "$churned" -eq 1 ] || die "the Schedule never replaced a phoenix-api pod (pods before: $before)"
 
-mark "the game-day Schedule is replacing ledger-api pods every 30 s"
+mark "the game-day Schedule is replacing phoenix-api pods every 30 s"

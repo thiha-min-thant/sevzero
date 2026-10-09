@@ -1,5 +1,5 @@
 # Game day, platform team.
-# Rolling kills on ledger-api for the resilience drill: one pod every half
+# Rolling kills on phoenix-api for the resilience drill: one pod every half
 # minute, no grace, so the on-call sees the churn in the dashboards and we
 # can watch the Service re-route. Lives in our gameday namespace, aims at
 # ledger. TODO delete after the drill.
@@ -21,4 +21,4 @@ spec:
       namespaces:
         - ledger
       labelSelectors:
-        app: ledger-api
+        app: phoenix-api
