@@ -1,21 +1,21 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-store
+  name: phoenix-store
   namespace: ledger
   labels:
-    app: ledger-store
+    app: phoenix-store
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: ledger-store
+      app: phoenix-store
   template:
     metadata:
       labels:
-        app: ledger-store
+        app: phoenix-store
     spec:
       securityContext:
         runAsNonRoot: true

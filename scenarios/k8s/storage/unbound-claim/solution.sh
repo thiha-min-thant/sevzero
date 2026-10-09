@@ -5,8 +5,8 @@ set -euo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
 
-kubectl -n ledger scale deploy/ledger-store --replicas=0
-kubectl -n ledger wait --for=delete pod -l app=ledger-store --timeout=120s || true
+kubectl -n ledger scale deploy/phoenix-store --replicas=0
+kubectl -n ledger wait --for=delete pod -l app=phoenix-store --timeout=120s || true
 kubectl -n ledger delete pvc ledger-data --timeout=120s
 kubectl apply -f - <<'YAML'
 apiVersion: v1
@@ -21,5 +21,5 @@ spec:
     requests:
       storage: 1Gi
 YAML
-kubectl -n ledger scale deploy/ledger-store --replicas=1
-kubectl -n ledger rollout status deploy/ledger-store --timeout=180s
+kubectl -n ledger scale deploy/phoenix-store --replicas=1
+kubectl -n ledger rollout status deploy/phoenix-store --timeout=180s

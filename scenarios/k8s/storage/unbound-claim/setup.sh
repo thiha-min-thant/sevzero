@@ -9,7 +9,7 @@ cd "$SEV_SCENARIO_DIR"
 kubectl apply -f manifests/
 
 for _ in $(seq 1 30); do
-  pod_phase=$(kubectl -n ledger get pods -l app=ledger-store -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true)
+  pod_phase=$(kubectl -n ledger get pods -l app=phoenix-store -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true)
   pvc_phase=$(kubectl -n ledger get pvc ledger-data -o jsonpath='{.status.phase}' 2>/dev/null || true)
   if [ "$pod_phase" = "Pending" ] && [ "$pvc_phase" = "Pending" ]; then
     exit 0

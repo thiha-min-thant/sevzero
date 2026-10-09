@@ -2,11 +2,11 @@ spec_version: 1
 id: k8s/storage/unbound-claim
 title: Pending on a claim
 description: |
-  ledger-store in namespace ledger has been Pending since it was deployed
+  phoenix-store in namespace ledger has been Pending since it was deployed
   to this cluster. It keeps its data on the PersistentVolumeClaim
   ledger-data, which was copied from the previous cluster's manifests.
 
-  Get ledger-store Running and writing to its volume. It must keep using a
+  Get phoenix-store Running and writing to its volume. It must keep using a
   PersistentVolumeClaim named ledger-data; an emptyDir is not storage.
 track: k8s
 topic: storage
