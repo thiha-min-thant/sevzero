@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# ledger-archive (fictional): the way the host starts the settlement
+# gateway. TLS on loopback, one request per connection answered by the
+# handler. The certificate and key are read once, at start: a new
+# certificate needs a restart through this launcher.
+set -u
+
+TLS=/etc/ledger-archive/tls
+exec socat "openssl-listen:8444,bind=127.0.0.1,reuseaddr,fork,cert=$TLS/server.pem,key=$TLS/server.key,verify=0" \
+  SYSTEM:/usr/local/lib/ledger-gateway/handle
