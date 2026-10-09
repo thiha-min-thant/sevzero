@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ledger
+---
+# The PKI team's namespace: where rollouts publish what hosts must trust.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pki

@@ -1,0 +1,68 @@
+# ledger-reporter: pulls from the gateway and the archive every few seconds,
+# verifying both against the trust bundle in ConfigMap ledger-ca-bundle.
+# Owned by the reporting team: theirs to fix.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-reporter
+  namespace: ledger
+  labels:
+    app: ledger-reporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-reporter
+  template:
+    metadata:
+      labels:
+        app: ledger-reporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reporter
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              pull() {
+                err=$(curl -sS --max-time 3 --cacert /etc/ledger-ca/ca.crt "https://$1.ledger.svc.cluster.local:8443/healthz" 2>&1 >/dev/null)
+                rc=$?
+                if [ $rc -eq 0 ]; then
+                  echo "$(date -u +%FT%TZ) $1 ok"
+                else
+                  echo "$(date -u +%FT%TZ) $1 FAIL: $(printf '%s\n' "$err" | head -n 1)"
+                fi
+              }
+              while true; do
+                pull ledger-gateway
+                pull ledger-archive
+                sleep 5
+              done
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/ledger-ca/ca.crt
+              subPath: ca.crt
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: ca
+          configMap:
+            name: ledger-ca-bundle

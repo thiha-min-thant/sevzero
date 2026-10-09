@@ -1,0 +1,76 @@
+# ledger-archive: serves HTTPS with the certificate the PKI team issued, read
+# from its Secret at start. Owned by the PKI and platform teams; not to be
+# edited or restarted by the reporter's owners.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-archive
+  namespace: ledger
+  labels:
+    app: ledger-archive
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-archive
+  template:
+    metadata:
+      labels:
+        app: ledger-archive
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          args:
+            - netexec
+            - --http-port=8443
+            - --tls-cert-file=/etc/ledger-tls/tls.crt
+            - --tls-private-key-file=/etc/ledger-tls/tls.key
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8443
+              scheme: HTTPS
+            periodSeconds: 5
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/ledger-tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: tls
+          secret:
+            secretName: ledger-archive-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger-archive
+  namespace: ledger
+spec:
+  selector:
+    app: ledger-archive
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
