@@ -1,22 +1,22 @@
-# ledger-gateway: serves HTTPS with the certificate the PKI team issued, read
+# phoenix-gateway: serves HTTPS with the certificate the PKI team issued, read
 # from its Secret at start. Owned by the PKI and platform teams; not to be
 # edited or restarted by the reporter's owners.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-gateway
+  name: phoenix-gateway
   namespace: ledger
   labels:
-    app: ledger-gateway
+    app: phoenix-gateway
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-gateway
+      app: phoenix-gateway
   template:
     metadata:
       labels:
-        app: ledger-gateway
+        app: phoenix-gateway
     spec:
       securityContext:
         runAsNonRoot: true
@@ -60,16 +60,16 @@ spec:
       volumes:
         - name: tls
           secret:
-            secretName: ledger-gateway-tls
+            secretName: phoenix-gateway-tls
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: ledger-gateway
+  name: phoenix-gateway
   namespace: ledger
 spec:
   selector:
-    app: ledger-gateway
+    app: phoenix-gateway
   ports:
     - name: https
       port: 8443

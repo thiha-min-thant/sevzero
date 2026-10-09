@@ -14,15 +14,15 @@ kubectl -n pki get configmap ledger-root-ca-g2 -o jsonpath='{.data.ledger-root-c
 kubectl -n "$NS" create configmap ledger-ca-bundle --from-file=ca.crt="$work/bundle.pem" --dry-run=client -o yaml \
   | kubectl -n "$NS" apply -f - >/dev/null
 
-kubectl -n "$NS" patch deploy ledger-reporter --type=json -p='[
+kubectl -n "$NS" patch deploy phoenix-reporter --type=json -p='[
   {"op": "replace", "path": "/spec/template/spec/containers/0/volumeMounts/0",
    "value": {"name": "ca", "mountPath": "/etc/ledger-ca", "readOnly": true}}
 ]' >/dev/null
-kubectl -n "$NS" rollout status deploy/ledger-reporter --timeout=120s >/dev/null
+kubectl -n "$NS" rollout status deploy/phoenix-reporter --timeout=120s >/dev/null
 
 for _ in $(seq 1 30); do
-  recent=$(kubectl -n "$NS" logs deploy/ledger-reporter --tail=4 2>/dev/null || true)
-  if printf '%s\n' "$recent" | grep -q 'ledger-gateway ok' && printf '%s\n' "$recent" | grep -q 'ledger-archive ok'; then
+  recent=$(kubectl -n "$NS" logs deploy/phoenix-reporter --tail=4 2>/dev/null || true)
+  if printf '%s\n' "$recent" | grep -q 'phoenix-gateway ok' && printf '%s\n' "$recent" | grep -q 'phoenix-archive ok'; then
     exit 0
   fi
   sleep 3

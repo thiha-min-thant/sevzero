@@ -1,22 +1,22 @@
-# ledger-reporter: pulls from the gateway and the archive every few seconds,
+# phoenix-reporter: pulls from the gateway and the archive every few seconds,
 # verifying both against the trust bundle in ConfigMap ledger-ca-bundle.
 # Owned by the reporting team: theirs to fix.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-reporter
+  name: phoenix-reporter
   namespace: ledger
   labels:
-    app: ledger-reporter
+    app: phoenix-reporter
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-reporter
+      app: phoenix-reporter
   template:
     metadata:
       labels:
-        app: ledger-reporter
+        app: phoenix-reporter
     spec:
       securityContext:
         runAsNonRoot: true
@@ -41,8 +41,8 @@ spec:
                 fi
               }
               while true; do
-                pull ledger-gateway
-                pull ledger-archive
+                pull phoenix-gateway
+                pull phoenix-archive
                 sleep 5
               done
           volumeMounts:

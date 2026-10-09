@@ -65,14 +65,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkpki "$work/g1" G1
 mkpki "$work/g2" G2
-mkleaf "$work/g1" "$work/archive" ledger-archive
-mkleaf "$work/g2" "$work/gateway" ledger-gateway
+mkleaf "$work/g1" "$work/archive" phoenix-archive
+mkleaf "$work/g2" "$work/gateway" phoenix-gateway
 mark "PKI minted"
 
 k apply -f manifests/00-namespaces.yaml >/dev/null || die "could not create the namespaces"
-k -n "$NS" create secret tls ledger-gateway-tls --cert="$work/gateway.pem" --key="$work/gateway.key" >/dev/null \
+k -n "$NS" create secret tls phoenix-gateway-tls --cert="$work/gateway.pem" --key="$work/gateway.key" >/dev/null \
   || die "could not create the gateway's Secret"
-k -n "$NS" create secret tls ledger-archive-tls --cert="$work/archive.pem" --key="$work/archive.key" >/dev/null \
+k -n "$NS" create secret tls phoenix-archive-tls --cert="$work/archive.pem" --key="$work/archive.key" >/dev/null \
   || die "could not create the archive's Secret"
 k -n "$NS" create configmap ledger-ca-bundle --from-file=ca.crt="$work/g1/root.pem" >/dev/null \
   || die "could not create the trust bundle"
@@ -85,16 +85,16 @@ k -n pki create configmap ledger-root-ca-g2 --from-file=ledger-root-ca-g2.pem="$
   || die "could not publish the new root"
 rm -rf "$work/g1/issuing.key" "$work/g2/issuing.key"   # nobody can mint certificates from here on
 
-k apply -f manifests/10-ledger-gateway.yaml -f manifests/10-ledger-archive.yaml -f manifests/20-ledger-reporter.yaml >/dev/null \
+k apply -f manifests/10-phoenix-gateway.yaml -f manifests/10-phoenix-archive.yaml -f manifests/20-phoenix-reporter.yaml >/dev/null \
   || die "could not apply the Deployments"
 # The nonce on each Deployment lets check.sh tell the deployed objects from
 # recreated look-alikes; for the gateway and the archive this is the only
 # update, so their metadata.generation is 2.
-for app in ledger-gateway ledger-archive ledger-reporter; do
+for app in phoenix-gateway phoenix-archive phoenix-reporter; do
   k -n "$NS" annotate deploy "$app" "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
     || die "could not tag $app"
 done
-for app in ledger-gateway ledger-archive ledger-reporter; do
+for app in phoenix-gateway phoenix-archive phoenix-reporter; do
   kubectl -n "$NS" rollout status "deploy/$app" --timeout="$(budget 120)s" >/dev/null || die "$app did not roll out"
 done
 mark "deployed"
@@ -102,9 +102,9 @@ mark "deployed"
 # The state the trainee meets: the archive verifies, the gateway does not.
 for _ in $(seq 1 40); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
-  recent=$(k -n "$NS" logs deploy/ledger-reporter --tail=4 2>/dev/null || true)
-  if printf '%s\n' "$recent" | grep -q 'ledger-gateway FAIL: .*unable to get local issuer' \
-     && printf '%s\n' "$recent" | grep -q 'ledger-archive ok'; then
+  recent=$(k -n "$NS" logs deploy/phoenix-reporter --tail=4 2>/dev/null || true)
+  if printf '%s\n' "$recent" | grep -q 'phoenix-gateway FAIL: .*unable to get local issuer' \
+     && printf '%s\n' "$recent" | grep -q 'phoenix-archive ok'; then
     mark "the reporter fails against the gateway and verifies the archive"
     exit 0
   fi

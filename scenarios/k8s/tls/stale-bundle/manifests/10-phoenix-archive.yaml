@@ -1,22 +1,22 @@
-# ledger-archive: serves HTTPS with the certificate the PKI team issued, read
+# phoenix-archive: serves HTTPS with the certificate the PKI team issued, read
 # from its Secret at start. Owned by the PKI and platform teams; not to be
 # edited or restarted by the reporter's owners.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-archive
+  name: phoenix-archive
   namespace: ledger
   labels:
-    app: ledger-archive
+    app: phoenix-archive
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-archive
+      app: phoenix-archive
   template:
     metadata:
       labels:
-        app: ledger-archive
+        app: phoenix-archive
     spec:
       securityContext:
         runAsNonRoot: true
@@ -60,16 +60,16 @@ spec:
       volumes:
         - name: tls
           secret:
-            secretName: ledger-archive-tls
+            secretName: phoenix-archive-tls
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: ledger-archive
+  name: phoenix-archive
   namespace: ledger
 spec:
   selector:
-    app: ledger-archive
+    app: phoenix-archive
   ports:
     - name: https
       port: 8443

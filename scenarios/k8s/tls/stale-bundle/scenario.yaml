@@ -3,9 +3,9 @@ id: k8s/tls/stale-bundle
 title: The bundle that would not update
 description: |
   The PKI team is rotating the Ledger root CA. In namespace ledger,
-  ledger-gateway received a certificate from the new hierarchy at 02:00;
-  ledger-archive keeps its certificate from the old hierarchy until its
-  own renewal on Friday. Since 02:00 ledger-reporter, which pulls from
+  phoenix-gateway received a certificate from the new hierarchy at 02:00;
+  phoenix-archive keeps its certificate from the old hierarchy until its
+  own renewal on Friday. Since 02:00 phoenix-reporter, which pulls from
   both every few seconds and verifies them against the trust bundle in
   ConfigMap ledger-ca-bundle, fails every pull from the gateway and
   still succeeds against the archive. The new root was published by the
@@ -20,7 +20,7 @@ topic: tls
 level: intermediate
 time_limit: 25m
 hints:
-  - "kubectl logs -n ledger deploy/ledger-reporter gives curl's own words. See what the gateway sends from your machine: kubectl -n ledger port-forward svc/ledger-gateway 8443:8443, then echo | openssl s_client -connect 127.0.0.1:8443 -showcerts; who issued it?"
+  - "kubectl logs -n ledger deploy/phoenix-reporter gives curl's own words. See what the gateway sends from your machine: kubectl -n ledger port-forward svc/phoenix-gateway 8443:8443, then echo | openssl s_client -connect 127.0.0.1:8443 -showcerts; who issued it?"
   - "The reporter trusts what ConfigMap ledger-ca-bundle holds; the rollout published the new root in namespace pki. Add it and keep the old one, the archive still chains to it. Then watch the file the reporter's pod mounts: does it change?"
   - "A ConfigMap mounted with subPath is copied once and never updated. Mount the directory instead and let the reporter roll out."
 type: fix

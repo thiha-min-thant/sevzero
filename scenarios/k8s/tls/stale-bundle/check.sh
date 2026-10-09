@@ -38,7 +38,7 @@ trap cleanup EXIT
 # 1. The gateway and the archive are the deployed objects (nonce), untouched
 #    (generation 2), each with one pod that has not been replaced or
 #    restarted since setup, so what they serve is what the PKI team issued.
-for app in ledger-gateway ledger-archive; do
+for app in phoenix-gateway phoenix-archive; do
   line=$(k -n "$NS" get deploy "$app" -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}' 2>/dev/null)
   nonce=${line%%|*}; generation=${line#*|}
   if [ "$nonce" != "$SEV_NONCE" ]; then
@@ -97,7 +97,7 @@ served() { # served <service>: writes what the server sends to $work/<service>.p
   fi
   kill "$pf_pid" 2>/dev/null; wait "$pf_pid" 2>/dev/null; pf_pid=""
 }
-for svc in ledger-gateway ledger-archive; do
+for svc in phoenix-gateway phoenix-archive; do
   served "$svc"
   if ! grep -q 'BEGIN CERTIFICATE' "$work/$svc.pem" 2>/dev/null; then
     say_fail "$svc sends no certificate (is it serving?)"
@@ -106,30 +106,30 @@ for svc in ledger-gateway ledger-archive; do
   awk '/BEGIN CERT/{n++} n==1' "$work/$svc.pem" > "$work/$svc.leaf.pem"
   awk '/BEGIN CERT/{n++} n>=2' "$work/$svc.pem" > "$work/$svc.rest.pem"
   if [ "$count" = "2" ] && ! openssl verify -CAfile "$work/bundle.pem" -untrusted "$work/$svc.rest.pem" "$work/$svc.leaf.pem" >/dev/null 2>&1; then
-    say_fail "what $svc sends does not verify against the bundle; $( [ "$svc" = ledger-archive ] && echo 'the old root has to stay until Friday' || echo 'the new root has to be trusted')"
+    say_fail "what $svc sends does not verify against the bundle; $( [ "$svc" = phoenix-archive ] && echo 'the old root has to stay until Friday' || echo 'the new root has to be trusted')"
   fi
 done
 
 # 3. The reporter: the same Deployment, fixed so that bundle updates reach
 #    it: the bundle ConfigMap mounted as a directory (no subPath), the pod's
 #    file equal to the ConfigMap, and the pull still verifying.
-nonce=$(k -n "$NS" get deploy ledger-reporter -o jsonpath='{.metadata.annotations.ledger\.internal/instance}' 2>/dev/null)
+nonce=$(k -n "$NS" get deploy phoenix-reporter -o jsonpath='{.metadata.annotations.ledger\.internal/instance}' 2>/dev/null)
 if [ "$nonce" != "$SEV_NONCE" ]; then
-  say_fail "Deployment ledger-reporter is not the one that was deployed (recreated or missing); fix it, do not replace it"
+  say_fail "Deployment phoenix-reporter is not the one that was deployed (recreated or missing); fix it, do not replace it"
 else
-  spec=$(k -n "$NS" get deploy ledger-reporter -o json 2>/dev/null)
+  spec=$(k -n "$NS" get deploy phoenix-reporter -o json 2>/dev/null)
   if ! printf '%s' "$spec" | grep -q '"name": "ledger-ca-bundle"'; then
-    say_fail "ledger-reporter no longer mounts ConfigMap ledger-ca-bundle; the bundle is what it must trust"
+    say_fail "phoenix-reporter no longer mounts ConfigMap ledger-ca-bundle; the bundle is what it must trust"
   fi
   if printf '%s' "$spec" | grep -q '"subPath"'; then
-    say_fail "ledger-reporter mounts the bundle through subPath, which is copied once and never updated; the next rotation would page you again"
+    say_fail "phoenix-reporter mounts the bundle through subPath, which is copied once and never updated; the next rotation would page you again"
   fi
   if printf '%s' "$spec" | grep -qE -- '--insecure|"-k"| -k |--cacert /dev/null'; then
-    say_fail "ledger-reporter was told to stop verifying; it must keep verifying against the bundle"
+    say_fail "phoenix-reporter was told to stop verifying; it must keep verifying against the bundle"
   fi
-  pod=$(k -n "$NS" get pods -l app=ledger-reporter --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
+  pod=$(k -n "$NS" get pods -l app=phoenix-reporter --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
   if [ -z "$pod" ]; then
-    say_fail "no running ledger-reporter pod"
+    say_fail "no running phoenix-reporter pod"
   else
     k -n "$NS" exec "$pod" -- cat /etc/ledger-ca/ca.crt > "$work/inpod.pem" 2>/dev/null
     if ! cmp -s "$work/inpod.pem" "$work/bundle.pem"; then
@@ -141,8 +141,8 @@ fi
 # 4. The symptom is gone: both pulls ok in the reporter's recent log.
 ok=0
 for _ in $(seq 1 8); do
-  recent=$(k -n "$NS" logs deploy/ledger-reporter --tail=4 2>/dev/null || true)
-  if printf '%s\n' "$recent" | grep -q 'ledger-gateway ok' && printf '%s\n' "$recent" | grep -q 'ledger-archive ok' \
+  recent=$(k -n "$NS" logs deploy/phoenix-reporter --tail=4 2>/dev/null || true)
+  if printf '%s\n' "$recent" | grep -q 'phoenix-gateway ok' && printf '%s\n' "$recent" | grep -q 'phoenix-archive ok' \
      && ! printf '%s\n' "$recent" | grep -q 'FAIL'; then
     ok=1
     break
