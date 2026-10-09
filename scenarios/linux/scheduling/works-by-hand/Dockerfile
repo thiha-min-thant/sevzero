@@ -17,8 +17,8 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
  && chown -R sev:sev /etc/tickd /var/log/tickd /var/lib/tickd /var/lib/ledger
 
 COPY --chmod=0755 tickd /usr/local/lib/tickd/tickd
-COPY --chmod=0755 ledger-snapshot /usr/local/bin/ledger-snapshot
-COPY --chown=sev:sev --chmod=0644 ledger-snapshot.job /etc/tickd/jobs.d/ledger-snapshot.job
+COPY --chmod=0755 phoenix-snapshot /usr/local/bin/phoenix-snapshot
+COPY --chown=sev:sev --chmod=0644 phoenix-snapshot.job /etc/tickd/jobs.d/phoenix-snapshot.job
 RUN ln -s /usr/local/lib/tickd/tickd /usr/local/bin/tickd
 
 USER sev

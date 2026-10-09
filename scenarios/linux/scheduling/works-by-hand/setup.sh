@@ -7,7 +7,7 @@ set -euo pipefail
 TICKD_INSTANCE="$SEV_NONCE" setsid nohup /usr/local/lib/tickd/tickd </dev/null >/dev/null 2>&1 &
 
 for _ in $(seq 1 20); do
-  if grep -q 'job=ledger-snapshot exit=127' /var/log/tickd/tickd.log 2>/dev/null; then
+  if grep -q 'job=phoenix-snapshot exit=127' /var/log/tickd/tickd.log 2>/dev/null; then
     exit 0
   fi
   sleep 1

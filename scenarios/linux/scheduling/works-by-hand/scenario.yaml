@@ -3,9 +3,9 @@ id: linux/scheduling/works-by-hand
 title: Works when I run it
 description: |
   The finance dashboard has shown stale numbers since the weekend. It reads
-  snapshots that ledger-snapshot is supposed to write every ten seconds
+  snapshots that phoenix-snapshot is supposed to write every ten seconds
   under /var/lib/ledger/snapshots, scheduled through tickd, the host's
-  small job scheduler. Run by hand, ledger-snapshot works every time.
+  small job scheduler. Run by hand, phoenix-snapshot works every time.
 
   Make the scheduled run work again. tickd also runs other teams' jobs, so
   do not restart it; it picks up job changes on its own.

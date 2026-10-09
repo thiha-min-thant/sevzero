@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-snapshot: writes a point-in-time snapshot of the ledger counters.
+# phoenix-snapshot: writes a point-in-time snapshot of the ledger counters.
 set -euo pipefail
 
 out=""
@@ -10,20 +10,20 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     *)
-      echo "ledger-snapshot: unknown option $1" >&2
+      echo "phoenix-snapshot: unknown option $1" >&2
       exit 2
       ;;
   esac
 done
 if [ -z "$out" ]; then
-  echo "usage: ledger-snapshot --out <directory>" >&2
+  echo "usage: phoenix-snapshot --out <directory>" >&2
   exit 2
 fi
 
 mkdir -p "$out"
 file="$out/snap-$(date -u +%Y%m%dT%H%M%SZ).txt"
 {
-  echo "ledger-snapshot v1"
+  echo "phoenix-snapshot v1"
   echo "taken=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "accounts=$((RANDOM % 900 + 100))"
   echo "balance_cents=$((RANDOM * 97))"
