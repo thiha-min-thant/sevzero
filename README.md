@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Twenty-three scenarios across seventeen topics, each an original incident
+Twenty-six scenarios across eighteen topics, each an original incident
 with a check that only accepts a fix a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -83,6 +83,9 @@ alone. The contract is in
 | `linux/process/gone-but-not-forgotten` | ctf | intermediate | 20m | A settlement replay is waiting on the partner; its single-use resume token was on the first line of a checkpoint file the cleanup job deleted. The run still holds it open. Recover the token without touching the run. |
 | `linux/process/runaway-logger` | fix | intermediate | 20m | A telemetry agent with a stuck debug flag is filling the disk, and something keeps restarting it. Stop it without losing the log the review needs. |
 | `linux/scheduling/works-by-hand` | fix | beginner | 15m | A scheduled job fails every time but works by hand. The scheduler's environment is not your shell's. |
+| `linux/tls/missing-intermediate` | fix | intermediate | 20m | Every pull from the gateway fails with "unable to get local issuer certificate" since its new certificate went in. The reporter trusts the root alone, by policy; the server sends its leaf and nothing else. |
+| `linux/tls/renewed-not-installed` | fix | intermediate | 20m | The gateway's certificate expired at midnight. Renewal ran a month ago and staged the new certificate and key; the install step never happened. Install the PKI team's certificate, not one of your own. |
+| `linux/tls/rotated-root` | fix | intermediate | 20m | The root CA is being rotated: the gateway already chains to the new root, the archive still chains to the old one until Friday. The reporter's bundle trusts one root. Make both pulls work without restarting anything. |
 | `linux/time/three-days-behind` | fix | intermediate | 20m | A signer rejects every token as "not yet valid" while the host clock is right. QA's time-travel kit is still preloaded into the service through the env file its supervisor sources. |
 
 `sev list` prints them in this order. `sev check` tells you what a reviewer
