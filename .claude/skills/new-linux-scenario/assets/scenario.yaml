@@ -1,0 +1,18 @@
+spec_version: 1
+id: __ID__
+title: __TITLE__
+description: |
+  TODO: the page that woke you. What is wrong, as the on-call sees it (the
+  symptom, not the cause). What must not be done (restart the service, loosen
+  permissions, delete the evidence). What "fixed" means. Name the team that
+  owns anything that must survive the fix. Never reveal the fix.
+track: linux
+topic: __TOPIC__
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "TODO: where to look first (the symptom)."
+  - "TODO: the fingerprint (what the trainee sees in ps, /proc, a log, a CLI)."
+  - "TODO: the command that fixes it and what must be left alone."
+privileges: []

@@ -1,0 +1,92 @@
+# check.sh patterns that have survived review (k8s)
+
+## Read several fields in one call and split them
+
+```bash
+line=$(k -n "$NS" get deploy ledger-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}{"|"}{.spec.template.spec.containers[*].image}' 2>/dev/null)
+IFS='|' read -r nonce generation replicas image <<EOT
+$line
+EOT
+```
+
+`metadata.generation` of a Deployment increments on spec and annotation
+changes, so after setup's single annotate it is 2; any edit afterwards
+is visible without diffing the whole object.
+
+## Pods: exactly the deployed ones
+
+A replayed nonce annotation on a hand-made pod must not count. Require
+the expected number of Running pods, each owned by a ReplicaSet of the
+Deployment:
+
+```bash
+k -n "$NS" get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.name}|{.status.phase}|{.metadata.ownerReferences[?(@.controller==true)].kind}/{.metadata.ownerReferences[?(@.controller==true)].name}{"\n"}{end}'
+```
+
+## Stability over a window
+
+For "pods stay up", snapshot sorted UIDs, wait 45 s, compare, and
+require every pod older than the window. Keep the whole check near 90 s.
+
+## The platform's namespace was not deleted and recreated
+
+`status.phase == Active` is satisfied by a fresh `kubectl create ns`.
+Pair it with `metadata.creationTimestamp` not later than the
+application Deployment's (setup creates namespaces first; RFC 3339 UTC
+strings compare as text, equality allowed) and with a label the
+manifest sets.
+
+## Chaos objects: none selecting the namespace, in any state
+
+Iterate over every chaos kind (`networkchaos,podchaos,stresschaos,
+timechaos,schedule`) in all namespaces, print name, namespace,
+`.spec.selector.namespaces`, the pause annotation and
+`metadata.deletionTimestamp`, and fail on any that selects the
+application namespace: paused is still present, Terminating with a
+finalizer means Chaos Mesh is not healthy enough to remove it. For
+NetworkChaos also read `podnetworkchaos` in the target namespace: a
+leftover `tcs` entry is the injection still in the pod.
+
+## Chaos Mesh health (uninstalling is rejected)
+
+```bash
+k -n chaos-mesh get deploy chaos-controller-manager -o jsonpath='{.status.availableReplicas}'
+k -n chaos-mesh get daemonset chaos-daemon -o jsonpath='{.status.numberReady}'
+k get crd networkchaos.chaos-mesh.org -o name
+```
+
+## RBAC: can and cannot
+
+```bash
+can_i() { local out; out=$(kubectl auth can-i "$@" --as="$AS" 2>/dev/null) || true; echo "${out:-no}"; }
+[ "$(can_i delete pods -n gameday)" = yes ] || say_fail "..."
+[ "$(can_i delete pods -n ledger)" = no ]  || say_fail "..."
+```
+
+and the go-template loop from `scenarios/k8s/rbac/forbidden-settings/check.sh`
+to prove no ClusterRoleBinding names the ServiceAccount.
+
+## chaoskube keeps working
+
+A tool silenced is not a tool scoped: within the last 60 s its log
+(`kubectl logs --since=60s`) must show `terminating pod` with
+`namespace=gameday` and no `forbidden`; `--no-dry-run` must be in its
+args.
+
+## Validate a Chaos Mesh custom resource offline
+
+```bash
+python3 - manifests/chaos-mesh/00-crd.yaml manifests/30-experiment.yaml <<'EOF2'
+import sys, yaml, jsonschema
+crds = {}
+for d in yaml.safe_load_all(open(sys.argv[1])):
+    if d and d.get('kind') == 'CustomResourceDefinition':
+        for v in d['spec']['versions']:
+            crds[(d['spec']['group'] + '/' + v['name'], d['spec']['names']['kind'])] = v['schema']['openAPIV3Schema']
+for d in yaml.safe_load_all(open(sys.argv[2])):
+    errs = list(jsonschema.Draft7Validator(crds[(d['apiVersion'], d['kind'])]).iter_errors(d))
+    print(d['kind'], d['metadata']['name'], 'OK' if not errs else [e.message for e in errs])
+EOF2
+```
+
+(`pip install pyyaml jsonschema` once.)
