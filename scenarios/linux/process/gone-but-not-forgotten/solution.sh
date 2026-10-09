@@ -4,7 +4,7 @@
 # line. Prints the flag as the last line; sev validate hands it to check.sh.
 set -euo pipefail
 
-pid=$(pgrep -f /usr/local/lib/ledger-reconcile/ledger-reconcile | head -n1)
+pid=$(pgrep -f /usr/local/lib/phoenix-reconcile/phoenix-reconcile | head -n1)
 fd=$(find "/proc/$pid/fd" -lname '*checkpoint (deleted)' | head -n1)
 if [ -z "$fd" ]; then
   echo "solution: no deleted checkpoint held open by pid $pid" >&2

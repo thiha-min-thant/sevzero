@@ -2,7 +2,7 @@ spec_version: 1
 id: linux/process/gone-but-not-forgotten
 title: Gone but not forgotten
 description: |
-  Last night's settlement replay, ledger-reconcile, is stuck halfway: the
+  Last night's settlement replay, phoenix-reconcile, is stuck halfway: the
   partner bank never acknowledged batch 0041 and the run is waiting for
   it. To re-request the acknowledgement the partner wants the run's
   resume token. The token is written exactly once, on the first line of
@@ -18,7 +18,7 @@ level: intermediate
 time_limit: 20m
 type: ctf
 hints:
-  - "The run is a process. Find it (ps -ef --forest, pgrep -f ledger-reconcile) and look at what it holds open: ls -l /proc/<pid>/fd."
+  - "The run is a process. Find it (ps -ef --forest, pgrep -f phoenix-reconcile) and look at what it holds open: ls -l /proc/<pid>/fd."
   - "A file deleted while a process still has it open is not gone. The descriptor link in /proc says '(deleted)' and still reads."
   - "cat /proc/<pid>/fd/<n> for the deleted checkpoint; the token is on its first line. Leave the process alone."
 privileges: []

@@ -16,10 +16,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
- && mkdir -p /var/lib/ledger-reconcile/run /var/lib/ledger-reconcile/status /var/log/ledger-reconcile /usr/local/lib/ledger-reconcile \
- && chown -R sev:sev /var/lib/ledger-reconcile /var/log/ledger-reconcile
+ && mkdir -p /var/lib/phoenix-reconcile/run /var/lib/phoenix-reconcile/status /var/log/phoenix-reconcile /usr/local/lib/phoenix-reconcile \
+ && chown -R sev:sev /var/lib/phoenix-reconcile /var/log/phoenix-reconcile
 
-COPY --chmod=0755 ledger-reconcile /usr/local/lib/ledger-reconcile/
+COPY --chmod=0755 phoenix-reconcile /usr/local/lib/phoenix-reconcile/
 
 USER sev
 WORKDIR /home/sev

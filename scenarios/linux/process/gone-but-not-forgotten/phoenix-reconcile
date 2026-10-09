@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# ledger-reconcile (fictional): replays last night's settlement batches and
+# phoenix-reconcile (fictional): replays last night's settlement batches and
 # waits for the partner's acknowledgement of each. It keeps its checkpoint
 # file open for the whole run: the first line is the run's resume token,
 # written by whoever started the run; every line after is progress.
 set -u
 
-CHECKPOINT=/var/lib/ledger-reconcile/run/checkpoint
-STATUS=/var/lib/ledger-reconcile/status/ledger-reconcile.status
-LOG=/var/log/ledger-reconcile/ledger-reconcile.log
+CHECKPOINT=/var/lib/phoenix-reconcile/run/checkpoint
+STATUS=/var/lib/phoenix-reconcile/status/phoenix-reconcile.status
+LOG=/var/log/phoenix-reconcile/phoenix-reconcile.log
 
 # Append mode: progress goes after the token line, never over it.
 exec 7>>"$CHECKPOINT"

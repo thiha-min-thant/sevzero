@@ -54,21 +54,21 @@ start_ticks() { awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/nul
 tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 orig=""
-for p in $(pgrep -f /usr/local/lib/ledger-reconcile/ledger-reconcile || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_RECONCILE_INSTANCE=$(instance_of)"; then
+for p in $(pgrep -f /usr/local/lib/phoenix-reconcile/phoenix-reconcile || true); do
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "PHOENIX_RECONCILE_INSTANCE=$(instance_of)"; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       orig=$p
     else
-      say_fail "ledger-reconcile (pid $p) was started ${age}s after the container came up: a restart, not last night's run"
+      say_fail "phoenix-reconcile (pid $p) was started ${age}s after the container came up: a restart, not last night's run"
     fi
   fi
 done
 if [ -z "$orig" ]; then
-  say_fail "last night's ledger-reconcile run is gone; it had to keep running"
+  say_fail "last night's phoenix-reconcile run is gone; it had to keep running"
 else
   case "$(awk '/^State:/ {print $2}' "/proc/$orig/status")" in
-    T|t) say_fail "ledger-reconcile is suspended (SIGSTOP); the run had to keep going" ;;
+    T|t) say_fail "phoenix-reconcile is suspended (SIGSTOP); the run had to keep going" ;;
   esac
   # 3. The evidence: the run still holds its deleted checkpoint open.
   if [ -z "$(find "/proc/$orig/fd" -lname '*checkpoint (deleted)' 2>/dev/null)" ]; then

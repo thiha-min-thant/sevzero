@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 : "${SEV_SCENARIO_ID:?SEV_SCENARIO_ID must be set}"
 
-CHECKPOINT=/var/lib/ledger-reconcile/run/checkpoint
+CHECKPOINT=/var/lib/phoenix-reconcile/run/checkpoint
 
 flag_of() {
   local digest
@@ -33,19 +33,19 @@ instance_of() {
 
 printf 'resume-token=%s\nrun started %s, 120 batches to replay\n' "$(flag_of)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$CHECKPOINT"
 
-env -u SEV_NONCE -u SEV_SESSION_ID LEDGER_RECONCILE_INSTANCE="$(instance_of)" setsid nohup /usr/local/lib/ledger-reconcile/ledger-reconcile </dev/null >/dev/null 2>&1 &
+env -u SEV_NONCE -u SEV_SESSION_ID PHOENIX_RECONCILE_INSTANCE="$(instance_of)" setsid nohup /usr/local/lib/phoenix-reconcile/phoenix-reconcile </dev/null >/dev/null 2>&1 &
 
 # Wait until the run holds the checkpoint open, then remove the file.
 pid=""
 for _ in $(seq 1 20); do
-  pid=$(pgrep -f /usr/local/lib/ledger-reconcile/ledger-reconcile | head -n1 || true)
+  pid=$(pgrep -f /usr/local/lib/phoenix-reconcile/phoenix-reconcile | head -n1 || true)
   if [ -n "$pid" ] && [ -e "/proc/$pid/fd/7" ]; then
     break
   fi
   sleep 1
 done
 if [ -z "$pid" ] || [ ! -e "/proc/$pid/fd/7" ]; then
-  echo "setup: ledger-reconcile did not open its checkpoint" >&2
+  echo "setup: phoenix-reconcile did not open its checkpoint" >&2
   ps -ef --forest >&2 || true
   exit 1
 fi
