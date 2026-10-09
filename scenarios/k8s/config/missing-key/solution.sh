@@ -4,12 +4,12 @@ set -euo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
 
-kubectl -n ledger patch deploy ledger-api --type=json \
+kubectl -n ledger patch deploy phoenix-api --type=json \
   -p='[{"op": "replace", "path": "/spec/template/spec/containers/0/env/0/valueFrom/configMapKeyRef/key", "value": "log_level"}]'
-kubectl -n ledger rollout status deploy/ledger-api --timeout=120s
+kubectl -n ledger rollout status deploy/phoenix-api --timeout=120s
 
 for _ in $(seq 1 20); do
-  if kubectl -n ledger logs deploy/ledger-api --tail=1 2>/dev/null | grep -q 'LOG_LEVEL=info'; then
+  if kubectl -n ledger logs deploy/phoenix-api --tail=1 2>/dev/null | grep -q 'LOG_LEVEL=info'; then
     exit 0
   fi
   sleep 3

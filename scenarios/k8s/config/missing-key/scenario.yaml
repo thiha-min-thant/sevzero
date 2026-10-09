@@ -2,12 +2,12 @@ spec_version: 1
 id: k8s/config/missing-key
 title: The key that is not there
 description: |
-  After a routine redeploy, ledger-api in namespace ledger will not start.
+  After a routine redeploy, phoenix-api in namespace ledger will not start.
   The pod exists but its container never does. The ConfigMap it reads,
   ledger-config, is owned by the platform team, who have confirmed it is
   correct and unchanged.
 
-  Get ledger-api running with LOG_LEVEL set from the ConfigMap. Do not
+  Get phoenix-api running with LOG_LEVEL set from the ConfigMap. Do not
   edit the ConfigMap, and do not replace the ConfigMap reference with a
   literal value or make it optional.
 track: k8s

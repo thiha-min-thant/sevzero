@@ -18,8 +18,8 @@ if [ "$keys" != "log_level region " ]; then
   say_fail "ConfigMap ledger-config was changed (keys: ${keys:-none}); it is the platform team's, fix the Deployment"
 fi
 
-ref_name=$(kubectl -n "$NS" get deploy ledger-api -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="LOG_LEVEL")].valueFrom.configMapKeyRef.name}' 2>/dev/null)
-optional=$(kubectl -n "$NS" get deploy ledger-api -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="LOG_LEVEL")].valueFrom.configMapKeyRef.optional}' 2>/dev/null)
+ref_name=$(kubectl -n "$NS" get deploy phoenix-api -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="LOG_LEVEL")].valueFrom.configMapKeyRef.name}' 2>/dev/null)
+optional=$(kubectl -n "$NS" get deploy phoenix-api -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="LOG_LEVEL")].valueFrom.configMapKeyRef.optional}' 2>/dev/null)
 if [ "$ref_name" != "ledger-config" ]; then
   say_fail "LOG_LEVEL must come from the ConfigMap ledger-config, not from a literal value"
 fi
@@ -29,19 +29,19 @@ fi
 
 ready=""
 for _ in $(seq 1 10); do
-  ready=$(kubectl -n "$NS" get pods -l app=ledger-api -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
+  ready=$(kubectl -n "$NS" get pods -l app=phoenix-api -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
   if printf '%s' "$ready" | grep -q True; then
     break
   fi
   sleep 2
 done
 if ! printf '%s' "$ready" | grep -q True; then
-  say_fail "the ledger-api pod is still not running"
-elif ! kubectl -n "$NS" logs deploy/ledger-api --tail=1 2>/dev/null | grep -q 'LOG_LEVEL=info'; then
+  say_fail "the phoenix-api pod is still not running"
+elif ! kubectl -n "$NS" logs deploy/phoenix-api --tail=1 2>/dev/null | grep -q 'LOG_LEVEL=info'; then
   say_fail "LOG_LEVEL inside the container is not the ConfigMap's value"
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: ledger-api runs with LOG_LEVEL from the untouched ConfigMap"
+echo "PASS: phoenix-api runs with LOG_LEVEL from the untouched ConfigMap"
