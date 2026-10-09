@@ -1,6 +1,6 @@
-# Game day, step 4, "slow backend": every packet leaving the ledger-api pods
+# Game day, step 4, "slow backend": every packet leaving the phoenix-api pods
 # waits about two seconds so we can watch checkout degrade and see whether
-# ledger-web's client budget holds. Same shape as the step-3 loss test, with
+# phoenix-web's client budget holds. Same shape as the step-3 loss test, with
 # delay instead of loss. I will stop it by hand once we have the graphs.
 # -- platform team, game-day runbook
 apiVersion: chaos-mesh.org/v1alpha1
@@ -18,7 +18,7 @@ spec:
     namespaces:
       - ledger
     labelSelectors:
-      app: ledger-api
+      app: phoenix-api
   delay:
     latency: 2000ms
     jitter: 200ms

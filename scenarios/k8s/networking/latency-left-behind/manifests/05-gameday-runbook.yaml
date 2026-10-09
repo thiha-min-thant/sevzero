@@ -17,7 +17,7 @@ data:
     what ran where.
 
     1. baseline: ten minutes of normal checkout traffic, note p50 and p99
-    2. kill one ledger-api pod and watch the Service fail over
-    3. five percent packet loss on ledger-api, does checkout retry?
-    4. two seconds of delay on ledger-api, does the client budget hold?
+    2. kill one phoenix-api pod and watch the Service fail over
+    3. five percent packet loss on phoenix-api, does checkout retry?
+    4. two seconds of delay on phoenix-api, does the client budget hold?
     5. recovery: confirm checkout is green, write up the findings

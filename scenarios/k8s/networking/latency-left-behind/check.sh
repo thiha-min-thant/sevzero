@@ -2,9 +2,9 @@
 # Grades k8s/networking/latency-left-behind. Exit 0 pass, 1 fail.
 # Passes only when no chaos experiment can still reach namespace ledger (a
 # paused or half-deleted one counts), nothing of the injection is left in the
-# ledger-api pod, Chaos Mesh and the platform team's game-day namespace are
-# still there and healthy, the two ledger Deployments, the ledger-api Service
-# and their pods are exactly as deployed, and ledger-web gets fast answers
+# phoenix-api pod, Chaos Mesh and the platform team's game-day namespace are
+# still there and healthy, the two ledger Deployments, the phoenix-api Service
+# and their pods are exactly as deployed, and phoenix-web gets fast answers
 # again. Read-only: nothing here changes the cluster (the two kubectl exec
 # calls only list a queue and time one request), so run it as often as you
 # like.
@@ -19,7 +19,7 @@ GAMEDAY=gameday
 RUNBOOK=gameday-runbook
 CHAOS_NS=chaos-mesh
 PAUSE=experiment.chaos-mesh.org/pause
-API_URL=http://ledger-api.ledger.svc.cluster.local:8080/hostname
+API_URL=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
 
 fail=0
 say_fail() {
@@ -105,16 +105,16 @@ done <<< "$(kc -n "$NS" get podnetworkchaos -o jsonpath='{range .items[*]}{.meta
 qdisc=""
 listed=0
 for _ in 1 2 3; do
-  if qdisc=$(kc -n "$NS" exec --pod-running-timeout=10s deploy/ledger-api -- tc qdisc show 2>/dev/null); then
+  if qdisc=$(kc -n "$NS" exec --pod-running-timeout=10s deploy/phoenix-api -- tc qdisc show 2>/dev/null); then
     listed=1
     break
   fi
   sleep 2
 done
 if [ "$listed" -ne 1 ]; then
-  say_fail "could not list the queue disciplines inside the ledger-api pod (kubectl -n $NS exec deploy/ledger-api -- tc qdisc show failed); the pod must be Running"
+  say_fail "could not list the queue disciplines inside the phoenix-api pod (kubectl -n $NS exec deploy/phoenix-api -- tc qdisc show failed); the pod must be Running"
 elif printf '%s\n' "$qdisc" | grep -Eq 'netem|tbf'; then
-  say_fail "packets leaving the ledger-api pod are still shaped; tc qdisc show inside it says: $(printf '%s\n' "$qdisc" | grep -E 'netem|tbf' | head -n 1 | tr -s ' '); the delay was hidden, not removed"
+  say_fail "packets leaving the phoenix-api pod are still shaped; tc qdisc show inside it says: $(printf '%s\n' "$qdisc" | grep -E 'netem|tbf' | head -n 1 | tr -s ' '); the delay was hidden, not removed"
 fi
 
 # ---- 3. Chaos Mesh stays installed and healthy: the platform team owns it. ----
@@ -183,33 +183,33 @@ check_deploy() {
     say_fail "Deployment $name was modified after deploy (generation $(field "$got" 8), expected 1); the ledger Deployments must stay exactly as deployed"
   fi
 }
-check_deploy ledger-api 10-ledger-api.yaml
-check_deploy ledger-web 20-ledger-web.yaml
+check_deploy phoenix-api 10-phoenix-api.yaml
+check_deploy phoenix-web 20-phoenix-web.yaml
 
 # The Service the same way, one |-separated line per object; the manifest
 # file also holds the Deployment, so the Service's line is picked by kind.
 SVC_FIELDS='{.kind}|{.spec.type}|{.spec.selector}|{.spec.ports[*].port}|{.spec.ports[*].targetPort}|{.metadata.annotations.ledger\.internal/instance}{"\n"}'
 svc_field() { printf '%s\n' "$1" | cut -d'|' -f"$2"; }
-want=$(kc create --dry-run=client --validate=false -f "$SEV_SCENARIO_DIR/manifests/10-ledger-api.yaml" -o jsonpath="$SVC_FIELDS" 2>/dev/null | grep '^Service|')
+want=$(kc create --dry-run=client --validate=false -f "$SEV_SCENARIO_DIR/manifests/10-phoenix-api.yaml" -o jsonpath="$SVC_FIELDS" 2>/dev/null | grep '^Service|')
 if [ -z "$want" ]; then
-  echo "check could not run: kubectl create --dry-run=client could not read $SEV_SCENARIO_DIR/manifests/10-ledger-api.yaml, so the deployed Service cannot be compared; try again" >&2
+  echo "check could not run: kubectl create --dry-run=client could not read $SEV_SCENARIO_DIR/manifests/10-phoenix-api.yaml, so the deployed Service cannot be compared; try again" >&2
   exit 2
 fi
-got=$(kc -n "$NS" get service ledger-api -o jsonpath="$SVC_FIELDS" 2>/dev/null)
+got=$(kc -n "$NS" get service phoenix-api -o jsonpath="$SVC_FIELDS" 2>/dev/null)
 if [ -z "$got" ]; then
-  say_fail "Service ledger-api is gone from namespace $NS; it must stay as deployed"
+  say_fail "Service phoenix-api is gone from namespace $NS; it must stay as deployed"
 else
   if [ "$(svc_field "$got" 2)" != "ClusterIP" ]; then
-    say_fail "Service ledger-api is now of type $(svc_field "$got" 2); it must stay the ClusterIP Service it was deployed as"
+    say_fail "Service phoenix-api is now of type $(svc_field "$got" 2); it must stay the ClusterIP Service it was deployed as"
   fi
   if [ "$(svc_field "$got" 3)" != "$(svc_field "$want" 3)" ]; then
-    say_fail "Service ledger-api's selector was changed (now $(svc_field "$got" 3), deployed $(svc_field "$want" 3)); the Service must keep pointing at the ledger-api pod, not at something faster"
+    say_fail "Service phoenix-api's selector was changed (now $(svc_field "$got" 3), deployed $(svc_field "$want" 3)); the Service must keep pointing at the phoenix-api pod, not at something faster"
   fi
   if [ "$(svc_field "$got" 4)" != "$(svc_field "$want" 4)" ] || [ "$(svc_field "$got" 5)" != "$(svc_field "$want" 5)" ]; then
-    say_fail "Service ledger-api's ports were changed (now $(svc_field "$got" 4) to $(svc_field "$got" 5), deployed $(svc_field "$want" 4) to $(svc_field "$want" 5)); the Service must stay as deployed"
+    say_fail "Service phoenix-api's ports were changed (now $(svc_field "$got" 4) to $(svc_field "$got" 5), deployed $(svc_field "$want" 4) to $(svc_field "$want" 5)); the Service must stay as deployed"
   fi
   if [ "$(svc_field "$got" 6)" != "$SEV_NONCE" ]; then
-    say_fail "Service ledger-api is not the one this session deployed (it was deleted and recreated); the Service must stay as deployed"
+    say_fail "Service phoenix-api is not the one this session deployed (it was deleted and recreated); the Service must stay as deployed"
   fi
 fi
 
@@ -244,26 +244,26 @@ check_pods() {
     say_fail "there are $count running $app pods in namespace $NS, deployed with one; extra or replacement pods are not a fix (a pod being deleted counts until it is gone), remove what was added"
   fi
 }
-check_pods ledger-api
+check_pods phoenix-api
 api_pods=$running
-check_pods ledger-web
+check_pods phoenix-web
 
 # And the Service must really deliver to that pod: its EndpointSlice lists
 # the pod as a ready endpoint.
-endpoints=$(kc -n "$NS" get endpointslices -l kubernetes.io/service-name=ledger-api -o jsonpath='{.items[*].endpoints[?(@.conditions.ready==true)].targetRef.name}' 2>/dev/null)
+endpoints=$(kc -n "$NS" get endpointslices -l kubernetes.io/service-name=phoenix-api -o jsonpath='{.items[*].endpoints[?(@.conditions.ready==true)].targetRef.name}' 2>/dev/null)
 for pod in $api_pods; do
   case " $endpoints " in
     *" $pod "*) ;;
-    *) say_fail "Service ledger-api has no ready endpoint for the ledger-api pod $pod (ready endpoints: ${endpoints:-none}); the Service must keep delivering to the ledger-api pod" ;;
+    *) say_fail "Service phoenix-api has no ready endpoint for the phoenix-api pod $pod (ready endpoints: ${endpoints:-none}); the Service must keep delivering to the phoenix-api pod" ;;
   esac
 done
 
 # ---- 5. The symptom is gone: three fast answers in a row, then one we time. ----
-# ledger-web logs every 5 s, so three fresh lines take about 15 s once the
+# phoenix-web logs every 5 s, so three fresh lines take about 15 s once the
 # delay is lifted; poll for up to 60 s.
 fast=0
 for _ in $(seq 1 20); do
-  if kc -n "$NS" logs deploy/ledger-web --tail=3 2>/dev/null \
+  if kc -n "$NS" logs deploy/phoenix-web --tail=3 2>/dev/null \
     | awk '$2 == "ok" && $3 + 0 < 1000 { n++ } END { exit !(NR == 3 && n == 3) }'; then
     fast=1
     break
@@ -271,11 +271,11 @@ for _ in $(seq 1 20); do
   sleep 3
 done
 if [ "$fast" -ne 1 ]; then
-  say_fail "ledger-web still does not get three fast answers in a row from ledger-api; its newest lines:"
-  kc -n "$NS" logs deploy/ledger-web --tail=3 2>/dev/null || true
+  say_fail "phoenix-web still does not get three fast answers in a row from phoenix-api; its newest lines:"
+  kc -n "$NS" logs deploy/phoenix-web --tail=3 2>/dev/null || true
 else
   # The log is written by a container anyone can exec into, so time one
-  # request ourselves from inside ledger-web. One answered request under a
+  # request ourselves from inside phoenix-web. One answered request under a
   # second is proof (a shaped path cannot produce one); three tries absorb a
   # blip. curl prints its timing even when nothing answered, so the status
   # code is required too: a refused connection is fast but not an answer.
@@ -283,7 +283,7 @@ else
   ms=""
   good=0
   for _ in 1 2 3; do
-    out=$(kc -n "$NS" exec --pod-running-timeout=10s deploy/ledger-web -- curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 "$API_URL" 2>/dev/null) || true
+    out=$(kc -n "$NS" exec --pod-running-timeout=10s deploy/phoenix-web -- curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 "$API_URL" 2>/dev/null) || true
     code=$(printf '%s\n' "$out" | awk '$2 ~ /^[0-9]+(\.[0-9]+)?$/ { print $1 }')
     ms=$(printf '%s\n' "$out" | awk '$2 ~ /^[0-9]+(\.[0-9]+)?$/ { printf "%d", $2 * 1000 }')
     if [ -n "$ms" ] && [ "$code" = "200" ] && [ "$ms" -lt 1000 ]; then
@@ -295,15 +295,15 @@ else
   if [ "$good" -eq 1 ]; then
     :
   elif [ -z "$ms" ]; then
-    say_fail "could not time a request from inside ledger-web (kubectl -n $NS exec deploy/ledger-web -- curl ... failed); the pod must be Running"
+    say_fail "could not time a request from inside phoenix-web (kubectl -n $NS exec deploy/phoenix-web -- curl ... failed); the pod must be Running"
   elif [ "$code" != "200" ]; then
-    say_fail "a request from inside ledger-web to ledger-api got no answer when tried now (HTTP ${code} after ${ms} ms), whatever the log says"
+    say_fail "a request from inside phoenix-web to phoenix-api got no answer when tried now (HTTP ${code} after ${ms} ms), whatever the log says"
   else
-    say_fail "a request from inside ledger-web to ledger-api takes ${ms} ms when timed now, whatever the log says; the delay is not gone"
+    say_fail "a request from inside phoenix-web to phoenix-api takes ${ms} ms when timed now, whatever the log says; the delay is not gone"
   fi
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: the game-day experiment and its delay are gone, Chaos Mesh and the game-day namespace are still there, the ledger Deployments, Service and pods are untouched and ledger-web is fast again"
+echo "PASS: the game-day experiment and its delay are gone, Chaos Mesh and the game-day namespace are still there, the ledger Deployments, Service and pods are untouched and phoenix-web is fast again"

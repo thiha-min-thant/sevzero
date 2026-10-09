@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-web
+  name: phoenix-web
   namespace: ledger
   labels:
-    app: ledger-web
+    app: phoenix-web
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-web
+      app: phoenix-web
   template:
     metadata:
       labels:
-        app: ledger-web
+        app: phoenix-web
         tier: frontend
     spec:
       securityContext:
@@ -29,10 +29,10 @@ spec:
             - /bin/sh
             - -c
             - |
-              # Checkout's latency probe: one call to ledger-api every 5 s.
+              # Checkout's latency probe: one call to phoenix-api every 5 s.
               # ok below one second, slow from one second up, unreachable
               # when curl gives up after five.
-              url=http://ledger-api.ledger.svc.cluster.local:8080/hostname
+              url=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
               while true; do
                 if t=$(curl -s -o /dev/null -w '%{time_total}' --max-time 5 "$url"); then
                   ms=$(echo "$t" | awk '{ printf "%d", $1 * 1000 }')

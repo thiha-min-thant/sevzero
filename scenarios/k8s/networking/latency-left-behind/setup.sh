@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds the broken state for k8s/networking/latency-left-behind: installs the
 # platform team's Chaos Mesh from the vendored manifests and their game-day
-# runbook, deploys ledger-api and ledger-web, stamps their pods and the Service
+# runbook, deploys phoenix-api and phoenix-web, stamps their pods and the Service
 # with the session nonce, then applies yesterday's game-day NetworkChaos (the
-# one nobody gave a duration) and waits until ledger-web reports every call as
+# one nobody gave a duration) and waits until phoenix-web reports every call as
 # slow. Exits 1 with the cluster state on stderr when the symptom does not
 # appear in time.
 set -euo pipefail
@@ -47,7 +47,7 @@ die() {
   kd -n chaos-mesh logs job/chaos-mesh-webhook-certgen-patch --all-containers --tail=5 >&2 || true
   echo "--- ledger" >&2
   kd -n ledger get pods -o wide >&2 || true
-  kd -n ledger logs deploy/ledger-web --tail=5 >&2 || true
+  kd -n ledger logs deploy/phoenix-web --tail=5 >&2 || true
   echo "--- gameday" >&2
   kd -n gameday describe networkchaos gameday-api-delay 2>/dev/null | tail -n 40 >&2 || true
   exit 1
@@ -74,8 +74,8 @@ k apply -f manifests/chaos-mesh/20-webhook-certs.yaml >/dev/null \
 # 3. The application goes in now rather than after the install: the node pulls
 #    one image at a time, so its pulls overlap the wait for Chaos Mesh, and
 #    nothing in it depends on Chaos Mesh (only the chaos object does).
-mark "deploying ledger-api and ledger-web"
-k apply -f manifests/10-ledger-api.yaml -f manifests/20-ledger-web.yaml >/dev/null \
+mark "deploying phoenix-api and phoenix-web"
+k apply -f manifests/10-phoenix-api.yaml -f manifests/20-phoenix-web.yaml >/dev/null \
   || die "could not apply the ledger manifests"
 
 # 4. The webhook certificate Secret. The controller-manager pod was created a
@@ -107,19 +107,19 @@ kubectl -n chaos-mesh rollout status deploy/chaos-controller-manager --timeout="
 kubectl -n chaos-mesh rollout status daemonset/chaos-daemon --timeout="$(budget 180)s" >/dev/null \
   || die "chaos-daemon did not roll out"
 mark "Chaos Mesh is ready"
-kubectl -n ledger rollout status deploy/ledger-api --timeout="$(budget 120)s" >/dev/null \
-  || die "ledger-api did not roll out"
-kubectl -n ledger rollout status deploy/ledger-web --timeout="$(budget 60)s" >/dev/null \
-  || die "ledger-web did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/dev/null \
+  || die "phoenix-api did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-web --timeout="$(budget 60)s" >/dev/null \
+  || die "phoenix-web did not roll out"
 
 # The pods and the Service this session created carry the nonce; check.sh
 # uses it to tell a recreated object from the original.
-k -n ledger annotate pod -l app=ledger-api --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
-  || die "could not tag the ledger-api pods"
-k -n ledger annotate pod -l app=ledger-web --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
-  || die "could not tag the ledger-web pods"
-k -n ledger annotate service ledger-api --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
-  || die "could not tag the ledger-api Service"
+k -n ledger annotate pod -l app=phoenix-api --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
+  || die "could not tag the phoenix-api pods"
+k -n ledger annotate pod -l app=phoenix-web --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
+  || die "could not tag the phoenix-web pods"
+k -n ledger annotate service phoenix-api --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
+  || die "could not tag the phoenix-api Service"
 
 # 7. Yesterday's game day. The NetworkChaos goes through Chaos Mesh's admission
 #    webhook; the controller has no readiness probe, so its webhook may still
@@ -138,18 +138,18 @@ for _ in $(seq 1 12); do
 done
 [ "$applied" -eq 1 ] || die "the game-day NetworkChaos could not be created (is the Chaos Mesh webhook answering?)"
 
-# 8. Wait for the symptom, not the tool: the newest three ledger-web lines
+# 8. Wait for the symptom, not the tool: the newest three phoenix-web lines
 #    must all be slow (or timed out). A slow loop turn takes about 9 s, so
 #    three of them need roughly 30 s; bounded by the loop and the deadline.
 for _ in $(seq 1 45); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then
     break
   fi
-  if k -n ledger logs deploy/ledger-web --tail=3 2>/dev/null \
+  if k -n ledger logs deploy/phoenix-web --tail=3 2>/dev/null \
     | awk '$2 == "slow" || $2 == "unreachable" { n++ } END { exit !(NR == 3 && n == 3) }'; then
-    mark "ledger-web reports every call as slow"
+    mark "phoenix-web reports every call as slow"
     exit 0
   fi
   sleep 3
 done
-die "ledger-web never reported slow calls"
+die "phoenix-web never reported slow calls"

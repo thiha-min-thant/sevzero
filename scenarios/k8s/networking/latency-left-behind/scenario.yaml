@@ -2,11 +2,11 @@ spec_version: 1
 id: k8s/networking/latency-left-behind
 title: Latency left behind
 description: |
-  Since yesterday's game day, ledger-web in namespace ledger reports that
-  every call to ledger-api takes around four seconds instead of a few
+  Since yesterday's game day, phoenix-web in namespace ledger reports that
+  every call to phoenix-api takes around four seconds instead of a few
   milliseconds. Its checkout dashboard turns amber past one second and its
   client gives up at five, so checkout has been amber all morning.
-  ledger-api itself answers instantly when you port-forward to it, nothing
+  phoenix-api itself answers instantly when you port-forward to it, nothing
   was deployed since, and the node is idle.
 
   The platform team runs chaos tooling in this cluster for game days. It
@@ -14,12 +14,12 @@ description: |
   game-day material in are theirs: take out what is slowing the traffic
   and nothing else of theirs. Restore normal latency for good. Whatever
   is still shaping the traffic is to be removed, not paused or disabled;
-  a paused experiment is a loaded game day. The ledger-api and ledger-web
-  Deployments and the ledger-api Service are not to be edited, restarted,
+  a paused experiment is a loaded game day. The phoenix-api and phoenix-web
+  Deployments and the phoenix-api Service are not to be edited, restarted,
   scaled or replaced, and their pods are not to be recreated.
 
-  Fixed means: ledger-web logs `ok` with latency under a second again and
-  nothing delays ledger-api's packets any more, the chaos tooling and the
+  Fixed means: phoenix-web logs `ok` with latency under a second again and
+  nothing delays phoenix-api's packets any more, the chaos tooling and the
   platform team's namespaces are still there, and the ledger Deployments,
   Service and pods are exactly as deployed.
 track: k8s
@@ -28,6 +28,6 @@ level: intermediate
 time_limit: 25m
 type: fix
 hints:
-  - "ledger-web's log (kubectl -n ledger logs deploy/ledger-web) has the numbers. Port-forward to the ledger-api pod and time the same request: instant. The delay is on the wire, not in the app, so ask who in this cluster can shape traffic; kubectl get namespaces shows who lives here."
+  - "phoenix-web's log (kubectl -n ledger logs deploy/phoenix-web) has the numbers. Port-forward to the phoenix-api pod and time the same request: instant. The delay is on the wire, not in the app, so ask who in this cluster can shape traffic; kubectl get namespaces shows who lives here."
   - "The platform team's tool keeps its experiments as custom resources: kubectl get networkchaos,podchaos,stresschaos,schedule -A lists them, and kubectl -n <namespace> describe networkchaos <name> shows the selector, the pods it hit and whether it was ever given an end."
   - "Delete the experiment with kubectl delete and let the tool unwind its tc rules (seconds). Do not pause it (experiment.chaos-mesh.org/pause), do not strip finalizers, do not delete the chaos-mesh or game-day namespaces, and leave the ledger Deployments, Service and pods alone."
