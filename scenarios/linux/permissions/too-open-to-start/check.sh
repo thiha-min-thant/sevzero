@@ -28,7 +28,7 @@ else
     fi
   done
 fi
-if ! grep -q 'readable by others' /usr/local/lib/ledger/ledger-api; then
+if ! grep -q 'readable by others' /usr/local/lib/ledger/phoenix-api; then
   say_fail "the application was modified; fix the file, not the check"
 fi
 
@@ -44,7 +44,7 @@ for _ in $(seq 1 5); do
   sleep 2
 done
 if [ "$ok" -ne 1 ]; then
-  say_fail "ledger-api still refuses to start (see /var/log/ledger/api.log)"
+  say_fail "phoenix-api still refuses to start (see /var/log/ledger/api.log)"
 fi
 
 if [ "$fail" -ne 0 ]; then

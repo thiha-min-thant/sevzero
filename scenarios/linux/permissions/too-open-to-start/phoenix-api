@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-api: the Ledger HTTP API. It refuses to start while its
+# phoenix-api: the Ledger HTTP API. It refuses to start while its
 # credentials file can be read by anyone but its owner.
 set -u
 

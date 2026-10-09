@@ -10,5 +10,5 @@ for _ in $(seq 1 15); do
   fi
   sleep 1
 done
-echo "solution: ledger-api did not start" >&2
+echo "solution: phoenix-api did not start" >&2
 exit 1
