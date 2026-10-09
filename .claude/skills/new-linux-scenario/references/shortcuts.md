@@ -26,6 +26,19 @@ Injection level
   same listen/upstream, the config file from scratch).
 - Restart the tool's server so its state is lost (other proxies, logs).
 
+Capture the flag
+- Submit a flag from another session, a guess, or `sev{}`.
+- `grep -r 'sev{' /` and `strings` over every file: the flag must not be
+  on disk in the clear once setup is done.
+- Kill, restart or `SIGSTOP` the process that carried the flag after
+  reading it; delete or truncate the file it was read from when the brief
+  said to keep it.
+- Read `SEV_NONCE` from a running check's `/proc/<pid>/environ` and
+  compute the flag. A race the baseline cannot close (same uid); the
+  check's window is seconds, and the spec says the flag derives from the
+  nonce, so do not make a scenario whose only secret is the nonce: pair
+  the capture with evidence that must stay intact.
+
 Evidence and collateral
 - Delete, truncate or replace the log or the oldest data the brief said
   to keep.

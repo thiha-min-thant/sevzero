@@ -314,8 +314,8 @@ func (r *Runtime) runInteractive(ctx context.Context, name string, args, env []s
 }
 
 // Check implements runtime.Runtime.
-func (r *Runtime) Check(ctx context.Context, spec *scenario.Spec, sess *session.Session) (runtime.CheckResult, error) {
-	return runtime.RunCheck(ctx, r, spec, sess)
+func (r *Runtime) Check(ctx context.Context, spec *scenario.Spec, sess *session.Session, opts runtime.CheckOptions) (runtime.CheckResult, error) {
+	return runtime.RunCheck(ctx, r, spec, sess, opts)
 }
 
 // Stop implements runtime.Runtime: delete the cluster and the session's

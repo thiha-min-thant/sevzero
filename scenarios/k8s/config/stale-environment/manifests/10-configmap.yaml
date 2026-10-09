@@ -1,0 +1,11 @@
+# Owned by the platform team. SETTLEMENT_BATCH_TOKEN is rotated by their
+# tool, which overwrites the value in place and keeps no history.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ledger-config
+  namespace: ledger
+data:
+  LOG_LEVEL: info
+  REGION: eu-west
+  SETTLEMENT_BATCH_TOKEN: tok-placeholder-set-at-deploy

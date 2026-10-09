@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+# Environment for linux/network/port-nobody-wrote-down. sev runs this image
+# with the hardened baseline (non-root, no capabilities, --network none:
+# loopback only) and starts the incident from setup.sh.
+FROM debian:13-slim
+
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      procps \
+      psmisc \
+      lsof \
+      less \
+      vim-tiny \
+      nano \
+      iproute2 \
+      socat \
+      curl \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
+ && mkdir -p /etc/ledger-admin /usr/local/lib/ledger-admin
+
+COPY --chmod=0755 ledger-admin handle /usr/local/lib/ledger-admin/
+COPY --chown=root:sev --chmod=0640 admin.conf /etc/ledger-admin/admin.conf
+
+USER sev
+WORKDIR /home/sev
+CMD ["sleep", "infinity"]

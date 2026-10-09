@@ -1,6 +1,8 @@
 // Package validate runs the loop every scenario must survive before it is
 // accepted: start, check must fail, solution must succeed, check must pass,
-// stop. CI runs it for every scenario in the repository.
+// stop. CI runs it for every scenario in the repository. For a ctf scenario
+// the flag solution.sh prints on its last line is what the final check is
+// given, so the loop proves the flag can be found and is accepted.
 package validate
 
 import (
@@ -121,7 +123,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	}
 
 	if !step("check-before", func() (string, error) {
-		res, err := rt.Check(ctx, spec, sess)
+		res, err := rt.Check(ctx, spec, sess, runtime.CheckOptions{})
 		if err != nil {
 			return res.Output, fmt.Errorf("%w: check.sh could not run before the fix: %v", ErrFailed, err)
 		}
@@ -133,6 +135,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 		return rep, failure
 	}
 
+	var after runtime.CheckOptions
 	if !step("solution", func() (string, error) {
 		res, err := runtime.RunScript(ctx, rt, spec, sess, scenario.FileSolution, "solution", runtime.SolutionTimeout)
 		if err != nil {
@@ -141,13 +144,20 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 		if res.ExitCode != 0 {
 			return res.Output(), fmt.Errorf("%w: solution.sh exited %d:\n%s", ErrFailed, res.ExitCode, res.Output())
 		}
+		if spec.Type == scenario.TypeCTF {
+			flag := LastLine(res.Stdout)
+			if !scenario.FlagPattern.MatchString(flag) {
+				return res.Output(), fmt.Errorf("%w: solution.sh of a ctf scenario must print the flag as its last line, got %q:\n%s", ErrFailed, flag, res.Output())
+			}
+			after.Flag = flag
+		}
 		return res.Output(), nil
 	}) {
 		return rep, failure
 	}
 
 	if !step("check-after", func() (string, error) {
-		res, err := rt.Check(ctx, spec, sess)
+		res, err := rt.Check(ctx, spec, sess, after)
 		if err != nil {
 			return res.Output, fmt.Errorf("%w: check.sh could not run after the fix: %v", ErrFailed, err)
 		}
@@ -166,6 +176,18 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	fail = nil
 	_ = fail
 	return rep, nil
+}
+
+// LastLine is the last non-empty line of s, trimmed: where a ctf
+// solution.sh leaves the flag it found.
+func LastLine(s string) string {
+	lines := strings.Split(s, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); l != "" {
+			return l
+		}
+	}
+	return ""
 }
 
 func summarize(rep *Report, failure error) string {

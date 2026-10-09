@@ -1,0 +1,24 @@
+spec_version: 1
+id: k8s/config/stale-environment
+title: The value the pod still believes
+description: |
+  The platform team rotated SETTLEMENT_BATCH_TOKEN in the ConfigMap
+  ledger-config (namespace ledger) at the end of yesterday's shift. Last
+  night's batches went out from the ledger-api pod that was already
+  running, so the partner bank accepted them under the previous token,
+  and this morning the audit team needs that previous value to match the
+  receipts. Nobody kept it: the ConfigMap holds the new one and the
+  rotation tool keeps no history.
+
+  Recover the previous token: it is the flag. The pod must not be
+  restarted or replaced, since it is the only place the value still
+  exists, and the ConfigMap stays as the platform team left it.
+track: k8s
+topic: config
+level: intermediate
+time_limit: 20m
+type: ctf
+hints:
+  - "Environment variables are copied into a container when it starts. Changing the ConfigMap afterwards changes nothing inside a pod that is already running."
+  - "The running container still has the previous value in its environment, and a command run inside it can print it: kubectl exec."
+  - "kubectl exec -n ledger deploy/ledger-api -- sh -c 'echo $SETTLEMENT_BATCH_TOKEN'. Do not restart or delete the pod."

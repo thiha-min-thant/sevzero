@@ -37,8 +37,9 @@ type Runtime interface {
 	// Shell attaches an interactive shell to the environment, copying
 	// everything shown to the user into transcript as well.
 	Shell(ctx context.Context, sess *session.Session, transcript io.Writer) error
-	// Check runs check.sh and reports the verdict.
-	Check(ctx context.Context, spec *scenario.Spec, sess *session.Session) (CheckResult, error)
+	// Check runs check.sh and reports the verdict. opts carries the flag a
+	// ctf scenario is graded on.
+	Check(ctx context.Context, spec *scenario.Spec, sess *session.Session, opts CheckOptions) (CheckResult, error)
 	// Stop tears the environment down. It is safe to call more than once.
 	Stop(ctx context.Context, sess *session.Session) error
 }
@@ -65,6 +66,13 @@ func (r ExecResult) Output() string {
 	return strings.TrimSpace(r.Stdout + r.Stderr)
 }
 
+// CheckOptions is what the user hands to a check.
+type CheckOptions struct {
+	// Flag is the flag submitted for a ctf scenario, empty when none was.
+	// check.sh receives it as SEV_FLAG and decides whether it is right.
+	Flag string
+}
+
 // CheckResult is the verdict of check.sh.
 type CheckResult struct {
 	Passed  bool
@@ -88,12 +96,20 @@ func BaseEnv(spec *scenario.Spec, sess *session.Session) []string {
 // RunCheck runs check.sh through rt.Exec and maps the exit code to a
 // verdict: 0 passes, 1 fails, anything else is an error. Runtimes implement
 // Check with it so the contract is identical everywhere.
-func RunCheck(ctx context.Context, rt Runtime, spec *scenario.Spec, sess *session.Session) (CheckResult, error) {
+//
+// For a ctf scenario the submitted flag travels to check.sh as SEV_FLAG,
+// empty when none was submitted so the check can still grade collateral and
+// say that a flag is due. A fix scenario has no flag to take.
+func RunCheck(ctx context.Context, rt Runtime, spec *scenario.Spec, sess *session.Session, opts CheckOptions) (CheckResult, error) {
 	script, err := spec.Script(scenario.FileCheck)
 	if err != nil {
 		return CheckResult{}, err
 	}
-	res, err := rt.Exec(ctx, sess, script, ExecOptions{Label: "check", Env: BaseEnv(spec, sess), Timeout: CheckTimeout})
+	env, err := CheckEnv(spec, sess, opts)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	res, err := rt.Exec(ctx, sess, script, ExecOptions{Label: "check", Env: env, Timeout: CheckTimeout})
 	if err != nil {
 		return CheckResult{}, fmt.Errorf("run check.sh: %w", err)
 	}
@@ -108,6 +124,24 @@ func RunCheck(ctx context.Context, rt Runtime, spec *scenario.Spec, sess *sessio
 		return out, fmt.Errorf("check.sh exited %d instead of 0 (pass) or 1 (fail):\n%s", res.ExitCode, out.Output)
 	}
 	return out, nil
+}
+
+// CheckEnv is BaseEnv plus SEV_FLAG for a ctf scenario. It rejects a flag
+// on a scenario that has none to capture, and a flag that is not shaped like
+// one, before anything runs.
+func CheckEnv(spec *scenario.Spec, sess *session.Session, opts CheckOptions) ([]string, error) {
+	flag := strings.TrimSpace(opts.Flag)
+	env := BaseEnv(spec, sess)
+	if spec.Type != scenario.TypeCTF {
+		if flag != "" {
+			return nil, fmt.Errorf("%s is a %s scenario and has no flag to submit; run sev check without --flag", spec.ID, spec.Type)
+		}
+		return env, nil
+	}
+	if flag != "" && !scenario.FlagPattern.MatchString(flag) {
+		return nil, fmt.Errorf("%q does not look like a flag; flags look like sev{0123456789abcdef}", flag)
+	}
+	return append(env, "SEV_FLAG="+flag), nil
 }
 
 // RunScript reads a named script from the scenario and runs it with the

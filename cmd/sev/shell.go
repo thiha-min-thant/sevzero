@@ -17,12 +17,16 @@ func newShellCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			spec, err := a.scenarioFor(sess)
+			if err != nil {
+				return err
+			}
 			rt, release, err := a.runtimeFor(ctx, sess.Track)
 			if err != nil {
 				return err
 			}
 			defer release()
-			return a.runShell(ctx, rt, sess)
+			return a.runShell(ctx, rt, spec, sess)
 		},
 	}
 	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")

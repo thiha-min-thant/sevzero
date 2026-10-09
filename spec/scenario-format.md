@@ -37,7 +37,7 @@ track: linux                           # linux | k8s
 topic: process                         # lowercase, digits, dashes
 level: intermediate                    # beginner | intermediate | advanced
 time_limit: 20m                        # Go duration, whole minutes or hours, 5m-4h
-type: fix                              # fix | ctf | guided (only fix is implemented)
+type: fix                              # fix | ctf | guided (guided is not implemented)
 hints:                                 # 1-10 entries, revealed one at a time
   - First nudge.
   - Second nudge.
@@ -55,13 +55,54 @@ It never kills a session for running over.
    opens a shell (`--no-shell` skips the shell).
 2. `sev shell` re-attaches. `sev hint` reveals the next hint.
 3. `sev check` runs `check.sh` and reports pass or fail. It can be run as
-   often as you like.
+   often as you like. In a `ctf` scenario the flag goes on the command
+   line: `sev check --flag sev{...}` (see Flags).
 4. `sev stop` tears everything down.
 
 `sev validate <scenario>` runs the loop every scenario must survive:
 start, `check.sh` must fail, `solution.sh` must succeed, `check.sh` must
 pass, stop. Any deviation is a non-zero exit, and CI runs it for every
-scenario in the repository.
+scenario in the repository. For a `ctf` scenario the first check runs
+without a flag and the last one is given the flag `solution.sh` printed.
+
+## Types
+
+| Type | What the trainee does | What `check.sh` grades |
+|---|---|---|
+| `fix` | Repairs the environment. | The symptom is gone, the cause is removed rather than hidden, the collateral is intact. |
+| `ctf` | Finds a flag hidden where an investigation leads and submits it with `sev check --flag`. | The flag is right, and whatever the brief said to leave alone (a process, a pod, the evidence) is still there. |
+| `guided` | Reserved. | Not implemented; `sev` refuses the scenario. |
+
+### Flags
+
+A flag is `sev{` followed by sixteen lowercase hex digits and `}`. It is
+derived from the session nonce, so every session has its own and a flag
+copied from someone else's run is wrong:
+
+```bash
+flag_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:%s' "$SEV_NONCE" "$SEV_SCENARIO_ID" | sha256sum)
+  else
+    digest=$(printf '%s:%s' "$SEV_NONCE" "$SEV_SCENARIO_ID" | shasum -a 256)
+  fi
+  printf 'sev{%s}' "${digest:0:16}"
+}
+```
+
+`setup.sh` computes it with that function and plants it; `check.sh`
+computes it again and compares it with `SEV_FLAG`, which `sev check` sets
+from `--flag`. Without `--flag` the variable is empty: the check still
+grades the collateral and prints a `FAIL:` line saying a flag is due, so
+`sev check` is useful before the flag is found. `sev check --flag` on a
+`fix` scenario, and a value not shaped like a flag, are refused before
+anything runs (exit 2).
+
+`solution.sh` finds the flag the way a trainee would and prints it as its
+last line of standard output; `sev validate` hands that line to the final
+check. A `solution.sh` that cheats (computes the flag from the nonce
+instead of finding it) proves nothing and must not be written.
 
 ## Script contract
 
@@ -93,6 +134,7 @@ they keep running.
 | `SEV_SCENARIO_ID` | all scripts | e.g. `linux/process/runaway-logger` |
 | `SEV_SESSION_ID` | all scripts | e.g. `runaway-logger-3f9a1c2d` |
 | `SEV_NONCE` | all scripts | Random hex generated per session and stored only on the host. `setup.sh` can plant it in the environment and `check.sh` can look for it, which lets checks detect deleted or recreated state without trusting anything the user can edit. |
+| `SEV_FLAG` | `check.sh` of a `ctf` scenario | The flag submitted with `sev check --flag`, trimmed; empty when none was submitted. Never set for a `fix` scenario. |
 | `SEV_SCENARIO_DIR` | k8s scripts | Absolute path of the scenario folder on the host. |
 | `KUBECONFIG` | k8s scripts and shell | The session's own kubeconfig. `sev` never reads or writes `~/.kube/config`. |
 
@@ -115,6 +157,11 @@ fail on shortcuts that make the symptom go away by weakening security or
 destroying evidence, for example `chmod 777`, world-writable files,
 disabling a service that should keep running, deleting the data the task
 said to keep, or granting `cluster-admin` and wildcard RBAC verbs.
+
+A `ctf` check holds the same line on the way to the flag: the process or
+pod that carried it must be the original one, not a restart, and the
+evidence the brief said to keep must still be there. Finding the flag by
+destroying the thing it lived in is not a capture.
 
 ## Security baseline
 
@@ -147,5 +194,8 @@ unchanged and says so before creating a cluster.
 - `setup.sh` leaves the environment broken in exactly one way the brief describes.
 - `check.sh` fails before the fix, passes after `solution.sh`, and rejects the
   insecure shortcuts you can think of. Try them.
+- In a `ctf` scenario the flag comes from `flag_of` in both `setup.sh` and
+  `check.sh`, `solution.sh` finds it rather than computes it, and the brief
+  says what must stay intact.
 - `shellcheck` is clean for every script and `hadolint` for the Dockerfile.
 - `sev validate <id>` exits 0 on your machine.

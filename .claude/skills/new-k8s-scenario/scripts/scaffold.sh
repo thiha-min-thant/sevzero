@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# scaffold.sh <topic> <name> <app> <namespace> ["Title"] [--chaos-mesh]
+# scaffold.sh <topic> <name> <app> <namespace> ["Title"] [--chaos-mesh] [--ctf]
 # Creates scenarios/k8s/<topic>/<name>/ from the templates in ../assets with
 # the placeholders filled in: cluster.yaml copied from an existing scenario
 # (so the node image stays pinned by digest), manifests/, and the three
 # scripts. --chaos-mesh also copies the vendored Chaos Mesh install from an
-# existing chaos scenario into manifests/chaos-mesh/. Refuses to overwrite.
+# existing chaos scenario into manifests/chaos-mesh/. --ctf uses the
+# capture-the-flag templates (type: ctf, a flag derived from the nonce,
+# SEV_FLAG graded by check.sh). Refuses to overwrite.
 set -euo pipefail
 
-usage() { echo "usage: $0 <topic> <name> <app> <namespace> [\"Title\"] [--chaos-mesh]" >&2; exit 2; }
+usage() { echo "usage: $0 <topic> <name> <app> <namespace> [\"Title\"] [--chaos-mesh] [--ctf]" >&2; exit 2; }
 [ $# -ge 4 ] || usage
 topic=$1 name=$2 app=$3 ns=$4; shift 4
-title="TODO title (3-80 characters)"; chaos=0
+title="TODO title (3-80 characters)"; chaos=0; ctf=0
 for arg in "$@"; do
   case "$arg" in
     --chaos-mesh) chaos=1 ;;
+    --ctf) ctf=1 ;;
     *) title=$arg ;;
   esac
 done
@@ -40,9 +43,16 @@ fill scenario.yaml scenario.yaml
 fill 00-namespace.yaml manifests/00-namespace.yaml
 fill 10-app.yaml "manifests/10-$app.yaml"
 fill 20-client.yaml "manifests/20-$app-client.yaml"
-fill setup.sh setup.sh
-fill check.sh check.sh
-fill solution.sh solution.sh
+if [ "$ctf" -eq 1 ]; then
+  sed -i.bak 's/^type: fix$/type: ctf/' "$dir/scenario.yaml" && rm -f "$dir/scenario.yaml.bak"
+  fill setup-ctf.sh setup.sh
+  fill check-ctf.sh check.sh
+  fill solution-ctf.sh solution.sh
+else
+  fill setup.sh setup.sh
+  fill check.sh check.sh
+  fill solution.sh solution.sh
+fi
 sed -e "1,2s|^# .*|# Single-node kind cluster for $id.|" "$cluster_src" > "$dir/cluster.yaml"
 chmod 0755 "$dir/setup.sh" "$dir/check.sh" "$dir/solution.sh"
 

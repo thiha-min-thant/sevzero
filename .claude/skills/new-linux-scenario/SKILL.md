@@ -1,6 +1,6 @@
 ---
 name: new-linux-scenario
-description: Create a new sevzero Linux troubleshooting scenario (a broken container the trainee fixes, graded by check.sh) from a story, a symptom or a tool name. Use this whenever someone wants to add, scaffold, draft, generate or write a linux scenario, a "lab", an "incident", an "exercise" or a "challenge" for the linux track, including ones driven by chaos engineering tools (stress-ng, toxiproxy, libfaketime, libfiu, strace), even if they only name a topic like "disk full" or "a cron job that fails". Not for Kubernetes scenarios (use new-k8s-scenario).
+description: Create a new sevzero Linux scenario, either a troubleshooting one (a broken container the trainee fixes, graded by check.sh) or a capture-the-flag one (a flag hidden where an investigation leads, submitted with sev check --flag), from a story, a symptom or a tool name. Use this whenever someone wants to add, scaffold, draft, generate or write a linux scenario, lab, incident, exercise, challenge or CTF for the linux track, including ones driven by chaos engineering tools (stress-ng, toxiproxy, libfaketime, libfiu, strace), even if they only name a topic like "disk full" or "a cron job that fails". Not for Kubernetes scenarios (use new-k8s-scenario).
 ---
 
 # New Linux scenario
@@ -37,6 +37,11 @@ cannot infer, and propose defaults for the rest:
   stressor, a bad config read at runtime) means the original process must
   survive untouched.
 - **Level and time**: beginner 15m, intermediate 20m, advanced 30m.
+- **Type**: `fix` (repair, graded on the state) or `ctf` (a flag found
+  where the investigation leads and submitted with `sev check --flag`).
+  A ctf still teaches one mechanism (`/proc/<pid>/fd` of a deleted file,
+  a loopback listener and its config, a process environment); the flag is
+  the proof the trainee got there. It is still filed by failure domain.
 
 Read `spec/scenario-format.md` once: it is the contract (stdin streaming,
 exit codes, the 2-minute setup and check timeouts, the environment
@@ -45,7 +50,7 @@ variables, the privileges).
 ## 2. Scaffold
 
 ```bash
-.claude/skills/new-linux-scenario/scripts/scaffold.sh <topic> <name> <service> "Title"
+.claude/skills/new-linux-scenario/scripts/scaffold.sh <topic> <name> <service> "Title" [--ctf]
 ```
 
 It creates the directory from the templates in `assets/` with every
@@ -81,6 +86,15 @@ not the application.
   under Yama on most hosts).
 - Architecture: never hard-code `x86_64-linux-gnu`; resolve library paths
   with a glob at setup time. Users run this on arm64 too.
+- For a **ctf** (`--ctf` templates): `setup.sh` and `check.sh` both carry
+  the `flag_of` function from the spec (sha256 of `nonce:scenario id`,
+  sixteen hex digits inside `sev{}`); setup plants the flag so that
+  `grep -r 'sev{' /` finds nothing once it is done, and the check grades
+  the flag in `SEV_FLAG` (empty means "none submitted yet", a FAIL line
+  that says so) plus the collateral: the process that carried it is the
+  original one and the evidence is still there. `solution.sh` finds the
+  flag the trainee's way and prints it as its last line; it never
+  computes it. Hints go symptom, fingerprint, command like a fix.
 
 ## 4. Prove it
 
@@ -90,7 +104,7 @@ bin/sev validate linux/<topic>/<name>
 ```
 
 `validate` must show: start ok, check-before ok (the check fails on the
-broken state), solution ok, check-after ok, stop ok. Then start a session
+broken state, or without a flag), solution ok, check-after ok, stop ok. Then start a session
 (`bin/sev start --no-shell linux/<topic>/<name>`), act as a careless
 trainee, and confirm `bin/sev check` prints an explanatory FAIL line for
 each shortcut in `references/shortcuts.md` that applies, plus the ones

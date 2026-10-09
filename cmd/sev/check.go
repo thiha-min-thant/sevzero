@@ -5,15 +5,24 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/thiha-min-thant/sevzero/internal/runtime"
+	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
 
 func newCheckCmd(a *app) *cobra.Command {
-	var sessionID string
+	var (
+		sessionID string
+		flag      string
+	)
 	cmd := &cobra.Command{
-		Use:   "check [scenario]",
-		Short: "Grade the current fix (exit 0 pass, 1 fail, 2 error)",
-		Args:  cobra.MaximumNArgs(1),
+		Use:   "check [scenario] [--flag sev{...}]",
+		Short: "Grade the current fix, or the flag you found (exit 0 pass, 1 fail, 2 error)",
+		Long: `check runs the scenario's check.sh and reports pass or fail. A fix scenario
+is graded on the state of the environment. A ctf scenario is graded on the
+flag you submit with --flag; without one, check still reports whether the
+evidence you were told to keep is intact.`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := signalContext()
 			defer cancel()
@@ -32,7 +41,7 @@ func newCheckCmd(a *app) *cobra.Command {
 			defer release()
 
 			fmt.Fprintf(a.err, "Checking %s (%s)\n", sess.ID, spec.ID)
-			res, err := rt.Check(ctx, spec, sess)
+			res, err := rt.Check(ctx, spec, sess, runtime.CheckOptions{Flag: flag})
 			if err != nil {
 				if res.Output != "" {
 					fmt.Fprintln(a.out, res.Output)
@@ -57,10 +66,15 @@ func newCheckCmd(a *app) *cobra.Command {
 				fmt.Fprintf(a.out, "\nPASSED  %s, hints used %d. Run `sev stop` to tear the environment down.\n", clock, sess.HintsUsed)
 				return nil
 			}
-			fmt.Fprintf(a.out, "\nNOT YET  %s. Fix the FAIL lines above and run `sev check` again.\n", clock)
+			if spec.Type == scenario.TypeCTF {
+				fmt.Fprintf(a.out, "\nNOT YET  %s. Submit the flag with `sev check --flag sev{...}`.\n", clock)
+			} else {
+				fmt.Fprintf(a.out, "\nNOT YET  %s. Fix the FAIL lines above and run `sev check` again.\n", clock)
+			}
 			return &exitError{code: exitCodeFail}
 		},
 	}
 	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")
+	cmd.Flags().StringVar(&flag, "flag", "", "the flag found in a ctf scenario, e.g. sev{0123456789abcdef}")
 	return cmd
 }

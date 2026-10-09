@@ -92,6 +92,12 @@ func (a *app) printBrief(spec *scenario.Spec) {
 	fmt.Fprintf(w, "Level: %s   Time limit: %s   Type: %s\n\n", spec.Level, spec.TimeLimit, spec.Type)
 	fmt.Fprintln(w, strings.TrimSpace(spec.Description))
 	fmt.Fprintln(w)
+	if spec.Type == scenario.TypeCTF {
+		fmt.Fprintln(w, "This is a capture-the-flag scenario: find the flag (it looks like")
+		fmt.Fprintln(w, "sev{0123456789abcdef} and is different in every session) and submit it with")
+		fmt.Fprintln(w, "`sev check --flag sev{...}`. The brief says what must stay intact.")
+		fmt.Fprintln(w)
+	}
 	switch spec.Track {
 	case scenario.TrackLinux:
 		fmt.Fprintln(w, "Sandbox baseline:")
@@ -133,7 +139,7 @@ func (a *app) confirm(prompt string) (bool, error) {
 }
 
 // runShell attaches the user's terminal to the session and records a transcript.
-func (a *app) runShell(ctx context.Context, rt runtime.Runtime, sess *session.Session) error {
+func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.Spec, sess *session.Session) error {
 	var transcript io.Writer
 	tr, err := session.OpenTranscript(sess.TranscriptPath())
 	if err != nil {
@@ -151,7 +157,11 @@ func (a *app) runShell(ctx context.Context, rt runtime.Runtime, sess *session.Se
 	if err := rt.Shell(ctx, sess, transcript); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.err, "\nDetached from %s. `sev check` grades it, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
+	if spec.Type == scenario.TypeCTF {
+		fmt.Fprintf(a.err, "\nDetached from %s. `sev check --flag sev{...}` submits the flag, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
+	} else {
+		fmt.Fprintf(a.err, "\nDetached from %s. `sev check` grades it, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
+	}
 	return nil
 }
 

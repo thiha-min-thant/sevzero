@@ -71,7 +71,12 @@ and scaffold a conforming directory: `/new-linux-scenario` and
 4. Write `setup.sh` to create the broken state, `check.sh` to grade it and
    `solution.sh` with the reference fix. The contract (stdin streaming,
    environment variables, exit codes, timeouts) is in
-   [spec/scenario-format.md](spec/scenario-format.md).
+   [spec/scenario-format.md](spec/scenario-format.md). A capture-the-flag
+   scenario (`type: ctf`) follows the same files: `setup.sh` hides a flag
+   derived from the session nonce, `check.sh` grades the flag it gets in
+   `SEV_FLAG` together with the collateral, and `solution.sh` finds the
+   flag the trainee's way and prints it last (the "Flags" section of the
+   spec).
    If the fault is injected by a chaos engineering tool (stress-ng,
    toxiproxy, libfaketime, libfiu, Chaos Mesh, chaoskube, ...), follow
    [docs/chaos-engineering.md](docs/chaos-engineering.md): only tools in its

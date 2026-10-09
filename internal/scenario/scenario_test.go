@@ -107,7 +107,7 @@ func TestLoadRejects(t *testing.T) {
 		{"time_limit too short", replace("time_limit: 20m", "time_limit: 2m"), "between"},
 		{"time_limit too long", replace("time_limit: 20m", "time_limit: 5h"), "between"},
 		{"type unknown", replace("type: fix", "type: quiz"), "type"},
-		{"type ctf unimplemented", replace("type: fix", "type: ctf"), "not implemented"},
+		{"type guided unimplemented", replace("type: fix", "type: guided"), "not implemented"},
 		{"no hints", replace("hints:\n  - Find who holds the file open.\n  - Look at the parent process.\n", "hints: []\n"), "hints"},
 		{"blank hint", replace("  - Look at the parent process.", `  - "   "`), "hint 2"},
 		{"unknown privilege", replace("privileges: []", "privileges: [sys-admin]"), "privileges"},

@@ -23,7 +23,9 @@ const (
 	TrackK8s   = "k8s"
 )
 
-// Scenario types. Only TypeFix is implemented in this phase.
+// Scenario types. TypeFix grades a repair; TypeCTF grades a flag the
+// trainee finds in the environment and submits with sev check --flag.
+// TypeGuided is reserved.
 const (
 	TypeFix    = "fix"
 	TypeCTF    = "ctf"
@@ -53,6 +55,12 @@ var (
 	timeLimitPattern = regexp.MustCompile(`^[1-9][0-9]*(m|h)$`)
 	levels           = []string{"beginner", "intermediate", "advanced"}
 	types            = []string{TypeFix, TypeCTF, TypeGuided}
+	implemented      = []string{TypeFix, TypeCTF}
+
+	// FlagPattern is the shape of a ctf flag: sev{ and 16 lowercase hex
+	// digits. setup.sh derives the digits from the session nonce
+	// (spec/scenario-format.md, "Flags") so every session has its own.
+	FlagPattern = regexp.MustCompile(`^sev\{[0-9a-f]{16}\}$`)
 )
 
 // Spec is the parsed scenario.yaml plus the directory it came from.
@@ -180,8 +188,8 @@ func (s *Spec) validate() error {
 	switch {
 	case !contains(types, s.Type):
 		add("type must be one of %s, got %q", strings.Join(types, ", "), s.Type)
-	case s.Type != TypeFix:
-		add("type %q is not implemented yet; only fix scenarios run in this version", s.Type)
+	case !contains(implemented, s.Type):
+		add("type %q is not implemented yet; only %s scenarios run in this version", s.Type, strings.Join(implemented, " and "))
 	}
 	if n := len(s.Hints); n < 1 || n > 10 {
 		add("hints must have 1-10 entries, got %d", n)
