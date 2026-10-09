@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Plants linux/tls/renewed-not-installed: mints the session's PKI, installs
 # an already-expired leaf as the gateway's certificate, stages the renewed
-# certificate and key where ledger-certd left them when its install step
+# certificate and key where wren-certd left them when its install step
 # failed, and waits for the reporter to fail on expiry.
 set -euo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 
-TLS=/etc/ledger-gateway/tls
-BUNDLE=/etc/ledger-reporter/ca-bundle.pem
-STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
-STAGED=/var/lib/ledger-certd/staged
-CERTD_LOG=/var/log/ledger-certd/ledger-certd.log
+TLS=/etc/phoenix-gateway/tls
+BUNDLE=/etc/phoenix-reporter/ca-bundle.pem
+STATUS=/var/lib/phoenix-reporter/status/phoenix-reporter.status
+STAGED=/var/lib/wren-certd/staged
+CERTD_LOG=/var/log/wren-certd/wren-certd.log
 
 # Mints a PKI for this session under $1: root (offline: its key is deleted),
-# issuing CA, and a leaf for ledger-gateway.internal. The nonce goes into
+# issuing CA, and a leaf for phoenix-gateway.internal. The nonce goes into
 # every subject so the certificates are visibly this session's.
 # Usage: mkpki <dir> <label> ; produces root.pem issuing.pem issuing.key leaf.pem leaf.key
 mkpki() {
@@ -49,10 +49,10 @@ fp() { openssl x509 -in "$1" -noout -fingerprint -sha256 | sed 's/.*=//'; }
 work=$(mktemp -d)
 mkpki "$work" "G1"
 # The expired leaf: issued 390 days ago for a year and a day, expired yesterday.
-mkleaf "$work" "$work/expired" ledger-gateway.internal \
+mkleaf "$work" "$work/expired" phoenix-gateway.internal \
   -not_before "$(date -u -d '-390 days' +%Y%m%d%H%M%SZ)" -not_after "$(date -u -d '-1 day' +%Y%m%d%H%M%SZ)"
 # The renewal: issued last month for 90 days, with a fresh key.
-mkleaf "$work" "$work/renewed" ledger-gateway.internal \
+mkleaf "$work" "$work/renewed" phoenix-gateway.internal \
   -not_before "$(date -u -d '-30 days' +%Y%m%d%H%M%SZ)" -not_after "$(date -u -d '+60 days' +%Y%m%d%H%M%SZ)"
 
 cat "$work/expired.pem" "$work/issuing.pem" > "$TLS/server.pem"
@@ -63,9 +63,9 @@ install -m 0644 "$work/root.pem" "$BUNDLE"
 serial=$(openssl x509 -in "$work/renewed.pem" -noout -serial | sed 's/.*=//')
 expires=$(openssl x509 -in "$work/renewed.pem" -noout -enddate | sed 's/.*=//')
 cat > "$CERTD_LOG" <<LOG
-$(date -u -d '-30 days' +%Y-%m-%dT02:00:11Z) renew ledger-gateway.internal: issued serial $serial, expires $expires
-$(date -u -d '-30 days' +%Y-%m-%dT02:00:11Z) renew ledger-gateway.internal: staged full chain and key under $STAGED
-$(date -u -d '-30 days' +%Y-%m-%dT02:00:12Z) install ledger-gateway.internal: lock /run/lock/cert-deploy held by cert-deploy (pid 2117), giving up; rerun the install step
+$(date -u -d '-30 days' +%Y-%m-%dT02:00:11Z) renew phoenix-gateway.internal: issued serial $serial, expires $expires
+$(date -u -d '-30 days' +%Y-%m-%dT02:00:11Z) renew phoenix-gateway.internal: staged full chain and key under $STAGED
+$(date -u -d '-30 days' +%Y-%m-%dT02:00:12Z) install phoenix-gateway.internal: lock /run/lock/cert-deploy held by cert-deploy (pid 2117), giving up; rerun the install step
 LOG
 root_fp=$(fp "$work/root.pem")
 renewed_fp=$(fp "$work/renewed.pem")
@@ -75,18 +75,18 @@ rm -rf "$work"   # the issuing CA key leaves with it: nobody on this host can mi
 # expected; the reporter's is not). The reporter also carries the PKI's
 # fingerprints: an environment the trainee cannot edit, paired with a start
 # time they cannot forge.
-LEDGER_GATEWAY_INSTANCE="$SEV_NONCE" \
-  setsid nohup /usr/local/lib/ledger-gateway/ledger-gateway </dev/null >/dev/null 2>&1 &
-LEDGER_REPORTER_INSTANCE="$SEV_NONCE" LEDGER_PKI_ROOT_SHA256="$root_fp" LEDGER_PKI_RENEWED_SHA256="$renewed_fp" \
-  setsid nohup /usr/local/lib/ledger-reporter/ledger-reporter </dev/null >/dev/null 2>&1 &
+PHOENIX_GATEWAY_INSTANCE="$SEV_NONCE" \
+  setsid nohup /usr/local/lib/phoenix-gateway/phoenix-gateway </dev/null >/dev/null 2>&1 &
+PHOENIX_REPORTER_INSTANCE="$SEV_NONCE" LEDGER_PKI_ROOT_SHA256="$root_fp" LEDGER_PKI_RENEWED_SHA256="$renewed_fp" \
+  setsid nohup /usr/local/lib/phoenix-reporter/phoenix-reporter </dev/null >/dev/null 2>&1 &
 
 for _ in $(seq 1 20); do
-  if grep -q '^fail curl=60 ' "$STATUS" 2>/dev/null && grep -q 'expired' /var/log/ledger-reporter/ledger-reporter.log 2>/dev/null; then
+  if grep -q '^fail curl=60 ' "$STATUS" 2>/dev/null && grep -q 'expired' /var/log/phoenix-reporter/phoenix-reporter.log 2>/dev/null; then
     exit 0
   fi
   sleep 2
 done
 echo "setup: the reporter never failed on expiry" >&2
 ps -ef --forest >&2 || true
-cat "$STATUS" /var/log/ledger-reporter/ledger-reporter.log >&2 2>/dev/null || true
+cat "$STATUS" /var/log/phoenix-reporter/phoenix-reporter.log >&2 2>/dev/null || true
 exit 1
