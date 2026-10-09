@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-worker: processes queued postings. It reads its settings from
+# phoenix-worker: processes queued postings. It reads its settings from
 # /etc/ledger/worker.env on every cycle, so edits need no restart.
 set -u
 

@@ -2,7 +2,7 @@ spec_version: 1
 id: linux/config/invisible-character
 title: The name that resolves for everyone but the worker
 description: |
-  ledger-worker on this host has stopped processing postings. Its log says
+  phoenix-worker on this host has stopped processing postings. Its log says
   it cannot resolve the queue host, which is localhost. Resolving localhost
   by hand works, of course, and nobody admits to changing anything except
   "a quick edit of the worker settings from a laptop".

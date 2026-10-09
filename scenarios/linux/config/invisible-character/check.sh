@@ -24,7 +24,7 @@ else
     say_fail "the other settings in $ENV_FILE were changed or lost"
   fi
 fi
-if ! grep -q 'worker.env' /usr/local/lib/ledger/ledger-worker; then
+if ! grep -q 'worker.env' /usr/local/lib/ledger/phoenix-worker; then
   say_fail "the application was modified; fix the settings file instead"
 fi
 
