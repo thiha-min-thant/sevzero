@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the broken state for k8s/resources/oom-every-minute: installs
 # the platform team's Chaos Mesh from the vendored manifests, deploys
-# ledger-api and ledger-web, then arms yesterday's game-day Schedule and waits
-# until its memory stressor has really got the ledger-api container OOMKilled.
+# phoenix-api and phoenix-web, then arms yesterday's game-day Schedule and waits
+# until its memory stressor has really got the phoenix-api container OOMKilled.
 # The symptom is the restart, not the install: setup fails with a diagnostic
 # if no container was killed inside the budget.
 set -euo pipefail
@@ -62,13 +62,13 @@ die() {
   echo "--- gameday" >&2
   kd -n gameday get schedule,stresschaos >&2 || true
   kd -n gameday describe schedule gameday-api-squeeze 2>/dev/null | tail -n 30 >&2 || true
-  kd -n ledger describe pod -l app=ledger-api 2>/dev/null | grep -A4 'Last State' >&2 || true
+  kd -n ledger describe pod -l app=phoenix-api 2>/dev/null | grep -A4 'Last State' >&2 || true
   exit 1
 }
 
-# The ledger-api container's restart count and the reason it last died.
+# The phoenix-api container's restart count and the reason it last died.
 oom_state() {
-  kq -n ledger get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}|{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' 2>/dev/null | head -n 1
+  kq -n ledger get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}|{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' 2>/dev/null | head -n 1
 }
 
 # 1. Namespaces first: the vendored chart render has no Namespace object.
@@ -93,10 +93,10 @@ k apply -f manifests/chaos-mesh/20-webhook-certs.yaml >/dev/null \
 #    session nonce goes on the Deployments so that check can tell the deployed
 #    objects from recreated look-alikes; this is their one and only update, so
 #    their metadata.generation is 2 from here on.
-mark "deploying ledger-api and ledger-web"
-k apply -f manifests/10-ledger-api.yaml -f manifests/20-ledger-web.yaml >/dev/null \
+mark "deploying phoenix-api and phoenix-web"
+k apply -f manifests/10-phoenix-api.yaml -f manifests/20-phoenix-web.yaml >/dev/null \
   || die "could not apply the ledger manifests"
-k -n ledger annotate deploy ledger-api ledger-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+k -n ledger annotate deploy phoenix-api phoenix-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
   || die "could not tag the ledger Deployments"
 
 # 4. The webhook certificate Secret. The controller-manager pod was created a
@@ -127,10 +127,10 @@ kubectl -n chaos-mesh rollout status deploy/chaos-controller-manager --timeout="
 kubectl -n chaos-mesh rollout status daemonset/chaos-daemon --timeout="$(budget 180)s" >/dev/null \
   || die "chaos-daemon did not roll out"
 mark "Chaos Mesh is ready"
-kubectl -n ledger rollout status deploy/ledger-api --timeout="$(budget 120)s" >/dev/null \
-  || die "ledger-api did not roll out"
-kubectl -n ledger rollout status deploy/ledger-web --timeout="$(budget 60)s" >/dev/null \
-  || die "ledger-web did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/dev/null \
+  || die "phoenix-api did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-web --timeout="$(budget 60)s" >/dev/null \
+  || die "phoenix-web did not roll out"
 
 # 7. Arm the game day. The Schedule goes through Chaos Mesh's admission
 #    webhook (timeoutSeconds 5, failurePolicy Fail); the controller has no
@@ -170,6 +170,6 @@ for _ in $(seq 1 60); do
   esac
   sleep 2
 done
-[ "$squeezed" -eq 1 ] || die "the Schedule never got the ledger-api container OOMKilled (restarts|reason: ${state:-none})"
+[ "$squeezed" -eq 1 ] || die "the Schedule never got the phoenix-api container OOMKilled (restarts|reason: ${state:-none})"
 
-mark "the game-day Schedule is squeezing ledger-api out of memory every 45 s"
+mark "the game-day Schedule is squeezing phoenix-api out of memory every 45 s"

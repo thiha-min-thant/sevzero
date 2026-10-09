@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-api
+  name: phoenix-api
   namespace: ledger
   labels:
-    app: ledger-api
+    app: phoenix-api
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-api
+      app: phoenix-api
   template:
     metadata:
       labels:
-        app: ledger-api
+        app: phoenix-api
         tier: backend
     spec:
       securityContext:
@@ -50,11 +50,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: ledger-api
+  name: phoenix-api
   namespace: ledger
 spec:
   selector:
-    app: ledger-api
+    app: phoenix-api
   ports:
     - name: http
       port: 8080

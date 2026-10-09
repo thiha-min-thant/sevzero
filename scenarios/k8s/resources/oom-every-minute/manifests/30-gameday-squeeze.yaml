@@ -1,5 +1,5 @@
 # Game day, platform team.
-# Memory squeeze on ledger-api for the resilience drill: a stressor inside
+# Memory squeeze on phoenix-api for the resilience drill: a stressor inside
 # the container's cgroup takes more than the limit leaves, with the stressor
 # itself exempt from the OOM killer so the application is the one that dies,
 # the way a real leak would end. Every 45 s for 20 s, so the on-call sees
@@ -22,7 +22,7 @@ spec:
       namespaces:
         - ledger
       labelSelectors:
-        app: ledger-api
+        app: phoenix-api
     stressors:
       memory:
         workers: 1

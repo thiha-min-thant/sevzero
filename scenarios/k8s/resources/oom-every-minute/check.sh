@@ -3,7 +3,7 @@
 # Passes only when nothing of Chaos Mesh's still aims at the ledger namespace
 # and nothing is left in gameday, the platform team's Chaos Mesh is still
 # installed and healthy, the ledger Deployments are exactly as deployed (the
-# memory limit included: raising it hides the squeeze), and the ledger-api
+# memory limit included: raising it hides the squeeze), and the phoenix-api
 # pod survives a 60-second watch Ready with its restart count unchanged.
 set -uo pipefail
 
@@ -102,11 +102,11 @@ for hook in mutatingwebhookconfiguration/chaos-mesh-mutation validatingwebhookco
   fi
 done
 # The gameday namespace must be the platform team's own, not a fresh one made
-# after deleting theirs: setup created it before the ledger-api Deployment, so
+# after deleting theirs: setup created it before the phoenix-api Deployment, so
 # its creationTimestamp cannot be later (RFC 3339 UTC strings compare as text),
 # and it carries their owner label. The Deployment's own timestamp is pinned in
 # step 3, so the pair cannot be recreated together either.
-api_created=$(k -n "$APP_NS" get deploy ledger-api -o jsonpath='{.metadata.creationTimestamp}' 2>/dev/null)
+api_created=$(k -n "$APP_NS" get deploy phoenix-api -o jsonpath='{.metadata.creationTimestamp}' 2>/dev/null)
 ns_line=$(k get namespace "$GAME_NS" -o jsonpath='{.status.phase}{"|"}{.metadata.labels.owner}{"|"}{.metadata.creationTimestamp}' 2>/dev/null)
 IFS='|' read -r phase ns_owner ns_created <<EOT
 $ns_line
@@ -166,20 +166,20 @@ EOT
     say_fail "Deployment $name was edited after it was deployed (generation ${generation:-unset}, deployed: 2); the ledger Deployments were not to be edited"
   fi
 }
-check_deploy ledger-api registry.k8s.io/e2e-test-images/agnhost:2.57 1 '{"app":"ledger-api","tier":"backend"}' 128Mi
-check_deploy ledger-web quay.io/curl/curl:8.22.0 1 '{"app":"ledger-web"}' 64Mi
+check_deploy phoenix-api registry.k8s.io/e2e-test-images/agnhost:2.57 1 '{"app":"phoenix-api","tier":"backend"}' 128Mi
+check_deploy phoenix-web quay.io/curl/curl:8.22.0 1 '{"app":"phoenix-web"}' 64Mi
 
-# 4. The symptom is gone: the one ledger-api pod is still the same pod after
+# 4. The symptom is gone: the one phoenix-api pod is still the same pod after
 #    a 60-second watch, its restart count did not move, and it is Ready. The
 #    watch is polled every 5 s so a restart ends it early. A Deployment never
 #    has zero pods, so an empty sample is an API hiccup and is taken once more.
 snapshot() {
-  k -n "$APP_NS" get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.uid}{"/"}{.status.containerStatuses[0].restartCount}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
+  k -n "$APP_NS" get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.metadata.uid}{"/"}{.status.containerStatuses[0].restartCount}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
 }
 before=$(snapshot)
 after=$before
 if [ -z "$before" ]; then
-  say_fail "no ledger-api pod exists in $APP_NS"
+  say_fail "no phoenix-api pod exists in $APP_NS"
 else
   for _ in $(seq 1 $(( WATCH / 5 ))); do
     sleep 5
@@ -193,26 +193,26 @@ else
     fi
   done
   if [ "$after" != "$before" ]; then
-    say_fail "the ledger-api container restarted or the pod was replaced during the ${WATCH}s check window (before: $before; after: $after); something still squeezes it"
-    k -n "$APP_NS" describe pod -l app=ledger-api 2>/dev/null | grep -A4 'Last State' || true
+    say_fail "the phoenix-api container restarted or the pod was replaced during the ${WATCH}s check window (before: $before; after: $after); something still squeezes it"
+    k -n "$APP_NS" describe pod -l app=phoenix-api 2>/dev/null | grep -A4 'Last State' || true
   else
     count=$(echo "$after" | wc -w | tr -d ' ')
     if [ "$count" != "1" ]; then
-      say_fail "expected 1 ledger-api pod, found $count"
+      say_fail "expected 1 phoenix-api pod, found $count"
     fi
-    if ! kubectl -n "$APP_NS" wait --for=condition=Ready pod -l app=ledger-api --timeout=30s >/dev/null 2>&1; then
-      say_fail "the ledger-api pod is not Ready"
-      k -n "$APP_NS" get pods -l app=ledger-api 2>/dev/null || true
+    if ! kubectl -n "$APP_NS" wait --for=condition=Ready pod -l app=phoenix-api --timeout=30s >/dev/null 2>&1; then
+      say_fail "the phoenix-api pod is not Ready"
+      k -n "$APP_NS" get pods -l app=phoenix-api 2>/dev/null || true
     fi
   fi
 fi
 
-# ledger-web must still get answers through the Service (collateral intact).
-if ! k -n "$APP_NS" logs deploy/ledger-web --tail=5 2>/dev/null | grep -q ' ok$'; then
-  say_fail "ledger-web has not logged an ok call to ledger-api in its last 5 lines"
+# phoenix-web must still get answers through the Service (collateral intact).
+if ! k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null | grep -q ' ok$'; then
+  say_fail "phoenix-web has not logged an ok call to phoenix-api in its last 5 lines"
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: nothing aims at ledger any more, Chaos Mesh is healthy, the limit is as deployed, and ledger-api ran ${WATCH}s without a restart"
+echo "PASS: nothing aims at ledger any more, Chaos Mesh is healthy, the limit is as deployed, and phoenix-api ran ${WATCH}s without a restart"
