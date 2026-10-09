@@ -11,13 +11,13 @@ say_fail() {
   fail=1
 }
 
-pid=$(pgrep -f ledger/ledger-shardd | head -n1)
+pid=$(pgrep -f ledger/phoenix-shardd | head -n1)
 if [ -z "$pid" ]; then
-  say_fail "ledger-shardd is not running"
+  say_fail "phoenix-shardd is not running"
 else
   limit=$(awk '/Max open files/ {print $4}' "/proc/$pid/limits")
   if [ "${limit:-0}" -lt 256 ] 2>/dev/null; then
-    say_fail "ledger-shardd still runs with an open-files limit ($limit) too small for its shards"
+    say_fail "phoenix-shardd still runs with an open-files limit ($limit) too small for its shards"
   fi
 fi
 
@@ -25,7 +25,7 @@ count=$(find "$SHARDS" -name 'shard-*.dat' | wc -l | tr -d ' ')
 if [ "$count" -ne 120 ]; then
   say_fail "found $count shard files, expected 120; the data must stay"
 fi
-if ! grep -q 'Too many open files' /usr/local/lib/ledger/ledger-shardd; then
+if ! grep -q 'Too many open files' /usr/local/lib/ledger/phoenix-shardd; then
   say_fail "the daemon was modified; fix its limits instead"
 fi
 
@@ -41,10 +41,10 @@ for _ in $(seq 1 5); do
   sleep 2
 done
 if [ "$ok" -ne 1 ]; then
-  say_fail "ledger-shardd is still not serving all 120 shards (see /var/log/ledger/shardd.log)"
+  say_fail "phoenix-shardd is still not serving all 120 shards (see /var/log/ledger/shardd.log)"
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: ledger-shardd holds all 120 shards open under a sane limit"
+echo "PASS: phoenix-shardd holds all 120 shards open under a sane limit"

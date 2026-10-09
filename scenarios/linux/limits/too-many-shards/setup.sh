@@ -16,6 +16,6 @@ for _ in $(seq 1 15); do
   fi
   sleep 1
 done
-echo "setup: ledger-shardd did not report EMFILE" >&2
+echo "setup: phoenix-shardd did not report EMFILE" >&2
 cat /var/log/ledger/shardd.log >&2 || true
 exit 1

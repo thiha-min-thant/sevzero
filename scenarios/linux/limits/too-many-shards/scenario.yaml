@@ -2,7 +2,7 @@ spec_version: 1
 id: linux/limits/too-many-shards
 title: Too many open files
 description: |
-  ledger-shardd keeps one file open per ledger shard. Since the shard
+  phoenix-shardd keeps one file open per ledger shard. Since the shard
   count grew to 120 last week it never finishes starting: the log shows it
   opening shards, giving up with "Too many open files", and trying again.
 

@@ -3,7 +3,7 @@
 # is too low for that, fix the start script and restart instead.
 set -euo pipefail
 
-pid=$(pgrep -f ledger/ledger-shardd | head -n1)
+pid=$(pgrep -f ledger/phoenix-shardd | head -n1)
 if ! prlimit --pid "$pid" --nofile=4096:4096 2>/dev/null; then
   sed -i 's/^ulimit -Sn 64$/ulimit -Sn 4096/' /usr/local/lib/ledger/start-shardd
   kill "$pid"
@@ -17,5 +17,5 @@ for _ in $(seq 1 20); do
   fi
   sleep 1
 done
-echo "solution: ledger-shardd did not recover" >&2
+echo "solution: phoenix-shardd did not recover" >&2
 exit 1

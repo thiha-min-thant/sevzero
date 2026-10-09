@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-shardd: keeps every shard file open for low-latency writes.
+# phoenix-shardd: keeps every shard file open for low-latency writes.
 set -u
 
 SHARDS=/var/lib/ledger/shards
