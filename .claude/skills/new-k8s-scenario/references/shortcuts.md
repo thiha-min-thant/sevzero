@@ -31,3 +31,12 @@ Permissions
 Evidence
 - Delete the game-day runbook or the platform's ConfigMaps that were to
   stay.
+
+Capture the flag
+- Submit a flag from another session, a guess, or `sev{}`.
+- `kubectl get all,cm,secret -A -o yaml | grep 'sev{'`: the flag must not
+  be in any object in the clear once setup is done.
+- `rollout restart`, delete the pod, or edit the Deployment after reading
+  the flag; a new pod has none of the evidence and the check knows it.
+- Put the old value back into the rotated ConfigMap, or add it to another
+  object, instead of reading it where it still lives.

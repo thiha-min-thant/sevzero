@@ -1,6 +1,6 @@
 ---
 name: new-k8s-scenario
-description: Create a new sevzero Kubernetes troubleshooting scenario (a broken kind cluster the trainee fixes with kubectl, graded by check.sh) from a story, a symptom, an object kind or a tool name. Use this whenever someone wants to add, scaffold, draft, generate or write a k8s or Kubernetes scenario, lab, incident, exercise or challenge, including ones driven by chaos engineering tools (Chaos Mesh NetworkChaos, PodChaos, StressChaos, Schedule; chaoskube), even if they only name a topic like "RBAC", "a Service with no endpoints" or "pods keep dying". Not for Linux container scenarios (use new-linux-scenario).
+description: Create a new sevzero Kubernetes scenario, either a troubleshooting one (a broken kind cluster the trainee fixes with kubectl, graded by check.sh) or a capture-the-flag one (a flag hidden where an investigation leads, submitted with sev check --flag), from a story, a symptom, an object kind or a tool name. Use this whenever someone wants to add, scaffold, draft, generate or write a k8s or Kubernetes scenario, lab, incident, exercise, challenge or CTF, including ones driven by chaos engineering tools (Chaos Mesh NetworkChaos, PodChaos, StressChaos, Schedule; chaoskube), even if they only name a topic like "RBAC", "a Service with no endpoints" or "pods keep dying". Not for Linux container scenarios (use new-linux-scenario).
 ---
 
 # New Kubernetes scenario
@@ -30,6 +30,11 @@ edited, nothing paused or deleted that had to stay. Work in this order.
   chaoskube's `--client-namespace-scope`). Those rules are binding.
 - **Level and time**: beginner 15m, intermediate 20-25m (25m when Chaos
   Mesh is installed), advanced 30m.
+- **Type**: `fix` (repair, graded on the state) or `ctf` (a flag found
+  where the investigation leads and submitted with `sev check --flag`).
+  A ctf still teaches one mechanism (a value a container snapshotted at
+  start, a terminated pod's log, an object hidden behind a label); the
+  flag is the proof the trainee got there. Still filed by failure domain.
 
 Read `spec/scenario-format.md` once: scripts run on the host, bash 3.2
 (macOS), `kubectl` only, 5-minute setup and 2-minute check budgets, and
@@ -38,7 +43,7 @@ the kind runtime discards a timed-out setup's output.
 ## 2. Scaffold
 
 ```bash
-.claude/skills/new-k8s-scenario/scripts/scaffold.sh <topic> <name> <app> <namespace> "Title" [--chaos-mesh]
+.claude/skills/new-k8s-scenario/scripts/scaffold.sh <topic> <name> <app> <namespace> "Title" [--chaos-mesh] [--ctf]
 ```
 
 It creates the directory from the templates in `assets/`: `cluster.yaml`
@@ -82,6 +87,17 @@ are digest-pinned.
   pointer for custom resources.
 - bash 3.2: no `mapfile`, no `${var,,}`, no associative arrays; parse
   `-o jsonpath` with `IFS='|' read`, `awk` and `grep`, never `jq`.
+- For a **ctf** (`--ctf` templates): `setup.sh` and `check.sh` both carry
+  the `flag_of` function from the spec (sha256 of `nonce:scenario id`,
+  sixteen hex digits inside `sev{}`; `shasum -a 256` on macOS,
+  `sha256sum` on Linux). Setup plants the flag so that a dump of every
+  object finds nothing in the clear; the check grades `SEV_FLAG` (empty
+  means "none submitted yet", a FAIL line that says so) plus the
+  collateral: the pod that carried it is the original one (nonce and
+  generation on the Deployment, restartCount 0, one ReplicaSet) and the
+  object the brief said to leave alone is unchanged. `solution.sh` finds
+  the flag the trainee's way (`kubectl exec`, `logs`, `get -o yaml`) and
+  prints it as its last line; it never computes it.
 
 ## 4. Prove it
 
@@ -93,8 +109,8 @@ bin/sev validate k8s/<topic>/<name>   # needs Docker, kind, kubectl
 If a Chaos Mesh custom resource is involved, validate it offline against
 the vendored CRD schema before spending a cluster on it
 (`references/check-patterns.md` shows how). `validate` must show start
-ok, check-before ok (it fails on the broken state), solution ok,
-check-after ok, stop ok. Then start a session, act as a careless
+ok, check-before ok (it fails on the broken state, or without a flag),
+solution ok, check-after ok, stop ok. Then start a session, act as a careless
 cluster-admin, and confirm `bin/sev check` prints an explanatory FAIL
 line for each applicable shortcut in `references/shortcuts.md`; a passing
 shortcut means the check is too weak. `bin/sev stop --all` afterwards.

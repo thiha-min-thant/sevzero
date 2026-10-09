@@ -55,7 +55,7 @@
     },
     "type": {
       "enum": ["fix", "ctf", "guided"],
-      "description": "Only fix is implemented in this phase; the others fail validation with a clear message."
+      "description": "fix: the trainee repairs the environment and check.sh grades the state. ctf: the trainee finds a flag derived from the session nonce and submits it with sev check --flag; check.sh receives it as SEV_FLAG. guided is reserved and fails validation with a clear message."
     },
     "hints": {
       "type": "array",
