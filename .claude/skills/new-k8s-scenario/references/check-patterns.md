@@ -90,3 +90,26 @@ EOF2
 ```
 
 (`pip install pyyaml jsonschema` once.)
+
+## Host scripts on macOS: BSD tools are not GNU tools
+
+k8s scripts run on the host, so a check that passes on the Ubuntu CI
+runner can still be wrong on a Mac, where awk, date and sed are BSD. Three
+traps that cost an hour each, with the portable form:
+
+- **awk redirection targets must be parenthesised.** BSD awk rejects
+  `print > "dir/part." n ".pem"` with a syntax error; both awks take
+  `print > ("dir/part." n ".pem")`.
+- **BSD `date -d` is not a parser.** It is the daylight-saving flag, and
+  `date -u -d "2026-10-09T17:51:09Z" +%s` prints the current time instead
+  of failing, so a GNU-first fallback silently compares two "now"s. Try
+  the BSD form first, since GNU date has no `-j` and fails cleanly:
+  `date -j -u -f %Y-%m-%dT%H:%M:%SZ "$ts" +%s 2>/dev/null || date -u -d "$ts" +%s`.
+  Prefer comparing RFC 3339 strings as text when only order matters.
+- **curl's verification errors span several lines.** A client that logs
+  `$err` after `curl -sS ... 2>&1` writes three lines for a certificate
+  problem; `--tail=N` then misses the line you grep for. Log
+  `$(printf '%s\n' "$err" | head -n 1)`.
+
+Run the check once from a Mac before calling it done, not only through
+`sev validate` on Linux; `check-after` passing proves the Linux half.
