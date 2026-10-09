@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# ledger-reporter (fictional): pulls the settlement summary from
-# ledger-gateway (8443) and the day's archive index from ledger-archive
+# phoenix-reporter (fictional): pulls the settlement summary from
+# phoenix-gateway (8443) and the day's archive index from phoenix-archive
 # (8444) every few seconds, verifying both against the trust bundle the PKI
 # team ships. The bundle is read on every pull, so a trust fix needs no
 # restart. One status line says how each pull went.
 set -u
 
-BUNDLE=/etc/ledger-reporter/ca-bundle.pem
-STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
-LOG=/var/log/ledger-reporter/ledger-reporter.log
+BUNDLE=/etc/phoenix-reporter/ca-bundle.pem
+STATUS=/var/lib/phoenix-reporter/status/phoenix-reporter.status
+LOG=/var/log/phoenix-reporter/phoenix-reporter.log
 
 pull() {
   local name=$1 port=$2 err rc
@@ -26,7 +26,7 @@ pull() {
 
 while :; do
   now=$(date +%s)
-  line="$(pull ledger-gateway 8443) $(pull ledger-archive 8444)"
+  line="$(pull phoenix-gateway 8443) $(pull phoenix-archive 8444)"
   printf '%s ts=%s\n' "$line" "$now" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
   sleep 3
 done

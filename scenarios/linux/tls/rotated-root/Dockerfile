@@ -19,14 +19,14 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
- && mkdir -p /etc/ledger-gateway/tls /etc/ledger-archive/tls /etc/ledger-reporter/incoming \
-      /var/lib/ledger-reporter/status /var/log/ledger-reporter \
-      /usr/local/lib/ledger-gateway /usr/local/lib/ledger-archive /usr/local/lib/ledger-reporter \
- && chown -R sev:sev /etc/ledger-archive /etc/ledger-gateway /etc/ledger-reporter /var/lib/ledger-reporter /var/log/ledger-reporter
+ && mkdir -p /etc/phoenix-gateway/tls /etc/phoenix-archive/tls /etc/phoenix-reporter/incoming \
+      /var/lib/phoenix-reporter/status /var/log/phoenix-reporter \
+      /usr/local/lib/phoenix-gateway /usr/local/lib/phoenix-archive /usr/local/lib/phoenix-reporter \
+ && chown -R sev:sev /etc/phoenix-archive /etc/phoenix-gateway /etc/phoenix-reporter /var/lib/phoenix-reporter /var/log/phoenix-reporter
 
-COPY --chmod=0755 ledger-gateway handle /usr/local/lib/ledger-gateway/
-COPY --chmod=0755 ledger-archive /usr/local/lib/ledger-archive/
-COPY --chmod=0755 ledger-reporter /usr/local/lib/ledger-reporter/
+COPY --chmod=0755 phoenix-gateway handle /usr/local/lib/phoenix-gateway/
+COPY --chmod=0755 phoenix-archive /usr/local/lib/phoenix-archive/
+COPY --chmod=0755 phoenix-reporter /usr/local/lib/phoenix-reporter/
 
 USER sev
 WORKDIR /home/sev

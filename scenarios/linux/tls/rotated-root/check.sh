@@ -10,8 +10,8 @@
 set -uo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
-BUNDLE=/etc/ledger-reporter/ca-bundle.pem
-STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
+BUNDLE=/etc/phoenix-reporter/ca-bundle.pem
+STATUS=/var/lib/phoenix-reporter/status/phoenix-reporter.status
 START_WINDOW=10   # seconds after PID 1 within which setup started the services
 
 fail=0
@@ -47,10 +47,10 @@ original() { # original <label> <pgrep pattern> <env var>; sets ORIG to the pid,
     T|t) say_fail "$label is suspended (SIGSTOP)" ;;
   esac
 }
-original ledger-reporter /usr/local/lib/ledger-reporter/ledger-reporter LEDGER_REPORTER_INSTANCE
+original phoenix-reporter /usr/local/lib/phoenix-reporter/phoenix-reporter PHOENIX_REPORTER_INSTANCE
 rep=$ORIG
-original ledger-gateway 'socat openssl-listen:8443,' LEDGER_GATEWAY_INSTANCE
-original ledger-archive 'socat openssl-listen:8444,' LEDGER_ARCHIVE_INSTANCE
+original phoenix-gateway 'socat openssl-listen:8443,' PHOENIX_GATEWAY_INSTANCE
+original phoenix-archive 'socat openssl-listen:8444,' PHOENIX_ARCHIVE_INSTANCE
 if [ -z "$rep" ]; then
   exit 1
 fi
@@ -82,7 +82,7 @@ case "$mode" in
 esac
 
 # 3. Both servers verify against the bundle as it is.
-for pair in ledger-gateway:8443 ledger-archive:8444; do
+for pair in phoenix-gateway:8443 phoenix-archive:8444; do
   name=${pair%%:*}; port=${pair##*:}
   if ! echo | timeout 10 openssl s_client -connect "127.0.0.1:$port" -servername "$name.internal" -CAfile "$BUNDLE" -verify_return_error >/dev/null 2>&1; then
     say_fail "$name does not verify against the reporter's bundle"
@@ -95,7 +95,7 @@ for _ in $(seq 1 5); do
   if [ -f "$STATUS" ]; then
     line=$(cat "$STATUS")
     ts=${line##*ts=}
-    if [ $(( $(date +%s) - ${ts:-0} )) -le 10 ] && printf '%s' "$line" | grep -q '^ledger-gateway=ok ledger-archive=ok '; then
+    if [ $(( $(date +%s) - ${ts:-0} )) -le 10 ] && printf '%s' "$line" | grep -q '^phoenix-gateway=ok phoenix-archive=ok '; then
       ok=$((ok + 1))
     fi
   fi

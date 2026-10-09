@@ -8,11 +8,11 @@ set -euo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 
-BUNDLE=/etc/ledger-reporter/ca-bundle.pem
-STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
+BUNDLE=/etc/phoenix-reporter/ca-bundle.pem
+STATUS=/var/lib/phoenix-reporter/status/phoenix-reporter.status
 
 # Mints a PKI for this session under $1: root (offline: its key is deleted),
-# issuing CA, and a leaf for ledger-gateway.internal. The nonce goes into
+# issuing CA, and a leaf for phoenix-gateway.internal. The nonce goes into
 # every subject so the certificates are visibly this session's.
 # Usage: mkpki <dir> <label> ; produces root.pem issuing.pem issuing.key leaf.pem leaf.key
 mkpki() {
@@ -47,18 +47,18 @@ fp() { openssl x509 -in "$1" -noout -fingerprint -sha256 | sed 's/.*=//'; }
 work=$(mktemp -d)
 mkpki "$work/g1" "G1"
 mkpki "$work/g2" "G2"
-mkleaf "$work/g1" "$work/archive" ledger-archive.internal -days 90
-mkleaf "$work/g2" "$work/gateway" ledger-gateway.internal -days 90
+mkleaf "$work/g1" "$work/archive" phoenix-archive.internal -days 90
+mkleaf "$work/g2" "$work/gateway" phoenix-gateway.internal -days 90
 
 # The archive: old hierarchy, full chain. The gateway: new hierarchy, full chain.
-cat "$work/archive.pem" "$work/g1/issuing.pem" > /etc/ledger-archive/tls/server.pem
-install -m 0600 "$work/archive.key" /etc/ledger-archive/tls/server.key
-cat "$work/gateway.pem" "$work/g2/issuing.pem" > /etc/ledger-gateway/tls/server.pem
-install -m 0600 "$work/gateway.key" /etc/ledger-gateway/tls/server.key
+cat "$work/archive.pem" "$work/g1/issuing.pem" > /etc/phoenix-archive/tls/server.pem
+install -m 0600 "$work/archive.key" /etc/phoenix-archive/tls/server.key
+cat "$work/gateway.pem" "$work/g2/issuing.pem" > /etc/phoenix-gateway/tls/server.pem
+install -m 0600 "$work/gateway.key" /etc/phoenix-gateway/tls/server.key
 # The reporter: the old root alone; the new root delivered, not merged.
 install -m 0644 "$work/g1/root.pem" "$BUNDLE"
-install -m 0644 "$work/g2/root.pem" /etc/ledger-reporter/incoming/ledger-root-ca-g2.pem
-cat > /etc/ledger-reporter/incoming/README <<'NOTE'
+install -m 0644 "$work/g2/root.pem" /etc/phoenix-reporter/incoming/ledger-root-ca-g2.pem
+cat > /etc/phoenix-reporter/incoming/README <<'NOTE'
 Dropped by the PKI rollout on the night of the root rotation.
 Merge into ca-bundle.pem on each host; the old root stays until every
 service has renewed under the new hierarchy (archive: Friday).
@@ -71,20 +71,20 @@ rm -rf "$work"   # the issuing keys leave with it: nobody on this host can mint 
 # restarted. The reporter also carries both roots' fingerprints, an
 # environment the trainee cannot edit, paired with a start time they
 # cannot forge.
-LEDGER_GATEWAY_INSTANCE="$SEV_NONCE" \
-  setsid nohup /usr/local/lib/ledger-gateway/ledger-gateway </dev/null >/dev/null 2>&1 &
-LEDGER_ARCHIVE_INSTANCE="$SEV_NONCE" \
-  setsid nohup /usr/local/lib/ledger-archive/ledger-archive </dev/null >/dev/null 2>&1 &
-LEDGER_REPORTER_INSTANCE="$SEV_NONCE" LEDGER_PKI_OLD_ROOT_SHA256="$old_fp" LEDGER_PKI_NEW_ROOT_SHA256="$new_fp" \
-  setsid nohup /usr/local/lib/ledger-reporter/ledger-reporter </dev/null >/dev/null 2>&1 &
+PHOENIX_GATEWAY_INSTANCE="$SEV_NONCE" \
+  setsid nohup /usr/local/lib/phoenix-gateway/phoenix-gateway </dev/null >/dev/null 2>&1 &
+PHOENIX_ARCHIVE_INSTANCE="$SEV_NONCE" \
+  setsid nohup /usr/local/lib/phoenix-archive/phoenix-archive </dev/null >/dev/null 2>&1 &
+PHOENIX_REPORTER_INSTANCE="$SEV_NONCE" LEDGER_PKI_OLD_ROOT_SHA256="$old_fp" LEDGER_PKI_NEW_ROOT_SHA256="$new_fp" \
+  setsid nohup /usr/local/lib/phoenix-reporter/phoenix-reporter </dev/null >/dev/null 2>&1 &
 
 for _ in $(seq 1 20); do
-  if grep -q '^ledger-gateway=fail(curl=60) ledger-archive=ok ' "$STATUS" 2>/dev/null; then
+  if grep -q '^phoenix-gateway=fail(curl=60) phoenix-archive=ok ' "$STATUS" 2>/dev/null; then
     exit 0
   fi
   sleep 2
 done
 echo "setup: expected the gateway pull to fail and the archive pull to succeed" >&2
 ps -ef --forest >&2 || true
-cat "$STATUS" /var/log/ledger-reporter/ledger-reporter.log >&2 2>/dev/null || true
+cat "$STATUS" /var/log/phoenix-reporter/phoenix-reporter.log >&2 2>/dev/null || true
 exit 1
