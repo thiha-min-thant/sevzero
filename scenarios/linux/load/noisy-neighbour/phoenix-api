@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-api: the posting API of the Ledger service (fictional). Once a
+# phoenix-api: the posting API of the Ledger service (fictional). Once a
 # second it runs one fixed unit of request work and times it. The first
 # five units set the baseline for this instance; every later unit is
 # published as a ratio against that baseline in the status file the

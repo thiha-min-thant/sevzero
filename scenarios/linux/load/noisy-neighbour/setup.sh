@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plants the incident: ledger-api measures its baseline on a quiet host,
+# Plants the incident: phoenix-api measures its baseline on a quiet host,
 # then the capacity team's soak runner is started the way it was left
 # last night, and setup waits for the symptom the brief describes: the
 # API reporting a latency several times its baseline.
@@ -9,19 +9,19 @@ set -euo pipefail
 STATUS=/var/lib/ledger/status/api.status
 LOG=/var/log/ledger/api.log
 
-LEDGER_INSTANCE="$SEV_NONCE" setsid nohup /usr/local/lib/ledger/ledger-api </dev/null >/dev/null 2>&1 &
+LEDGER_INSTANCE="$SEV_NONCE" setsid nohup /usr/local/lib/ledger/phoenix-api </dev/null >/dev/null 2>&1 &
 
 for _ in $(seq 1 40); do
   if grep -qs '^ok .*baseline_ms=' "$STATUS"; then break; fi
   sleep 0.5
 done
 if ! grep -qs '^ok .*baseline_ms=' "$STATUS"; then
-  echo "setup: ledger-api did not report a baseline within 20s" >&2
+  echo "setup: phoenix-api did not report a baseline within 20s" >&2
   cat "$STATUS" "$LOG" 2>/dev/null >&2 || true
   exit 1
 fi
 
-setsid nohup /usr/local/lib/ledger/ledger-soak </dev/null >/dev/null 2>&1 &
+setsid nohup /usr/local/lib/ledger/wren-soak </dev/null >/dev/null 2>&1 &
 
 # The broken state is the symptom, not the stressor: wait for three
 # consecutive samples at three times the baseline or worse.
@@ -39,7 +39,7 @@ for _ in $(seq 1 120); do
   sleep 0.5
 done
 if [ "$slow" -lt 3 ]; then
-  echo "setup: ledger-api never reported the slowdown within 60s" >&2
+  echo "setup: phoenix-api never reported the slowdown within 60s" >&2
   { cat "$STATUS"; tail -n 20 "$LOG"; ps -eo pid,stat,args --forest; } 2>/dev/null >&2 || true
   exit 1
 fi

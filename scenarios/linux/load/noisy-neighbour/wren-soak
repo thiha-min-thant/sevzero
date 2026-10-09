@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-soak: the capacity team's soak runner. It holds a steady synthetic
+# wren-soak: the capacity team's soak runner. It holds a steady synthetic
 # load on the host with stress-ng for the whole of a booked test window.
 # Stressors have crashed mid-window before, which spoiled a week of
 # numbers, so the runner relaunches the load a couple of seconds after

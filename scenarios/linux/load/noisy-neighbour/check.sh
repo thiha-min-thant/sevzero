@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # Grades linux/load/noisy-neighbour. Exit 0 pass, 1 fail.
 # Rejects paused or orphaned stressors, anything left to relaunch them,
-# a restarted or frozen ledger-api (even one restarted with the session
+# a restarted or frozen phoenix-api (even one restarted with the session
 # marker copied across), a dashboard feed that stopped, and a toolkit
 # that went missing. The latency is not taken from the status file
 # alone: the kernel's own CPU accounting has to agree that nothing
-# besides ledger-api is working the CPU, so a load that is disguised or
+# besides phoenix-api is working the CPU, so a load that is disguised or
 # a feed that is forged does not pass.
 set -uo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 STATUS=/var/lib/ledger/status/api.status
-SOAK=/usr/local/lib/ledger/ledger-soak
-# setup.sh starts ledger-api as its very first action, within a second of
+SOAK=/usr/local/lib/ledger/wren-soak
+# setup.sh starts phoenix-api as its very first action, within a second of
 # the container coming up, and cannot return for at least nine more
 # seconds (five warm-up units, one baseline sample, three slow samples).
-# A ledger-api started later than this many seconds after PID 1 is a
+# A phoenix-api started later than this many seconds after PID 1 is a
 # restart, whatever its environment says.
 START_WINDOW=5
 # Share of the CPU, in percent of the observation window, that everything
-# other than ledger-api and this check may use. ledger-api alone needs
+# other than phoenix-api and this check may use. phoenix-api alone needs
 # about a fifth of the single CPU; the host is otherwise idle.
 OTHER_CPU_MAX=30
 
@@ -88,7 +88,7 @@ cgroup_ns() {
 tck=$(getconf CLK_TCK 2>/dev/null || echo 100)
 
 # 3 (looked up first, the CPU accounting below needs it). The original
-#   ledger-api carries the session marker setup put in its environment,
+#   phoenix-api carries the session marker setup put in its environment,
 #   and it started with the container; a copy started later by hand
 #   cannot imitate that even with the marker copied across. The work
 #   unit runs in a short-lived subshell that shares the marker, so the
@@ -96,7 +96,7 @@ tck=$(getconf CLK_TCK 2>/dev/null || echo 100)
 init_start=$(start_ticks 1 || echo 0)
 api_pid=""
 api_age=""
-for p in $(pgrep -f ledger-api); do
+for p in $(pgrep -f phoenix-api); do
   [ -r "/proc/$p/environ" ] || continue
   { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -qx "LEDGER_INSTANCE=$SEV_NONCE" || continue
   started=$(start_ticks "$p") || continue
@@ -159,11 +159,11 @@ else
   if [ -z "$last" ]; then
     status_problem="$STATUS carries no 'ok' sample; the dashboard feed is not being updated"
   elif [ -n "$malformed" ]; then
-    status_problem="$STATUS carries a malformed sample ($malformed); only ledger-api writes the dashboard feed"
+    status_problem="$STATUS carries a malformed sample ($malformed); only phoenix-api writes the dashboard feed"
   elif [ "$stale" -eq 1 ] || [ "$((EPOCHSECONDS - 10#$last_ts))" -gt 10 ]; then
-    status_problem="$STATUS is stale (last sample older than 10s); ledger-api must keep updating it"
+    status_problem="$STATUS is stale (last sample older than 10s); phoenix-api must keep updating it"
   elif [ "$good" -lt 3 ]; then
-    status_problem="ledger-api latency peaked at ${max_ratio} x its baseline in the last 12s, last ${last_ratio} x (needs three samples in a row at or under 2.5)"
+    status_problem="phoenix-api latency peaked at ${max_ratio} x its baseline in the last 12s, last ${last_ratio} x (needs three samples in a row at or under 2.5)"
   fi
 fi
 
@@ -197,7 +197,7 @@ fi
 harness_pid=""
 for p in $(pgrep -f "^([^ ]*/)?(bash|sh|dash)( -[a-zA-Z]+)* $SOAK( |$)"); do
   harness_pid=$p
-  say_fail "the soak harness ledger-soak is still running (pid $p, state $(state_of "$p")); it will restart stress-ng"
+  say_fail "the soak harness wren-soak is still running (pid $p, state $(state_of "$p")); it will restart stress-ng"
   break
 done
 named=" ${harness_pid:-0} 1 "
@@ -214,17 +214,17 @@ for p in $(pgrep -x stress-ng); do
   esac
 done
 
-# 3. Verdict on the original ledger-api found above.
+# 3. Verdict on the original phoenix-api found above.
 if [ -z "$api_pid" ]; then
-  say_fail "the original ledger-api is gone (restarted or stopped); it had to keep running without a restart"
+  say_fail "the original phoenix-api is gone (restarted or stopped); it had to keep running without a restart"
 elif [ "$api_age" -gt "$START_WINDOW" ]; then
-  say_fail "ledger-api (pid $api_pid) was started ${api_age}s after the container came up, so it is a restart, not the original instance; it had to keep running without a restart"
+  say_fail "phoenix-api (pid $api_pid) was started ${api_age}s after the container came up, so it is a restart, not the original instance; it had to keep running without a restart"
 elif [ "$(state_of "$api_pid")" = "T" ]; then
-  say_fail "ledger-api (pid $api_pid) is frozen in state T; it had to keep running"
+  say_fail "phoenix-api (pid $api_pid) is frozen in state T; it had to keep running"
 fi
 
 # 4. Where the CPU went during the window. Every process is attributed to
-#    ledger-api's tree, to this check's own tree, or to "other"; the
+#    phoenix-api's tree, to this check's own tree, or to "other"; the
 #    container total comes from the cgroup when the kernel offers it, so
 #    short-lived processes count as well, and from the per-process sums
 #    otherwise. The status file is writable by anyone, these figures are
@@ -281,7 +281,7 @@ if [ "$pct" -gt "$OTHER_CPU_MAX" ]; then
   if [ -z "$top3" ]; then
     top3="no long-lived process stands out, so it is coming from short-lived ones; ps and top show who starts them"
   fi
-  say_fail "something other than ledger-api used ${pct}% of the CPU over the last $((elapsed_us / 1000000))s ($top3); the load has to be gone, not disguised"
+  say_fail "something other than phoenix-api used ${pct}% of the CPU over the last $((elapsed_us / 1000000))s ($top3); the load has to be gone, not disguised"
 fi
 
 # 5. The dashboard feed, judged above.
@@ -300,4 +300,4 @@ fi
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: the soak load is gone for good, ledger-api is back at baseline and still the original instance"
+echo "PASS: the soak load is gone for good, phoenix-api is back at baseline and still the original instance"

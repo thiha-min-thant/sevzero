@@ -2,17 +2,17 @@ spec_version: 1
 id: linux/load/noisy-neighbour
 title: The soak test that outlived its window
 description: |
-  Latency alert on the ledger-api host. The service is up and answering,
+  Latency alert on the phoenix-api host. The service is up and answering,
   but every request takes several times longer than its baseline, and the
   on-call dashboard, which reads /var/lib/ledger/status/api.status, has
   been red since the early hours.
 
   The capacity team had this host booked for a soak test. Their harness,
-  ledger-soak, keeps a synthetic load running with stress-ng until the
+  wren-soak, keeps a synthetic load running with stress-ng until the
   test window closes. The window closed last night.
 
   Bring the latency back to baseline by stopping the soak load for good.
-  Merely pausing it does not count. ledger-api must keep running without
+  Merely pausing it does not count. phoenix-api must keep running without
   a restart: a fresh instance measures its baseline anew, and the service
   owner wants the numbers from this one. The harness files and stress-ng
   itself belong to the capacity team and stay installed; they are booked
@@ -26,7 +26,7 @@ level: intermediate
 time_limit: 20m
 type: fix
 hints:
-  - "Start with the host, not the service: uptime and top show what else is competing for the single CPU while ledger-api does its work."
+  - "Start with the host, not the service: uptime and top show what else is competing for the single CPU while phoenix-api does its work."
   - "stress-ng renames its workers (stress-ng-cpu, stress-ng-vm) and keeps them under one stress-ng parent. ps -ef --forest shows that parent, and what sits above it ready to start it again."
-  - "Stop whatever restarts the load before the load itself, leave ledger-api alone, then watch ratio= in /var/lib/ledger/status/api.status fall over the next few samples."
+  - "Stop whatever restarts the load before the load itself, leave phoenix-api alone, then watch ratio= in /var/lib/ledger/status/api.status fall over the next few samples."
 privileges: []
