@@ -1,0 +1,94 @@
+# Second step of the webhook certificate issuance: "patch" reads the CA from
+# the Secret created by 20-webhook-certs.yaml and writes it into the caBundle
+# of the three webhook configurations the chart renders (one container per
+# configuration name; the patch subcommand knows no --cert-name/--key-name
+# flags and reads the CA from the Secret's "ca" key). Applied by setup.sh only
+# after the create Job has completed, so it can never run before the Secret
+# exists.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: chaos-mesh-webhook-certgen-patch
+  namespace: chaos-mesh
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chaos-mesh-webhook-certgen
+    spec:
+      serviceAccountName: chaos-mesh-webhook-certgen
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: patch-mutation
+          image: registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd
+          args:
+            - patch
+            - --webhook-name=chaos-mesh-mutation
+            - --namespace=chaos-mesh
+            - --secret-name=chaos-mesh-webhook-certs
+            - --patch-mutating=true
+            - --patch-validating=false
+            - --patch-failure-policy=Fail
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        - name: patch-validation
+          image: registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd
+          args:
+            - patch
+            - --webhook-name=chaos-mesh-validation
+            - --namespace=chaos-mesh
+            - --secret-name=chaos-mesh-webhook-certs
+            - --patch-mutating=false
+            - --patch-validating=true
+            - --patch-failure-policy=Fail
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        - name: patch-validation-auth
+          image: registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd
+          args:
+            - patch
+            - --webhook-name=chaos-mesh-validation-auth
+            - --namespace=chaos-mesh
+            - --secret-name=chaos-mesh-webhook-certs
+            - --patch-mutating=false
+            - --patch-validating=true
+            - --patch-failure-policy=Fail
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

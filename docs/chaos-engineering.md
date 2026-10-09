@@ -277,7 +277,7 @@ where the repository stands, so the next scenarios go where the gaps are.
 | linux process lifecycle | signals, prlimit | (hand-made: `process/runaway-logger`, `limits/too-many-shards`) | a supervisor that re-arms a `prlimit`, a stopped-not-killed worker |
 | k8s network | Chaos Mesh NetworkChaos | `networking/latency-left-behind` (delay) | partition between two Deployments, packet loss, bandwidth |
 | k8s workloads | Chaos Mesh PodChaos, Schedule; chaoskube | `workloads/scheduled-pod-kill`, `rbac/wrong-target` | container-kill in a sidecar, pod-failure (pause image) |
-| k8s resources | Chaos Mesh StressChaos | none | memory pressure to OOMKilled, CPU pressure against a limit |
+| k8s resources | Chaos Mesh StressChaos | `resources/oom-every-minute` (memory, OOMKilled on a Schedule) | CPU pressure against a limit |
 | k8s time | Chaos Mesh TimeChaos | none | a pod with a skewed clock and a certificate that is "not yet valid" |
 | k8s DNS and HTTP | Chaos Mesh DNSChaos, HTTPChaos | none (phase 2: need the DNS server, the sidecar) | |
 | configuration mistakes (both tracks) | none | the remaining scenarios | not an injector's job |

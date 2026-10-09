@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/resources/oom-every-minute
+title: OOMKilled every minute
+description: |
+  Since last night ledger-api in namespace ledger restarts about once a
+  minute. `kubectl get pods -n ledger` shows RESTARTS climbing and the
+  pod flipping through CrashLoopBackOff; `kubectl describe` says the last
+  container state was Terminated, reason OOMKilled, exit code 137.
+  Nothing explains it: the image is what was shipped, traffic is flat,
+  the memory limit is what it has always been, and the process itself
+  uses a few tens of megabytes.
+
+  The platform team runs Chaos Mesh in this cluster for game days, and
+  yesterday was one. Chaos Mesh stays installed and healthy, and so does
+  the namespace they drill in; only yesterday's leftover is yours to deal
+  with.
+
+  Make the restarts stop for good: find what pushes the container over
+  its limit and remove it. Raising the limit, switching the pressure off,
+  muting it, or deleting only its latest by-product leaves the drill
+  armed and does not count. The ledger-api and ledger-web Deployments
+  are not to be edited, scaled or relabelled.
+
+  Fixed means: nothing anywhere in the cluster still aims at ledger, the
+  ledger-api pod stays Ready with its restart count unchanged through a
+  60-second watch, the limit is the one that was deployed, and the
+  platform team could run the next game day without reinstalling.
+track: k8s
+topic: resources
+level: intermediate
+time_limit: 25m
+type: fix
+hints:
+  - "kubectl describe pod -n ledger: Last State Terminated, Reason OOMKilled, every minute or so, in a container whose own process is tiny. Memory pressure that arrives on a schedule and leaves again is not the application's; think about what the game day left behind."
+  - "Chaos Mesh's objects are custom resources: kubectl get schedule,stresschaos -A. A Schedule in another namespace spawns a StressChaos on a cron; kubectl describe it to read the memory stressor, the oomScoreAdj that makes the application the victim, and the selector that lands on ledger."
+  - "Delete the Schedule itself with kubectl; its StressChaos children are owned by it and go with it. Pausing it, deleting only a child, or raising ledger-api's limit leaves the game day armed, and Chaos Mesh in chaos-mesh stays exactly as it is."
