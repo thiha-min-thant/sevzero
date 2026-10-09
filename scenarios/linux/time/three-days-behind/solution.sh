@@ -9,7 +9,7 @@ ENV_FILE=/etc/ledger/signer.env
 STATUS=/var/lib/ledger/status/signer.status
 
 sed -i -E '/^(LD_PRELOAD|FAKETIME|DONT_FAKE_MONOTONIC)=/d; /^# QA-2291/d' "$ENV_FILE"
-pkill -TERM -f 'bash [^ ]*/ledger-signer$' || true
+pkill -TERM -f 'bash [^ ]*/phoenix-signer$' || true
 
 good=0
 last=""

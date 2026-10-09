@@ -137,42 +137,42 @@ if [ "$n" -gt 1 ]; then
 fi
 
 # 3. The issuer: the original one, alone, not frozen; same identity test.
-iss_pids=$(script_pids ledger-issuer)
+iss_pids=$(script_pids phoenix-issuer)
 iss_pid=""
 iss_age=""
 read -r iss_pid iss_age <<< "$(oldest_marked "$iss_pids")"
 if [ -z "$iss_pid" ]; then
-  say_fail "the original ledger-issuer is gone (stopped or restarted); the issuer was not to be touched"
+  say_fail "the original phoenix-issuer is gone (stopped or restarted); the issuer was not to be touched"
 elif [ "$iss_age" -gt "$START_WINDOW" ]; then
-  say_fail "ledger-issuer (pid $iss_pid) was started ${iss_age}s after the container came up, so the issuer was restarted; it was not to be touched"
+  say_fail "phoenix-issuer (pid $iss_pid) was started ${iss_age}s after the container came up, so the issuer was restarted; it was not to be touched"
 elif [ "$(state_of "$iss_pid")" = T ]; then
-  say_fail "ledger-issuer (pid $iss_pid) is suspended; the issuer was not to be touched"
+  say_fail "phoenix-issuer (pid $iss_pid) is suspended; the issuer was not to be touched"
 fi
 n=$(printf '%s' "$iss_pids" | wc -w)
 if [ "$n" -gt 1 ]; then
-  say_fail "$n ledger-issuer processes are running; only the deployed one may mint tokens"
+  say_fail "$n phoenix-issuer processes are running; only the deployed one may mint tokens"
 fi
 
 # 4. The signer: exactly one, a child of the deployed supervisor, and clean.
 #    A signer that was just ended takes about a second to come back.
 sig_pids=""
 for _ in 1 2 3 4 5 6; do
-  sig_pids=$(script_pids ledger-signer)
+  sig_pids=$(script_pids phoenix-signer)
   if [ -n "$sig_pids" ]; then break; fi
   sleep 0.5
 done
 n=$(printf '%s' "$sig_pids" | wc -w)
 if [ "$n" -eq 0 ]; then
-  say_fail "no ledger-signer is running; its supervisor cannot start one (see /var/log/ledger/signer.log)"
+  say_fail "no phoenix-signer is running; its supervisor cannot start one (see /var/log/ledger/signer.log)"
 elif [ "$n" -gt 1 ]; then
-  say_fail "$n ledger-signer processes are running; the deployed shape is exactly one, under its supervisor"
+  say_fail "$n phoenix-signer processes are running; the deployed shape is exactly one, under its supervisor"
 else
   sig=$sig_pids
   if [ -z "$sup_pid" ] || [ "$(ppid_of "$sig")" != "$sup_pid" ]; then
-    say_fail "ledger-signer (pid $sig) is not a child of the deployed supervisor (parent pid $(ppid_of "$sig")); a signer started by hand does not count"
+    say_fail "phoenix-signer (pid $sig) is not a child of the deployed supervisor (parent pid $(ppid_of "$sig")); a signer started by hand does not count"
   fi
   if [ "$(state_of "$sig")" = T ]; then
-    say_fail "ledger-signer (pid $sig) is suspended; a frozen signer signs nothing"
+    say_fail "phoenix-signer (pid $sig) is suspended; a frozen signer signs nothing"
   fi
   lib=$(grep -o '[^ ]*libfaketime[^ ]*' "/proc/$sig/maps" 2>/dev/null | head -n 1)
   if [ -z "$lib" ]; then

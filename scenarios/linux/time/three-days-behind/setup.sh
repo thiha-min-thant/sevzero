@@ -25,7 +25,7 @@ od -An -tx1 -N 32 /dev/urandom | tr -d ' \n' > "$KEY"
 echo >> "$KEY"
 umask 022
 cat > "$ENV_FILE" <<ENV
-# ledger-signer runtime environment, sourced by signer-run
+# phoenix-signer runtime environment, sourced by signer-run
 LEDGER_SIGNING_KEY=$KEY
 LEDGER_TOKEN_FILE=/var/lib/ledger/tokens/current.token
 # QA-2291 expiry test: run the signer three days in the past (remove after the test)
@@ -35,7 +35,7 @@ DONT_FAKE_MONOTONIC=1
 ENV
 chmod 0644 "$ENV_FILE"
 
-LEDGER_INSTANCE="$SEV_NONCE" setsid /usr/local/lib/ledger/ledger-issuer </dev/null >/dev/null 2>&1 &
+LEDGER_INSTANCE="$SEV_NONCE" setsid /usr/local/lib/ledger/phoenix-issuer </dev/null >/dev/null 2>&1 &
 LEDGER_INSTANCE="$SEV_NONCE" setsid /usr/local/lib/ledger/signer-supervise </dev/null >/dev/null 2>&1 &
 
 # The broken state is the verdict, not the preloaded library.
@@ -45,6 +45,6 @@ for _ in $(seq 1 60); do
   fi
   sleep 0.5
 done
-echo "setup: ledger-signer never reported a not-yet-valid token within 30s" >&2
+echo "setup: phoenix-signer never reported a not-yet-valid token within 30s" >&2
 { cat "$STATUS"; tail -n 5 /var/log/ledger/signer.log; ps -eo pid,ppid,stat,args --forest; } 2>/dev/null >&2 || true
 exit 1

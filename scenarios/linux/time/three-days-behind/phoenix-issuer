@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-issuer: mints the Ledger session token on this host. Every two
+# phoenix-issuer: mints the Ledger session token on this host. Every two
 # seconds it writes a fresh token carrying its sequence number and the time
 # it was issued, replacing the file atomically so the signer never reads a
 # half-written one.

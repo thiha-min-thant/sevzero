@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-signer: countersigns the token ledger-issuer mints on this host.
+# phoenix-signer: countersigns the token phoenix-issuer mints on this host.
 # Every two seconds it reads the current token and checks its issue time
 # against the clock: a token is accepted when it was issued no more than
 # 30 s ahead of the signer's clock and is at most 120 s old. The verdict
@@ -16,7 +16,7 @@ AHEAD_MAX=30
 AGE_MAX=120
 
 if [ ! -r "$LEDGER_SIGNING_KEY" ]; then
-  echo "ledger-signer: signing key $LEDGER_SIGNING_KEY is not readable" >> "$LOG"
+  echo "phoenix-signer: signing key $LEDGER_SIGNING_KEY is not readable" >> "$LOG"
   exit 1
 fi
 

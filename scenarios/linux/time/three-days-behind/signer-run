@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # signer-run: loads the signer's runtime environment from /etc/ledger/signer.env
-# and becomes ledger-signer. Everything the signer needs is set in that file;
+# and becomes phoenix-signer. Everything the signer needs is set in that file;
 # without it the signer does not start.
 set -eu
 
@@ -8,4 +8,4 @@ set -a
 # shellcheck disable=SC1091
 . /etc/ledger/signer.env
 set +a
-exec /usr/local/lib/ledger/ledger-signer
+exec /usr/local/lib/ledger/phoenix-signer

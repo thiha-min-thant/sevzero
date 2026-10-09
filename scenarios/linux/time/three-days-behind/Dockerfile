@@ -23,7 +23,7 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
  && chown -R sev:sev /etc/ledger /var/lib/ledger /var/log/ledger \
  && chmod 0750 /var/log/ledger
 
-COPY --chmod=0755 ledger-issuer ledger-signer signer-run signer-supervise /usr/local/lib/ledger/
+COPY --chmod=0755 phoenix-issuer phoenix-signer signer-run signer-supervise /usr/local/lib/ledger/
 
 USER sev
 WORKDIR /home/sev
