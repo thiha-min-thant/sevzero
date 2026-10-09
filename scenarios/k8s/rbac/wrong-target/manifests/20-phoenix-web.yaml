@@ -1,22 +1,22 @@
-# ledger-web: calls ledger-api through its Service every 3 s and logs one
+# phoenix-web: calls phoenix-api through its Service every 3 s and logs one
 # line per call, "ok" or "error (HTTP <code>)". It is the customer-facing
-# view of whatever happens to ledger-api.
+# view of whatever happens to phoenix-api.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ledger-web
+  name: phoenix-web
   namespace: ledger
   labels:
-    app: ledger-web
+    app: phoenix-web
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: ledger-web
+      app: phoenix-web
   template:
     metadata:
       labels:
-        app: ledger-web
+        app: phoenix-web
     spec:
       securityContext:
         runAsNonRoot: true
@@ -31,7 +31,7 @@ spec:
             - /bin/sh
             - -c
             - |
-              url=http://ledger-api.ledger.svc.cluster.local:8080/hostname
+              url=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
               while true; do
                 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" || true)
                 if [ "$code" = "200" ]; then

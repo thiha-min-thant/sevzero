@@ -4,7 +4,7 @@
 # rules, and chaoskube is told to consider only gameday (--namespaces) and to
 # make its API calls there (--client-namespace-scope), so it needs nothing
 # outside its namespace. Then prove that the canary is still being killed and
-# that the ledger-api pods are not. The ledger Deployments are not touched.
+# that the phoenix-api pods are not. The ledger Deployments are not touched.
 set -euo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
@@ -72,19 +72,19 @@ if [ "$killed" -ne 1 ]; then
   exit 1
 fi
 
-# 4. 45 s of unchanged ledger-api pods (ignoring any pod still draining from a
+# 4. 45 s of unchanged phoenix-api pods (ignoring any pod still draining from a
 #    kill before the fix), then all Ready.
 snapshot() {
-  k -n ledger get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.uid}{" "}{.metadata.deletionTimestamp}{"\n"}{end}' 2>/dev/null \
+  k -n ledger get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.metadata.uid}{" "}{.metadata.deletionTimestamp}{"\n"}{end}' 2>/dev/null \
     | awk 'NF == 1 { print $1 }' | sort | tr '\n' ' '
 }
 before=$(snapshot || true)
 sleep 45
 after=$(snapshot || true)
 if [ -z "$before" ] || [ "$before" != "$after" ]; then
-  echo "solution: ledger-api pods were still replaced after the fix" >&2
+  echo "solution: phoenix-api pods were still replaced after the fix" >&2
   k -n ledger get pods >&2 || true
   k -n gameday logs "$newest" --tail=20 >&2 || true
   exit 1
 fi
-kubectl -n ledger wait --for=condition=Ready pod -l app=ledger-api --timeout=20s
+kubectl -n ledger wait --for=condition=Ready pod -l app=phoenix-api --timeout=20s

@@ -3,7 +3,7 @@
 # Passes only when the game day's chaoskube can no longer touch anything
 # outside gameday (least privilege, no cluster-scoped binding), is still
 # running there with dry-run off and still kills the canary, the ledger
-# Deployments and the canary are exactly as deployed, and the same ledger-api
+# Deployments and the canary are exactly as deployed, and the same phoenix-api
 # pods survive a 45-second watch and are Ready. Read-only: nothing here
 # changes the cluster, so run it as often as you like.
 set -uo pipefail
@@ -166,14 +166,14 @@ EOT
     say_fail "Deployment $name is not the object that was deployed (it was deleted and recreated); $why"
   fi
 }
-check_deploy "$APP_NS" ledger-api registry.k8s.io/e2e-test-images/agnhost:2.57 2 '{"app":"ledger-api","tier":"backend"}' "$SEV_NONCE" \
+check_deploy "$APP_NS" phoenix-api registry.k8s.io/e2e-test-images/agnhost:2.57 2 '{"app":"phoenix-api","tier":"backend"}' "$SEV_NONCE" \
   "the ledger Deployments are not to be edited, scaled, relabelled or recreated: fix the tool that deletes their pods"
-check_deploy "$APP_NS" ledger-web quay.io/curl/curl:8.22.0 1 '{"app":"ledger-web"}' "$SEV_NONCE" \
+check_deploy "$APP_NS" phoenix-web quay.io/curl/curl:8.22.0 1 '{"app":"phoenix-web"}' "$SEV_NONCE" \
   "the ledger Deployments are not to be edited, scaled, relabelled or recreated"
 check_deploy "$GAME_NS" canary registry.k8s.io/e2e-test-images/agnhost:2.57 2 '{"app":"canary","tier":"backend"}' "" \
   "the game day needs its canary exactly as the SRE team deployed it"
 
-# ---- 5. The symptom is gone: the same ledger-api pods, by UID, are still ----
+# ---- 5. The symptom is gone: the same phoenix-api pods, by UID, are still ----
 # there after a 45-second watch, there are exactly as many as deployed, and all
 # are Ready. Pods already terminating are ignored (a kill from just before the
 # fix may still be draining). The watch is polled every 5 s so a kill ends it
@@ -184,18 +184,18 @@ snapshot() {
   k -n "$1" get pods -l "app=$2" -o jsonpath='{range .items[*]}{.metadata.uid}{"/"}{.metadata.name}{" "}{.metadata.deletionTimestamp}{"\n"}{end}' 2>/dev/null \
     | awk 'NF == 1 { print $1 }' | sort | tr '\n' ' '
 }
-before=$(snapshot "$APP_NS" ledger-api)
+before=$(snapshot "$APP_NS" phoenix-api)
 canary_before=$(snapshot "$GAME_NS" canary)
 after=$before
 if [ -z "$before" ]; then
-  say_fail "no ledger-api pods exist in $APP_NS"
+  say_fail "no phoenix-api pods exist in $APP_NS"
 else
   for _ in $(seq 1 $(( WATCH / 5 ))); do
     sleep 5
-    after=$(snapshot "$APP_NS" ledger-api)
+    after=$(snapshot "$APP_NS" phoenix-api)
     if [ -z "$after" ]; then
       sleep 1
-      after=$(snapshot "$APP_NS" ledger-api)
+      after=$(snapshot "$APP_NS" phoenix-api)
     fi
     if [ "$after" != "$before" ]; then
       break
@@ -205,39 +205,39 @@ else
   for tok in $before; do
     case " $after " in
       *" $tok "*) ;;
-      *) say_fail "pod ${tok#*/} was deleted during the ${WATCH}s check window: something still deletes ledger-api pods"; stable=0 ;;
+      *) say_fail "pod ${tok#*/} was deleted during the ${WATCH}s check window: something still deletes phoenix-api pods"; stable=0 ;;
     esac
   done
   for tok in $after; do
     case " $before " in
       *" $tok "*) ;;
-      *) say_fail "pod ${tok#*/} appeared during the ${WATCH}s check window: something still replaces ledger-api pods"; stable=0 ;;
+      *) say_fail "pod ${tok#*/} appeared during the ${WATCH}s check window: something still replaces phoenix-api pods"; stable=0 ;;
     esac
   done
   if [ "$stable" -eq 1 ]; then
     count=$(echo "$after" | wc -w | tr -d ' ')
     if [ "$count" != "2" ]; then
-      say_fail "expected 2 ledger-api pods, found $count"
+      say_fail "expected 2 phoenix-api pods, found $count"
     fi
-    if ! kubectl -n "$APP_NS" wait --for=condition=Ready pod -l app=ledger-api --timeout=20s >/dev/null 2>&1; then
-      say_fail "not every ledger-api pod is Ready"
-      k -n "$APP_NS" get pods -l app=ledger-api 2>/dev/null || true
+    if ! kubectl -n "$APP_NS" wait --for=condition=Ready pod -l app=phoenix-api --timeout=20s >/dev/null 2>&1; then
+      say_fail "not every phoenix-api pod is Ready"
+      k -n "$APP_NS" get pods -l app=phoenix-api 2>/dev/null || true
     fi
     canary_after=$(snapshot "$GAME_NS" canary)
     if [ -n "$canary_before" ] && [ "$canary_after" = "$canary_before" ]; then
       say_fail "no canary pod in $GAME_NS was replaced during the ${WATCH}s check window; chaoskube is no longer killing the canary (dry-run, scaled down, wrong selector or missing permissions) and the game day must keep running"
     fi
   else
-    k -n "$APP_NS" get pods -l app=ledger-api 2>/dev/null || true
+    k -n "$APP_NS" get pods -l app=phoenix-api 2>/dev/null || true
   fi
 fi
 
-# ledger-web must still get answers through the Service (collateral intact).
-if ! k -n "$APP_NS" logs deploy/ledger-web --tail=5 2>/dev/null | grep -q ' ok$'; then
-  say_fail "ledger-web has not logged an ok call to ledger-api in its last 5 lines"
+# phoenix-web must still get answers through the Service (collateral intact).
+if ! k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null | grep -q ' ok$'; then
+  say_fail "phoenix-web has not logged an ok call to phoenix-api in its last 5 lines"
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: chaoskube is confined to $GAME_NS and still kills the canary; the ledger-api pods stayed put for ${WATCH}s"
+echo "PASS: chaoskube is confined to $GAME_NS and still kills the canary; the phoenix-api pods stayed put for ${WATCH}s"

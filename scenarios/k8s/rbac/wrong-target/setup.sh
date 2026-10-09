@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds the broken state for k8s/rbac/wrong-target: deploys ledger-api,
-# ledger-web and the SRE team's canary, stamps the ledger Deployments with the
+# Builds the broken state for k8s/rbac/wrong-target: deploys phoenix-api,
+# phoenix-web and the SRE team's canary, stamps the ledger Deployments with the
 # session nonce, then starts the game day's chaoskube exactly as its author
 # wrote it (a label selector, no namespace limit, a cluster-wide binding) and
-# waits until it has really deleted a ledger-api pod. The symptom is that
-# kill, not the running tool: setup exits 1 with a diagnostic if no ledger-api
+# waits until it has really deleted a phoenix-api pod. The symptom is that
+# kill, not the running tool: setup exits 1 with a diagnostic if no phoenix-api
 # pod went down inside the budget.
 set -euo pipefail
 
@@ -44,25 +44,25 @@ die() {
   exit 1
 }
 
-# Sorted UIDs of the ledger-api pods that are not already terminating, on one
+# Sorted UIDs of the phoenix-api pods that are not already terminating, on one
 # line; empty when there are none.
 snapshot() {
-  k -n ledger get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.uid}{" "}{.metadata.deletionTimestamp}{"\n"}{end}' 2>/dev/null \
+  k -n ledger get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.metadata.uid}{" "}{.metadata.deletionTimestamp}{"\n"}{end}' 2>/dev/null \
     | awk 'NF == 1 { print $1 }' | sort | tr '\n' ' '
 }
 
 # 1. Namespaces, the application and the canary. The session nonce goes on the
 #    ledger Deployments so that check can tell them from recreated look-alikes.
-echo "setup: deploying ledger-api, ledger-web and the game-day canary"
+echo "setup: deploying phoenix-api, phoenix-web and the game-day canary"
 k apply -f manifests/00-namespaces.yaml >/dev/null || die "could not create the namespaces"
-k apply -f manifests/10-ledger-api.yaml -f manifests/20-ledger-web.yaml -f manifests/30-canary.yaml >/dev/null \
+k apply -f manifests/10-phoenix-api.yaml -f manifests/20-phoenix-web.yaml -f manifests/30-canary.yaml >/dev/null \
   || die "could not apply the application manifests"
-k -n ledger annotate deploy ledger-api ledger-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+k -n ledger annotate deploy phoenix-api phoenix-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
   || die "could not tag the ledger Deployments"
-kubectl -n ledger rollout status deploy/ledger-api --timeout="$(budget 120)s" >/dev/null \
-  || die "ledger-api did not roll out"
-kubectl -n ledger rollout status deploy/ledger-web --timeout="$(budget 60)s" >/dev/null \
-  || die "ledger-web did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/dev/null \
+  || die "phoenix-api did not roll out"
+kubectl -n ledger rollout status deploy/phoenix-web --timeout="$(budget 60)s" >/dev/null \
+  || die "phoenix-web did not roll out"
 kubectl -n gameday rollout status deploy/canary --timeout="$(budget 60)s" >/dev/null \
   || die "the canary did not roll out"
 
@@ -70,17 +70,17 @@ kubectl -n gameday rollout status deploy/canary --timeout="$(budget 60)s" >/dev/
 #    rollouts above were not disturbed by it.
 echo "setup: starting the game day's chaoskube"
 before=$(snapshot || true)
-[ -n "$before" ] || die "no ledger-api pods found before starting chaoskube"
+[ -n "$before" ] || die "no phoenix-api pods found before starting chaoskube"
 k apply -f manifests/40-chaoskube.yaml >/dev/null || die "could not apply the chaoskube manifests"
 kubectl -n gameday rollout status deploy/chaoskube --timeout="$(budget 90)s" >/dev/null \
   || die "chaoskube did not roll out"
 
 # 3. Wait for the symptom. chaoskube picks one victim at start and then every
-#    10 s, from one random pod per owner: a ledger-api pod loses the coin toss
+#    10 s, from one random pod per owner: a phoenix-api pod loses the coin toss
 #    with probability 1/2 per tick, so a ledger kill is near certain within a
 #    minute (1 in 64 to miss) and all but certain within the loop's ~150 s
 #    (60 polls of 2 s plus two short API calls each). Done when its log names
-#    a ledger victim and the ledger-api pod set has changed; bounded by the
+#    a ledger victim and the phoenix-api pod set has changed; bounded by the
 #    loop and by the script deadline.
 victim=""
 for _ in $(seq 1 60); do
@@ -98,6 +98,6 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
-[ -n "$victim" ] || die "chaoskube never deleted a ledger-api pod (pods before: $before)"
+[ -n "$victim" ] || die "chaoskube never deleted a phoenix-api pod (pods before: $before)"
 
-echo "setup: chaoskube is deleting ledger-api pods: $victim"
+echo "setup: chaoskube is deleting phoenix-api pods: $victim"
