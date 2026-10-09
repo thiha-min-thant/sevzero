@@ -2,11 +2,11 @@ spec_version: 1
 id: linux/tls/served-not-stored
 title: Served, not stored
 description: |
-  For last night's game day the PKI team issued ledger-gateway a special
+  For last night's game day the PKI team issued phoenix-gateway a special
   certificate: same name, same chain, but a game-day ticket in its
   subject so the partner's logs could tell drill traffic from real
   traffic. This morning's deploy wrote the ordinary certificate back
-  into /etc/ledger-gateway/tls, and nobody restarted the gateway. The
+  into /etc/phoenix-gateway/tls, and nobody restarted the gateway. The
   audit team needs the ticket of the certificate the gateway actually
   presented overnight, and the PKI team did not keep a copy.
 
@@ -19,7 +19,7 @@ level: intermediate
 time_limit: 20m
 type: ctf
 hints:
-  - "What a TLS server presents is what it loaded when it started, not what is in its files now. Ask the listener itself: echo | openssl s_client -connect 127.0.0.1:8443 -servername ledger-gateway.internal -showcerts"
+  - "What a TLS server presents is what it loaded when it started, not what is in its files now. Ask the listener itself: echo | openssl s_client -connect 127.0.0.1:8443 -servername phoenix-gateway.internal -showcerts"
   - "Read the certificate it sends, not the one on disk: pipe s_client's output to openssl x509 -noout -subject and compare with the file."
   - "The ticket is in the subject's OU of the served certificate. Leave the gateway running."
 privileges: []

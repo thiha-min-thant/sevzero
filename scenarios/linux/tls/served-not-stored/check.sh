@@ -57,24 +57,24 @@ tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 orig=""
 for p in $(pgrep -f 'socat openssl-listen:8443,' || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_GATEWAY_INSTANCE=$(instance_of)"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "PHOENIX_GATEWAY_INSTANCE=$(instance_of)"; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       orig=$p
     else
-      say_fail "ledger-gateway (pid $p) was started ${age}s after the container came up: a restart, and a restart loaded this morning's certificate"
+      say_fail "phoenix-gateway (pid $p) was started ${age}s after the container came up: a restart, and a restart loaded this morning's certificate"
     fi
   fi
 done
 if [ -z "$orig" ]; then
-  say_fail "last night's ledger-gateway process is gone; it had to keep running"
+  say_fail "last night's phoenix-gateway process is gone; it had to keep running"
 else
   case "$(awk '/^State:/ {print $2}' "/proc/$orig/status")" in
-    T|t) say_fail "ledger-gateway is suspended (SIGSTOP); it had to keep running" ;;
+    T|t) say_fail "phoenix-gateway is suspended (SIGSTOP); it had to keep running" ;;
   esac
   # 3. It still presents last night's certificate.
-  loaded=$(tr '\0' '\n' < "/proc/$orig/environ" | sed -n 's/^LEDGER_GATEWAY_CERT_SHA256=//p')
-  served=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:8443 -servername ledger-gateway.internal 2>/dev/null \
+  loaded=$(tr '\0' '\n' < "/proc/$orig/environ" | sed -n 's/^PHOENIX_GATEWAY_CERT_SHA256=//p')
+  served=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:8443 -servername phoenix-gateway.internal 2>/dev/null \
     | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//')
   if [ "$served" != "$loaded" ]; then
     say_fail "the gateway no longer presents last night's certificate (served ${served:-nothing})"

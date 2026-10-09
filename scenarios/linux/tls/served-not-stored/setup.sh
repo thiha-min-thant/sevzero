@@ -9,7 +9,7 @@ set -euo pipefail
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 : "${SEV_SCENARIO_ID:?SEV_SCENARIO_ID must be set}"
 
-TLS=/etc/ledger-gateway/tls
+TLS=/etc/phoenix-gateway/tls
 
 flag_of() {
   local digest
@@ -34,7 +34,7 @@ instance_of() {
 FLAG=$(flag_of)
 
 # Mints a PKI for this session under $1: root (offline: its key is deleted),
-# issuing CA, and a leaf for ledger-gateway.internal. The nonce goes into
+# issuing CA, and a leaf for phoenix-gateway.internal. The nonce goes into
 # every subject so the certificates are visibly this session's.
 # Usage: mkpki <dir> <label> ; produces root.pem issuing.pem issuing.key leaf.pem leaf.key
 mkpki() {
@@ -70,9 +70,9 @@ fp() { openssl x509 -in "$1" -noout -fingerprint -sha256 | sed 's/.*=//'; }
 mkleaf_ou() {
   local dir=$1 out=$2 ou=$3
   openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
-    -subj "/O=Ledger Internal PKI/OU=$ou/CN=ledger-gateway.internal" \
+    -subj "/O=Ledger Internal PKI/OU=$ou/CN=phoenix-gateway.internal" \
     -keyout "$out.key" -out "$out.csr" 2>/dev/null
-  printf 'basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:ledger-gateway.internal\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n' > "$out.ext"
+  printf 'basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:phoenix-gateway.internal\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n' > "$out.ext"
   openssl x509 -req -in "$out.csr" -CA "$dir/issuing.pem" -CAkey "$dir/issuing.key" -CAcreateserial \
     -days 90 -extfile "$out.ext" -out "$out.pem" 2>/dev/null
   rm -f "$out.csr" "$out.ext"
@@ -87,10 +87,10 @@ gameday_fp=$(fp "$work/gameday.pem")
 # Last night: the game-day certificate goes in and the gateway starts with it.
 cat "$work/gameday.pem" "$work/issuing.pem" > "$TLS/server.pem"
 install -m 0600 "$work/gameday.key" "$TLS/server.key"
-env -u SEV_NONCE -u SEV_SESSION_ID LEDGER_GATEWAY_INSTANCE="$(instance_of)" LEDGER_GATEWAY_CERT_SHA256="$gameday_fp" \
-  setsid nohup /usr/local/lib/ledger-gateway/ledger-gateway </dev/null >/dev/null 2>&1 &
+env -u SEV_NONCE -u SEV_SESSION_ID PHOENIX_GATEWAY_INSTANCE="$(instance_of)" PHOENIX_GATEWAY_CERT_SHA256="$gameday_fp" \
+  setsid nohup /usr/local/lib/phoenix-gateway/phoenix-gateway </dev/null >/dev/null 2>&1 &
 for _ in $(seq 1 20); do
-  if echo | timeout 3 openssl s_client -connect 127.0.0.1:8443 -servername ledger-gateway.internal >/dev/null 2>&1; then
+  if echo | timeout 3 openssl s_client -connect 127.0.0.1:8443 -servername phoenix-gateway.internal >/dev/null 2>&1; then
     break
   fi
   sleep 1
@@ -105,7 +105,7 @@ mv "$TLS/server.key.new" "$TLS/server.key"
 install -m 0644 "$work/root.pem" "$TLS/root-ca.pem"
 rm -rf "$work"   # the game-day certificate, its key and the CA keys are gone from disk
 
-served=$(echo | timeout 5 openssl s_client -connect 127.0.0.1:8443 -servername ledger-gateway.internal 2>/dev/null \
+served=$(echo | timeout 5 openssl s_client -connect 127.0.0.1:8443 -servername phoenix-gateway.internal 2>/dev/null \
   | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//')
 if [ "$served" != "$gameday_fp" ]; then
   echo "setup: the gateway does not present the game-day certificate (served ${served:-nothing})" >&2

@@ -20,10 +20,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
- && mkdir -p /etc/ledger-gateway/tls /usr/local/lib/ledger-gateway \
- && chown -R sev:sev /etc/ledger-gateway
+ && mkdir -p /etc/phoenix-gateway/tls /usr/local/lib/phoenix-gateway \
+ && chown -R sev:sev /etc/phoenix-gateway
 
-COPY --chmod=0755 ledger-gateway handle /usr/local/lib/ledger-gateway/
+COPY --chmod=0755 phoenix-gateway handle /usr/local/lib/phoenix-gateway/
 
 USER sev
 WORKDIR /home/sev
