@@ -21,10 +21,12 @@ type fakeRuntime struct {
 	checkPassed  []bool // consumed in order by successive Check calls
 	checkErr     error
 	solutionExit int
+	solutionOut  string // stdout of solution.sh; "applied\n" when empty
 	execErr      error
 	stopErr      error
 
 	calls []string
+	flags []string // the flag each Check call received
 }
 
 func (f *fakeRuntime) Name() string { return "fake" }
@@ -43,15 +45,20 @@ func (f *fakeRuntime) Exec(ctx context.Context, sess *session.Session, script []
 	if !strings.Contains(string(script), "solution") {
 		return runtime.ExecResult{}, errors.New("fake received the wrong script")
 	}
-	return runtime.ExecResult{ExitCode: f.solutionExit, Stdout: "applied\n"}, nil
+	stdout := "applied\n"
+	if f.solutionOut != "" {
+		stdout = f.solutionOut
+	}
+	return runtime.ExecResult{ExitCode: f.solutionExit, Stdout: stdout}, nil
 }
 
 func (f *fakeRuntime) Shell(ctx context.Context, sess *session.Session, transcript io.Writer) error {
 	return errors.New("not implemented")
 }
 
-func (f *fakeRuntime) Check(ctx context.Context, spec *scenario.Spec, sess *session.Session) (runtime.CheckResult, error) {
+func (f *fakeRuntime) Check(ctx context.Context, spec *scenario.Spec, sess *session.Session, opts runtime.CheckOptions) (runtime.CheckResult, error) {
 	f.calls = append(f.calls, "check")
+	f.flags = append(f.flags, opts.Flag)
 	if f.checkErr != nil {
 		return runtime.CheckResult{}, f.checkErr
 	}
@@ -74,12 +81,17 @@ func (f *fakeRuntime) Stop(ctx context.Context, sess *session.Session) error {
 
 func fixture(t *testing.T) *scenario.Spec {
 	t.Helper()
+	return fixtureOfType(t, "fix")
+}
+
+func fixtureOfType(t *testing.T, typ string) *scenario.Spec {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "linux", "test", "fixture")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		"scenario.yaml": "spec_version: 1\nid: linux/test/fixture\ntitle: Fixture\ndescription: A fixture scenario for the validation loop tests.\ntrack: linux\ntopic: test\nlevel: beginner\ntime_limit: 5m\ntype: fix\nhints: [one]\n",
+		"scenario.yaml": "spec_version: 1\nid: linux/test/fixture\ntitle: Fixture\ndescription: A fixture scenario for the validation loop tests.\ntrack: linux\ntopic: test\nlevel: beginner\ntime_limit: 5m\ntype: " + typ + "\nhints: [one]\n",
 		"Dockerfile":    "FROM scratch\n",
 		"setup.sh":      "#!/bin/bash\necho setup\n",
 		"check.sh":      "#!/bin/bash\nexit 1\n",
@@ -232,5 +244,54 @@ func TestRunRespectsContext(t *testing.T) {
 	rt := &fakeRuntime{startErr: ctx.Err()}
 	if _, err := Run(ctx, rt, store, spec, Options{}); err == nil {
 		t.Error("Run succeeded with a dead context")
+	}
+}
+
+func TestRunCTFFeedsTheFlagToTheFinalCheck(t *testing.T) {
+	spec := fixtureOfType(t, "ctf")
+	store := session.NewStore(t.TempDir())
+	rt := &fakeRuntime{checkPassed: []bool{false, true}, solutionOut: "looking in /proc\nsev{0123456789abcdef}\n\n"}
+	rep, err := Run(context.Background(), rt, store, spec, Options{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !rep.Passed {
+		t.Fatalf("expected pass, steps: %s", stepNames(rep))
+	}
+	if got, want := strings.Join(rt.flags, ","), ",sev{0123456789abcdef}"; got != want {
+		t.Fatalf("flags handed to Check = %q, want %q (empty before the solution, the printed flag after)", got, want)
+	}
+}
+
+func TestRunCTFSolutionMustPrintAFlag(t *testing.T) {
+	spec := fixtureOfType(t, "ctf")
+	store := session.NewStore(t.TempDir())
+	rt := &fakeRuntime{checkPassed: []bool{false, true}, solutionOut: "found it somewhere\n"}
+	rep, err := Run(context.Background(), rt, store, spec, Options{})
+	if !errors.Is(err, ErrFailed) {
+		t.Fatalf("expected ErrFailed, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "must print the flag") {
+		t.Fatalf("error does not explain the contract: %v", err)
+	}
+	if got, want := stepNames(rep), "start=ok check-before=ok solution=FAIL stop=ok"; got != want {
+		t.Fatalf("steps = %q, want %q", got, want)
+	}
+	if len(rt.flags) != 1 {
+		t.Fatalf("check-after must not run without a flag; Check calls: %d", len(rt.flags))
+	}
+}
+
+func TestLastLine(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                      "",
+		"\n\n":                  "",
+		"a\nb\n":                "b",
+		"a\n  sev{x}  \n\n\t\n": "sev{x}",
+		"only":                  "only",
+	} {
+		if got := LastLine(in); got != want {
+			t.Errorf("LastLine(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

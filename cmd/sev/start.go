@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
 
@@ -65,13 +66,18 @@ privileges the scenario requests are printed first.`,
 				return err
 			}
 			fmt.Fprintf(a.out, "Session %s is ready. Time limit %s.\n", sess.ID, spec.TimeLimit)
-			fmt.Fprintln(a.out, "  sev check   grade your fix        sev hint   get a nudge")
-			fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")
+			if spec.Type == scenario.TypeCTF {
+				fmt.Fprintln(a.out, "  sev check --flag sev{...}   submit the flag   sev hint   get a nudge")
+				fmt.Fprintln(a.out, "  sev shell   return to the shell              sev stop   tear it down")
+			} else {
+				fmt.Fprintln(a.out, "  sev check   grade your fix        sev hint   get a nudge")
+				fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")
+			}
 			if noShell {
 				return nil
 			}
 			fmt.Fprintln(a.out)
-			return a.runShell(ctx, rt, sess)
+			return a.runShell(ctx, rt, spec, sess)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "accept the scenario's extra privileges without asking")

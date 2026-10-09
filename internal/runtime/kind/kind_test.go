@@ -220,7 +220,7 @@ func TestExecAndCheck(t *testing.T) {
 	sess.SetRuntime(keyKubeconfig, sess.KubeconfigPath())
 	sess.SetRuntime(keyScenarioDir, spec.Dir)
 
-	res, err := rt.Check(context.Background(), spec, sess)
+	res, err := rt.Check(context.Background(), spec, sess, runtime.CheckOptions{})
 	if err != nil || res.Passed || !strings.Contains(res.Output, "out:bash") {
 		t.Errorf("Check = %+v, %v", res, err)
 	}

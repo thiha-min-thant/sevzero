@@ -152,7 +152,7 @@ func TestContainerIsHardened(t *testing.T) {
 	}
 
 	// Check maps exit 1 to a failed verdict with the script's output.
-	verdict, err := rt.Check(ctx, spec, sess)
+	verdict, err := rt.Check(ctx, spec, sess, runtime.CheckOptions{})
 	if err != nil {
 		t.Fatalf("Check: %v", err)
 	}
