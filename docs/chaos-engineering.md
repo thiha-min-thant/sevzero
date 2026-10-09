@@ -5,12 +5,14 @@ describes live under `scenarios/`.
 
 ## Context
 
-Every sevzero scenario breaks an environment in `setup.sh` and grades the
-fix in `check.sh`. The first thirteen scenarios hand-rolled their faults: a
-loop that fills a log, a selector with a typo, a quota a thousand times too
-small. That is fine for teaching the symptom, but it leaves out a class of
-incident that is growing on real on-call rotations: **the chaos tooling
-itself is the incident**. A game-day experiment left running overnight. A
+sevzero is a chaos engineering lab first, and an interview and exam
+practice ground second. Every scenario breaks an environment in `setup.sh`
+and grades the fix in `check.sh`. The first thirteen scenarios hand-rolled
+their faults: a loop that fills a log, a selector with a typo, a quota a
+thousand times too small. Those are the failures chaos experiments are
+run to rehearse, but a lab about chaos engineering also has to teach the
+tools themselves, and the class of incident that is growing on real
+on-call rotations: **the chaos tooling itself is the incident**. A game-day experiment left running overnight. A
 pod killer whose label selector matched more than its author intended. A
 fault-injection wrapper that never came off after the drill. A time-travel
 library still preloaded into a service after the expiry test.

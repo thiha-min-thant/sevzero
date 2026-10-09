@@ -1,0 +1,18 @@
+spec_version: 1
+id: __ID__
+title: __TITLE__
+description: |
+  TODO: the page that woke you, in namespace __NS__. What is wrong as the
+  on-call sees it (the symptom, not the cause). What must not be done (edit
+  the Deployment, grant cluster-admin, delete the namespace). What "fixed"
+  means. Name the team that owns anything that must survive the fix. Never
+  reveal the fix.
+track: k8s
+topic: __TOPIC__
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "TODO: where to look first (kubectl get/describe/logs on the symptom)."
+  - "TODO: the fingerprint (the object, field or log line that gives it away)."
+  - "TODO: the command that fixes it and what must be left alone."

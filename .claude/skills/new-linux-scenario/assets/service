@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# __SVC__ (fictional). TODO: describe what the service does in the story.
+# It writes one status line every few seconds so that the trainee (and
+# check.sh) can see whether it is healthy. Keep it small: a loop, a unit of
+# work, a status file written atomically (temp file, then mv).
+set -u
+
+STATUS=/var/lib/__SVC__/status/__SVC__.status
+LOG=/var/log/__SVC__/__SVC__.log
+
+while :; do
+  now=$(date +%s)
+  # TODO: the unit of work whose outcome is the symptom.
+  verdict=ok
+  printf '%s %s ts=%s\n' "$verdict" "detail=TODO" "$now" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  printf '%s %s\n' "$now" "$verdict" >> "$LOG"
+  sleep 2
+done

@@ -55,6 +55,10 @@ Guidelines:
 
 ## Adding a scenario
 
+Two Claude Code skills in `.claude/skills/` walk through the steps below
+and scaffold a conforming directory: `/new-linux-scenario` and
+`/new-k8s-scenario` (their `scripts/scaffold.sh` also works on its own).
+
 1. Pick a track (`linux` or `k8s`), a topic (`process`, `rbac`, `disk`,
    `networking`...) and a short name. Create
    `scenarios/<track>/<topic>/<name>/`.
