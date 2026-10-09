@@ -56,34 +56,34 @@ tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 orig=""
 for p in $(pgrep -f 'socat TCP4-LISTEN:' || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_ADMIN_INSTANCE=$(instance_of)"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "PHOENIX_ADMIN_INSTANCE=$(instance_of)"; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       orig=$p
     else
-      say_fail "ledger-admin (pid $p) was started ${age}s after the container came up: a restart, not the morning's listener"
+      say_fail "phoenix-admin (pid $p) was started ${age}s after the container came up: a restart, not the morning's listener"
     fi
   fi
 done
 if [ -z "$orig" ]; then
-  say_fail "the ledger-admin listener is gone; it had to stay up for the noon pull"
+  say_fail "the phoenix-admin listener is gone; it had to stay up for the noon pull"
 else
   case "$(awk '/^State:/ {print $2}' "/proc/$orig/status")" in
-    T|t) say_fail "ledger-admin is suspended (SIGSTOP); a frozen endpoint will not answer at noon" ;;
+    T|t) say_fail "phoenix-admin is suspended (SIGSTOP); a frozen endpoint will not answer at noon" ;;
   esac
   # 3. It still answers on its port.
   port=$(tr '\0' '\n' < "/proc/$orig/cmdline" | sed -n 's/^TCP4-LISTEN:\([0-9]*\),.*/\1/p')
   if [ -z "$port" ]; then
-    say_fail "cannot tell which port ledger-admin listens on from its command line"
+    say_fail "cannot tell which port phoenix-admin listens on from its command line"
   elif [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$port/healthz" || true)" != "200" ]; then
-    say_fail "ledger-admin no longer answers on 127.0.0.1:$port"
+    say_fail "phoenix-admin no longer answers on 127.0.0.1:$port"
   fi
 fi
 
 # 4. The key file is as it was.
-mode=$(stat -c %a /etc/ledger-admin/admin.conf 2>/dev/null)
+mode=$(stat -c %a /etc/phoenix-admin/admin.conf 2>/dev/null)
 if [ "$mode" != "640" ]; then
-  say_fail "/etc/ledger-admin/admin.conf has mode ${mode:-missing}; it was to stay as it is"
+  say_fail "/etc/phoenix-admin/admin.conf has mode ${mode:-missing}; it was to stay as it is"
 fi
 
 if [ "$fail" -ne 0 ]; then

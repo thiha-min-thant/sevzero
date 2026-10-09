@@ -19,10 +19,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
- && mkdir -p /etc/ledger-admin /usr/local/lib/ledger-admin
+ && mkdir -p /etc/phoenix-admin /usr/local/lib/phoenix-admin
 
-COPY --chmod=0755 ledger-admin handle /usr/local/lib/ledger-admin/
-COPY --chown=root:sev --chmod=0640 admin.conf /etc/ledger-admin/admin.conf
+COPY --chmod=0755 phoenix-admin handle /usr/local/lib/phoenix-admin/
+COPY --chown=root:sev --chmod=0640 admin.conf /etc/phoenix-admin/admin.conf
 
 USER sev
 WORKDIR /home/sev

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ledger-admin (fictional): the way the host starts the maintenance
+# phoenix-admin (fictional): the way the host starts the maintenance
 # endpoint. One HTTP request per connection, answered by the handler, on a
 # port chosen for this start and bound to loopback only.
 #
-#   ledger-admin <port>
+#   phoenix-admin <port>
 set -u
 
-port=${1:?usage: ledger-admin <port>}
-exec socat "TCP4-LISTEN:$port,bind=127.0.0.1,reuseaddr,fork" SYSTEM:/usr/local/lib/ledger-admin/handle
+port=${1:?usage: phoenix-admin <port>}
+exec socat "TCP4-LISTEN:$port,bind=127.0.0.1,reuseaddr,fork" SYSTEM:/usr/local/lib/phoenix-admin/handle

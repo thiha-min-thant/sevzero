@@ -11,7 +11,7 @@ if [ -z "$port" ]; then
   ss -ltnp >&2 || true
   exit 1
 fi
-key=$(sed -n 's/^admin_key *= *//p' /etc/ledger-admin/admin.conf)
+key=$(sed -n 's/^admin_key *= *//p' /etc/phoenix-admin/admin.conf)
 flag=$(curl -s --max-time 5 -H "X-Ledger-Admin-Key: $key" "http://127.0.0.1:$port/receipt" | sed -n 's/^receipt-id=//p')
 if [ -z "$flag" ]; then
   echo "solution: the receipt carried no receipt-id" >&2

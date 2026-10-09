@@ -2,7 +2,7 @@ spec_version: 1
 id: linux/network/port-nobody-wrote-down
 title: The port nobody wrote down
 description: |
-  ledger-admin runs a maintenance endpoint on this host, loopback only,
+  phoenix-admin runs a maintenance endpoint on this host, loopback only,
   for the on-call to pull the settlement receipt the audit team asks for
   every morning. The port is chosen when the service starts, and the
   runbook page that recorded today's port and the access header did not
