@@ -18,7 +18,7 @@ RUN sed -i 's/^hosts:.*/hosts: dns/' /etc/nsswitch.conf \
  && useradd --create-home --uid 1000 --shell /bin/bash sev \
  && mkdir -p /var/log/ledger /var/lib/ledger/status /usr/local/lib/ledger
 
-COPY --chmod=0755 ledger-api /usr/local/lib/ledger/
+COPY --chmod=0755 phoenix-api /usr/local/lib/ledger/
 
 USER sev
 WORKDIR /home/sev

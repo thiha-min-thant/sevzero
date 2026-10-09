@@ -2,7 +2,7 @@ spec_version: 1
 id: linux/dns/name-not-found
 title: Name or service not known
 description: |
-  ledger-api on this host cannot connect to its database. Its log says it
+  phoenix-api on this host cannot connect to its database. Its log says it
   cannot resolve ledger-db, although the operations runbook is clear that
   ledger-db is pinned in /etc/hosts on every API host, and the entry is
   there.

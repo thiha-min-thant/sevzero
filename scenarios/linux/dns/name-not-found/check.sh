@@ -25,7 +25,7 @@ fi
 if ! grep -qE '^[0-9.]+[[:space:]]+ledger-db' /etc/hosts; then
   say_fail "/etc/hosts lost its ledger-db entry"
 fi
-if ! grep -q 'getent hosts' /usr/local/lib/ledger/ledger-api; then
+if ! grep -q 'getent hosts' /usr/local/lib/ledger/phoenix-api; then
   say_fail "the application was modified; the fix belongs in the host's configuration"
 fi
 
@@ -41,7 +41,7 @@ for _ in $(seq 1 5); do
   sleep 2
 done
 if [ "$ok" -ne 1 ]; then
-  say_fail "ledger-api still cannot reach ledger-db (see /var/log/ledger/api.log)"
+  say_fail "phoenix-api still cannot reach ledger-db (see /var/log/ledger/api.log)"
 fi
 
 if [ "$fail" -ne 0 ]; then

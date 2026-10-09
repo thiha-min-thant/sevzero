@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-api: connects to the ledger database by name and keeps retrying
+# phoenix-api: connects to the ledger database by name and keeps retrying
 # until it can.
 set -u
 
