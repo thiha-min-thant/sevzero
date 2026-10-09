@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ledger-reporter (fictional): pulls the settlement summary from
+# ledger-gateway every few seconds and writes one status line, so that the
+# on-call (and check.sh) can see whether the gateway is reachable. It
+# verifies the gateway against the trust bundle the PKI team ships; the
+# bundle is read on every pull, so a trust fix needs no restart.
+set -u
+
+BUNDLE=/etc/ledger-reporter/ca-bundle.pem
+STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
+LOG=/var/log/ledger-reporter/ledger-reporter.log
+
+while :; do
+  now=$(date +%s)
+  err=$(curl -sS --max-time 3 --cacert "$BUNDLE" \
+          --resolve ledger-gateway.internal:8443:127.0.0.1 \
+          https://ledger-gateway.internal:8443/health 2>&1 >/dev/null)
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    verdict="ok"
+  else
+    verdict="fail curl=$rc"
+  fi
+  printf '%s ts=%s\n' "$verdict" "$now" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$verdict" "${err:-}" >> "$LOG"
+  sleep 3
+done

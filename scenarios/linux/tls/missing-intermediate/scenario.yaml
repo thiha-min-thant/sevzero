@@ -1,0 +1,24 @@
+spec_version: 1
+id: linux/tls/missing-intermediate
+title: Unable to get local issuer certificate
+description: |
+  ledger-gateway got its new certificate from the PKI team last night and
+  has served it since 02:00. Since 02:00 ledger-reporter, which pulls the
+  settlement summary from the gateway every few seconds, fails every pull
+  with "unable to get local issuer certificate". The reporter trusts the
+  Ledger root CA and nothing else, by policy, and the PKI team says the
+  certificate is fine: it was issued by their issuing CA as always.
+
+  Make the reporter's pulls succeed. The reporter's trust bundle stays
+  what policy says it is, and the gateway serves the certificate the PKI
+  team issued.
+track: linux
+topic: tls
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "See what the gateway actually sends: echo | openssl s_client -connect 127.0.0.1:8443 -servername ledger-gateway.internal -showcerts. Count the certificates."
+  - "A client that trusts only the root needs the server to send the issuing CA's certificate too. The PKI team delivered it beside the leaf; look in /etc/ledger-gateway/tls."
+  - "Serve leaf then issuing certificate in one file (server.pem), and restart the gateway through /usr/local/lib/ledger-gateway/ledger-gateway: it reads the file at start."
+privileges: []

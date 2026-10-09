@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# ledger-gateway request handler: one HTTP request on stdin, one response
+# on stdout, after socat has done the TLS handshake.
+set -u
+
+respond() {
+  printf 'HTTP/1.1 %s\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s' "$1" "${#2}" "$2"
+}
+
+read -r method path _ || exit 0
+while IFS= read -r line; do
+  line=${line%$'\r'}
+  [ -z "$line" ] && break
+done
+case "$method $path" in
+  "GET /health") respond "200 OK" "ok"$'\n' ;;
+  *) respond "404 Not Found" "paths: /health"$'\n' ;;
+esac
