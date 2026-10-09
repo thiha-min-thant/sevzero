@@ -1,12 +1,12 @@
 spec_version: 1
 id: k8s/networking/no-endpoints
-title: Nobody home at ledger-api
+title: Nobody home at phoenix-api
 description: |
-  In namespace ledger, the ledger-web pods cannot reach ledger-api: every
-  request to the ledger-api Service fails, although the ledger-api pod is
+  In namespace ledger, the phoenix-web pods cannot reach phoenix-api: every
+  request to the phoenix-api Service fails, although the phoenix-api pod is
   Running and Ready and answers when you port-forward to it directly.
 
-  Make the Service deliver traffic to the pod. The ledger-api Deployment
+  Make the Service deliver traffic to the pod. The phoenix-api Deployment
   and its labels belong to the monitoring team's dashboards, so change the
   Service, not the Deployment.
 track: k8s
@@ -16,5 +16,5 @@ time_limit: 15m
 type: fix
 hints:
   - "A Service only forwards to pods it selects. kubectl get endpointslices -n ledger shows what each Service currently points at."
-  - "Compare the Service's selector with the labels on the ledger-api pods, character by character."
-  - "Fix the selector on the Service; endpoints appear within seconds and ledger-web's log turns green."
+  - "Compare the Service's selector with the labels on the phoenix-api pods, character by character."
+  - "Fix the selector on the Service; endpoints appear within seconds and phoenix-web's log turns green."
