@@ -7,12 +7,12 @@ set -euo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 
-TLS=/etc/ledger-gateway/tls
-BUNDLE=/etc/ledger-reporter/ca-bundle.pem
-STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
+TLS=/etc/phoenix-gateway/tls
+BUNDLE=/etc/phoenix-reporter/ca-bundle.pem
+STATUS=/var/lib/phoenix-reporter/status/phoenix-reporter.status
 
 # Mints a PKI for this session under $1: root (offline: its key is deleted),
-# issuing CA, and a leaf for ledger-gateway.internal. The nonce goes into
+# issuing CA, and a leaf for phoenix-gateway.internal. The nonce goes into
 # every subject so the certificates are visibly this session's.
 # Usage: mkpki <dir> <label> ; produces root.pem issuing.pem issuing.key leaf.pem leaf.key
 mkpki() {
@@ -31,13 +31,13 @@ mkpki() {
   rm -f "$dir/root.key" "$dir/issuing.csr"
 }
 # mkleaf <dir> <out-prefix> [extra x509 args...]: a serverAuth leaf for
-# ledger-gateway.internal signed by the issuing CA in <dir>.
+# phoenix-gateway.internal signed by the issuing CA in <dir>.
 mkleaf() {
   local dir=$1 out=$2; shift 2
   openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
-    -subj "/O=Ledger Internal PKI/OU=$SEV_NONCE/CN=ledger-gateway.internal" \
+    -subj "/O=Ledger Internal PKI/OU=$SEV_NONCE/CN=phoenix-gateway.internal" \
     -keyout "$out.key" -out "$out.csr" 2>/dev/null
-  printf 'basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:ledger-gateway.internal\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n' > "$out.ext"
+  printf 'basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:phoenix-gateway.internal\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n' > "$out.ext"
   openssl x509 -req -in "$out.csr" -CA "$dir/issuing.pem" -CAkey "$dir/issuing.key" -CAcreateserial \
     -extfile "$out.ext" -out "$out.pem" "$@" 2>/dev/null
   rm -f "$out.csr" "$out.ext"
@@ -60,10 +60,10 @@ rm -rf "$work"   # the issuing CA key leaves with it: nobody on this host can mi
 # restarts (the gateway's restart is expected; the reporter's is not). The
 # reporter also carries the PKI's fingerprints: an environment the trainee
 # cannot edit, paired with a start time they cannot forge.
-LEDGER_GATEWAY_INSTANCE="$SEV_NONCE" \
-  setsid nohup /usr/local/lib/ledger-gateway/ledger-gateway </dev/null >/dev/null 2>&1 &
-LEDGER_REPORTER_INSTANCE="$SEV_NONCE" LEDGER_PKI_ROOT_SHA256="$root_fp" LEDGER_PKI_LEAF_SHA256="$leaf_fp" \
-  setsid nohup /usr/local/lib/ledger-reporter/ledger-reporter </dev/null >/dev/null 2>&1 &
+PHOENIX_GATEWAY_INSTANCE="$SEV_NONCE" \
+  setsid nohup /usr/local/lib/phoenix-gateway/phoenix-gateway </dev/null >/dev/null 2>&1 &
+PHOENIX_REPORTER_INSTANCE="$SEV_NONCE" LEDGER_PKI_ROOT_SHA256="$root_fp" LEDGER_PKI_LEAF_SHA256="$leaf_fp" \
+  setsid nohup /usr/local/lib/phoenix-reporter/phoenix-reporter </dev/null >/dev/null 2>&1 &
 
 for _ in $(seq 1 20); do
   if grep -q '^fail curl=60 ' "$STATUS" 2>/dev/null; then
@@ -73,5 +73,5 @@ for _ in $(seq 1 20); do
 done
 echo "setup: the reporter never failed verification" >&2
 ps -ef --forest >&2 || true
-cat "$STATUS" /var/log/ledger-reporter/ledger-reporter.log >&2 2>/dev/null || true
+cat "$STATUS" /var/log/phoenix-reporter/phoenix-reporter.log >&2 2>/dev/null || true
 exit 1

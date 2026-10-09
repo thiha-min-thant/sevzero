@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-gateway request handler: one HTTP request on stdin, one response
+# phoenix-gateway request handler: one HTTP request on stdin, one response
 # on stdout, after socat has done the TLS handshake.
 set -u
 

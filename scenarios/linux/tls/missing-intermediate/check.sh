@@ -10,9 +10,9 @@
 set -uo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
-TLS=/etc/ledger-gateway/tls
-BUNDLE=/etc/ledger-reporter/ca-bundle.pem
-STATUS=/var/lib/ledger-reporter/status/ledger-reporter.status
+TLS=/etc/phoenix-gateway/tls
+BUNDLE=/etc/phoenix-reporter/ca-bundle.pem
+STATUS=/var/lib/phoenix-reporter/status/phoenix-reporter.status
 START_WINDOW=10   # seconds after PID 1 within which setup started the reporter
 
 fail=0
@@ -29,22 +29,22 @@ start_ticks() { awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/nul
 tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 rep=""
-for p in $(pgrep -f /usr/local/lib/ledger-reporter/ledger-reporter || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_REPORTER_INSTANCE=$SEV_NONCE"; then
+for p in $(pgrep -f /usr/local/lib/phoenix-reporter/phoenix-reporter || true); do
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "PHOENIX_REPORTER_INSTANCE=$SEV_NONCE"; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       rep=$p
     else
-      say_fail "ledger-reporter (pid $p) was started ${age}s after the container came up: a restart, not the original"
+      say_fail "phoenix-reporter (pid $p) was started ${age}s after the container came up: a restart, not the original"
     fi
   fi
 done
 if [ -z "$rep" ]; then
-  say_fail "the original ledger-reporter process is gone; it had to keep running"
+  say_fail "the original phoenix-reporter process is gone; it had to keep running"
   exit 1
 fi
 case "$(awk '/^State:/ {print $2}' "/proc/$rep/status")" in
-  T|t) say_fail "ledger-reporter is suspended (SIGSTOP); a frozen reporter reports nothing" ;;
+  T|t) say_fail "phoenix-reporter is suspended (SIGSTOP); a frozen reporter reports nothing" ;;
 esac
 root_fp=$(tr '\0' '\n' < "/proc/$rep/environ" | sed -n 's/^LEDGER_PKI_ROOT_SHA256=//p')
 leaf_fp=$(tr '\0' '\n' < "/proc/$rep/environ" | sed -n 's/^LEDGER_PKI_LEAF_SHA256=//p')
@@ -56,18 +56,18 @@ if [ "$n" != "1" ] || [ "$(fp < "$BUNDLE")" != "$root_fp" ]; then
 fi
 
 # 3. The gateway runs from its launcher, with the launcher's paths.
-gw=$(pgrep -f "socat openssl-listen:8443,bind=127.0.0.1,reuseaddr,fork,cert=$TLS/server.pem,key=$TLS/server.key,verify=0 SYSTEM:/usr/local/lib/ledger-gateway/handle" | head -n1 || true)
+gw=$(pgrep -f "socat openssl-listen:8443,bind=127.0.0.1,reuseaddr,fork,cert=$TLS/server.pem,key=$TLS/server.key,verify=0 SYSTEM:/usr/local/lib/phoenix-gateway/handle" | head -n1 || true)
 if [ -z "$gw" ]; then
   if pgrep -f 'socat openssl-listen:8443' >/dev/null; then
-    say_fail "something listens on 8443 but not ledger-gateway as its launcher starts it; serve from $TLS through /usr/local/lib/ledger-gateway/ledger-gateway"
+    say_fail "something listens on 8443 but not phoenix-gateway as its launcher starts it; serve from $TLS through /usr/local/lib/phoenix-gateway/phoenix-gateway"
   else
-    say_fail "ledger-gateway is not running"
+    say_fail "phoenix-gateway is not running"
   fi
 fi
 
 # 4. What the gateway sends: the PKI team's leaf, followed by its issuer,
 #    and the whole thing verifies against the root alone.
-served=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:8443 -servername ledger-gateway.internal -showcerts 2>/dev/null | awk '/BEGIN CERT/,/END CERT/')
+served=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:8443 -servername phoenix-gateway.internal -showcerts 2>/dev/null | awk '/BEGIN CERT/,/END CERT/')
 count=$(printf '%s\n' "$served" | grep -c 'BEGIN CERTIFICATE')
 if [ "$count" -lt 2 ]; then
   say_fail "the gateway sends $count certificate(s); a client that trusts only the root needs the issuing CA's certificate too"
@@ -95,7 +95,7 @@ for _ in $(seq 1 5); do
   sleep 1
 done
 if [ "$ok" -lt 3 ]; then
-  say_fail "ledger-reporter still cannot verify the gateway: last status '${line:-none}'"
+  say_fail "phoenix-reporter still cannot verify the gateway: last status '${line:-none}'"
 fi
 
 if [ "$fail" -ne 0 ]; then
