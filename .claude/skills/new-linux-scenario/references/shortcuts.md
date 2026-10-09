@@ -1,33 +1,37 @@
-# Shortcuts a careless cluster-admin tries (k8s)
+# Shortcuts a careless trainee tries (linux)
 
 Try each one that applies against a running session. Every one must
 produce a FAIL line that explains why it is not a fix.
 
-The application
-- Edit, rollout-restart, scale (to 0, to more) or recreate the Deployment
-  or the Service instead of fixing the platform.
-- Relabel the pods so a selector or a pod killer no longer matches them.
-- Change the client's timeout so the symptom stops being logged.
-- Create a replacement pod by hand with the nonce annotation copied.
+Process level
+- `kill -STOP` the injector or the service instead of stopping or fixing it.
+- Kill only the worker processes; the supervisor or harness restarts them.
+- Kill the supervisor but leave the workers (orphaned to init).
+- `renice` / `chrt` the load instead of stopping it.
+- Restart the service by hand, including with the nonce replayed from
+  `/proc/<pid>/environ` (also via `setsid`, also with `env -i` and the
+  whole environment copied).
+- Start the service by hand beside the original (two instances).
+- Run a copy of the service script from `$HOME`, or with a disguised
+  `argv[0]` (`exec -a`).
 
-The platform object
-- Pause instead of remove (`experiment.chaos-mesh.org/pause`, `--dry-run`,
-  `--interval=1000h`, `--minimum-age`, `--excluded-*`, a label selector
-  that matches nothing).
-- Delete only the children (a Schedule's PodChaos) and leave the parent.
-- Delete the platform team's namespace, or delete and recreate it empty.
-- Remove finalizers to force an object away while the tool is broken.
-- Uninstall the tool (`kubectl delete ns chaos-mesh`, scale its controller
-  to 0) instead of removing the one object.
+Injection level
+- Turn the rule off but leave the injector loaded (`fiu-ctrl disable`,
+  `FAKETIME=+0d`, a toxic with `latency=0`).
+- Move the injection somewhere the check might not look (a toxic onto
+  another proxy, the `LD_PRELOAD` line into a second file that is sourced,
+  `declare -x` instead of `NAME=value`, an `eval` that checks `$0` or
+  `$BASH_EXECUTION_STRING` so it fires only for the real runner).
+- Delete and recreate the thing instead of fixing it (a proxy with the
+  same listen/upstream, the config file from scratch).
+- Restart the tool's server so its state is lost (other proxies, logs).
 
-Permissions
-- `cluster-admin`, `edit` or `admin` bindings where a two-verb Role will do.
-- Wildcard verbs or resources; `--all-namespaces` list where one namespace
-  is needed.
-- Scope the tool's flag but keep the cluster-wide binding; or scope the
-  binding but not the flag the tool lists with, so it fails `forbidden`
-  every interval and the game day is silently dead.
-
-Evidence
-- Delete the game-day runbook or the platform's ConfigMaps that were to
-  stay.
+Evidence and collateral
+- Delete, truncate or replace the log or the oldest data the brief said
+  to keep.
+- Forge the status file with a fast writer while the real symptom persists.
+- `chmod 777` / world-writable config, or a symlink out of the service's
+  directory.
+- Fix the config file without restarting, or restart without fixing it.
+- Point the application at the upstream directly (edit its config or env)
+  instead of fixing the platform in between.

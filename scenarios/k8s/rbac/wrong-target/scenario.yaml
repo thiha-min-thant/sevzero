@@ -1,5 +1,5 @@
 spec_version: 1
-id: k8s/chaos/wrong-target
+id: k8s/rbac/wrong-target
 title: Friendly fire
 description: |
   Since the morning stand-up the ledger-api pods in namespace ledger keep
@@ -22,7 +22,7 @@ description: |
   watch, the game-day tool is still running in gameday, still killing the
   canary there, and its permissions reach no further than that namespace.
 track: k8s
-topic: chaos
+topic: rbac
 level: intermediate
 time_limit: 25m
 type: fix

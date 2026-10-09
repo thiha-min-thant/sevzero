@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grades k8s/chaos/latency-left-behind. Exit 0 pass, 1 fail.
+# Grades k8s/networking/latency-left-behind. Exit 0 pass, 1 fail.
 # Passes only when no chaos experiment can still reach namespace ledger (a
 # paused or half-deleted one counts), nothing of the injection is left in the
 # ledger-api pod, Chaos Mesh and the platform team's game-day namespace are

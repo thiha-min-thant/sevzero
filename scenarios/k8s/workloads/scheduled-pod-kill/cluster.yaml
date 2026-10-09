@@ -1,4 +1,4 @@
-# Single-node kind cluster for k8s/chaos/scheduled-pod-kill.
+# Single-node kind cluster for k8s/workloads/scheduled-pod-kill.
 # The node image is pinned by digest so every run uses the same Kubernetes.
 # Chaos Mesh's daemon talks to containerd on the node at
 # /run/containerd/containerd.sock, which is where kind puts it.

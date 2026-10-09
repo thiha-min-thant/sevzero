@@ -52,7 +52,17 @@ the platform team still needs.
    container images, as today. A vendored manifest never contains a private
    key: the Chaos Mesh webhook certificate is issued inside the cluster at
    setup time by `kube-webhook-certgen`, not rendered by Helm and committed.
-4. **The tool stays in the story, and stays in service.** The brief says who
+4. **Scenarios are filed by failure domain, never by tool.** There is no
+   `chaos` topic: a NetworkChaos delay is a `networking` scenario, a
+   Schedule that kills pods is a `workloads` scenario, a mis-scoped
+   chaoskube is an `rbac` scenario. The chaos tool is the mechanism that
+   injects the fault, and it is the default mechanism wherever the fault is
+   a runtime one (latency, loss, partitions, killed processes or pods, CPU,
+   memory and disk pressure, clock skew, failing I/O). Configuration
+   mistakes (a selector typo, a missing ConfigMap key, a wrong `nsswitch`)
+   are not something an injector produces, and those scenarios stay
+   hand-made.
+5. **The tool stays in the story, and stays in service.** The brief says who
    owns the tool and why it must survive the fix. Checks reject uninstalling
    or silencing it, pausing the experiment instead of removing it, and
    changing the application to route around the injection. On the linux
@@ -240,9 +250,9 @@ process the trainee did not start (see the strace row).
 | `linux/network/toxic-upstream` | toxiproxy | intermediate, 20m | Every `ledger-api` settlement times out: a `latency` toxic from last night's drill is still on the `settle-core` proxy that the app is configured to use. | deleting or disabling the proxy, deleting and recreating it, moving the toxic to `audit-feed`, restarting or killing the server (the `audit-feed` proxy and the original server identity are checked), pointing the app at the upstream. |
 | `linux/time/three-days-behind` | libfaketime | intermediate, 20m | `ledger-signer` rejects every token as "not yet valid"; QA's expiry test left `LD_PRELOAD` and `FAKETIME=-3d` in the env file its supervisor sources. | restarting without fixing the file, fixing the file without restarting, `FAKETIME=+0d`, re-arming the file through `declare -x` or a sourced second file, killing the supervisor, running the signer by hand, deleting the env file. |
 | `linux/io/flaky-writes` | libfiu | intermediate, 20m | A third of `ledger-export` batches fail with EIO on a healthy disk; the drill runbook started the exporter under `fiu-run`. | `fiu-ctrl` disabling the fault while the preload stays, restarting under `fiu-run` again, `SIGSTOP`, a copy or rewrite of the exporter, a hand-started exporter that is not the launcher's, deleting earlier batches. The symptom is graded over a fixed window, not until a lucky streak. |
-| `k8s/chaos/latency-left-behind` | Chaos Mesh NetworkChaos | intermediate, 25m | `ledger-web` sees two-second calls to `ledger-api` since yesterday's game day; a `NetworkChaos` with no duration is still applied. | pausing the experiment, deleting the `gameday` namespace (the platform team's runbook lives there), uninstalling Chaos Mesh, restarting or editing the Deployments or the Service, leaving `tc` rules in a `podnetworkchaos`. |
-| `k8s/chaos/scheduled-pod-kill` | Chaos Mesh Schedule | intermediate, 25m | `ledger-api` pods are replaced every thirty seconds; a `Schedule` in another namespace creates a `PodChaos` on a cron. | pausing the schedule, deleting only its latest child, scaling or editing the Deployment, uninstalling Chaos Mesh. |
-| `k8s/chaos/wrong-target` | chaoskube | intermediate, 25m | The game day's chaoskube was meant for the canary in `gameday`; with `--labels=tier=backend`, no namespace scope and a cluster-wide binding it deletes `ledger-api` pods too. | relabelling `ledger-api`, deleting or dry-running chaoskube, silencing it with intervals or exclusions, scoping the flags but keeping the cluster-wide delete permission, scoping RBAC without `--client-namespace-scope` (it then lists nothing and kills nothing). |
+| `k8s/networking/latency-left-behind` | Chaos Mesh NetworkChaos | intermediate, 25m | `ledger-web` sees two-second calls to `ledger-api` since yesterday's game day; a `NetworkChaos` with no duration is still applied. | pausing the experiment, deleting the `gameday` namespace (the platform team's runbook lives there), uninstalling Chaos Mesh, restarting or editing the Deployments or the Service, leaving `tc` rules in a `podnetworkchaos`. |
+| `k8s/workloads/scheduled-pod-kill` | Chaos Mesh Schedule | intermediate, 25m | `ledger-api` pods are replaced every thirty seconds; a `Schedule` in another namespace creates a `PodChaos` on a cron. | pausing the schedule, deleting only its latest child, scaling or editing the Deployment, uninstalling Chaos Mesh. |
+| `k8s/rbac/wrong-target` | chaoskube | intermediate, 25m | The game day's chaoskube was meant for the canary in `gameday`; with `--labels=tier=backend`, no namespace scope and a cluster-wide binding it deletes `ledger-api` pods too. | relabelling `ledger-api`, deleting or dry-running chaoskube, silencing it with intervals or exclusions, scoping the flags but keeping the cluster-wide delete permission, scoping RBAC without `--client-namespace-scope` (it then lists nothing and kills nothing). |
 
 The k8s scenarios install Chaos Mesh from manifests vendored under the
 scenario (`manifests/chaos-mesh/`, see its `README.md`): the upstream CRDs
@@ -252,6 +262,25 @@ with the certificate Secret and `caBundle` fields removed, and the two
 `kube-webhook-certgen` Jobs. The files are byte-identical in both scenarios,
 which costs nothing extra in git; a shared location and a lint step that
 re-renders and diffs them are phase-2 items.
+
+## Coverage by failure domain
+
+The matrix above says which tool can inject which fault. This table says
+where the repository stands, so the next scenarios go where the gaps are.
+
+| Domain | Injector | Covered by | Open |
+|---|---|---|---|
+| linux CPU and memory pressure | stress-ng | `load/noisy-neighbour` | memory pressure that evicts a cache, disk fill with `--hdd` or `fallocate` |
+| linux network path | toxiproxy | `network/toxic-upstream` (latency) | bandwidth cap, `reset_peer`, `slow_close`, `limit_data` truncation |
+| linux time | libfaketime | `time/three-days-behind` | a frozen clock, an accelerated one |
+| linux I/O faults | libfiu, strace inject | `io/flaky-writes` | ENOSPC on one path, EMFILE at the limit, slow reads |
+| linux process lifecycle | signals, prlimit | (hand-made: `process/runaway-logger`, `limits/too-many-shards`) | a supervisor that re-arms a `prlimit`, a stopped-not-killed worker |
+| k8s network | Chaos Mesh NetworkChaos | `networking/latency-left-behind` (delay) | partition between two Deployments, packet loss, bandwidth |
+| k8s workloads | Chaos Mesh PodChaos, Schedule; chaoskube | `workloads/scheduled-pod-kill`, `rbac/wrong-target` | container-kill in a sidecar, pod-failure (pause image) |
+| k8s resources | Chaos Mesh StressChaos | none | memory pressure to OOMKilled, CPU pressure against a limit |
+| k8s time | Chaos Mesh TimeChaos | none | a pod with a skewed clock and a certificate that is "not yet valid" |
+| k8s DNS and HTTP | Chaos Mesh DNSChaos, HTTPChaos | none (phase 2: need the DNS server, the sidecar) | |
+| configuration mistakes (both tracks) | none | the remaining scenarios | not an injector's job |
 
 ## Consequences
 
@@ -271,9 +300,9 @@ re-renders and diffs them are phase-2 items.
   kind node, which pulls the 196 MB daemon image afresh every time; then the
   symptom, a solution that waits for recovery, and checks with 45 s
   stability windows). Twenty scenarios in one job measured 20.5 minutes, so
-  CI now shards them across three runners by id (`linux/`, `k8s/` without
-  `chaos`, `k8s/chaos/`), which brings the wall clock down to the slowest
-  shard without changing what is validated.
+  CI runs the two tracks on separate runners (`linux`, `k8s`), which
+  brings the wall clock down to the slower track without changing what is
+  validated; shards are never named after a tool or a topic.
 - The kind runtime discards a timed-out setup's output, which is why the
   deadline discipline above is mandatory. A small follow-up outside this
   change would make `kind.go`'s `Exec` return the buffered output alongside

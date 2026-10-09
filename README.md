@@ -29,13 +29,13 @@ Everything is local; nothing phones home.
 ## Scenarios
 
 Twenty scenarios across seventeen topics, each an original incident with a
-check that only accepts a fix a reviewer would sign off on. Seven put the
-chaos tooling itself at the centre of the incident (stress-ng, toxiproxy,
-libfaketime, libfiu, Chaos Mesh and chaoskube): the experiment that was
-left running, the pod killer aimed at the wrong namespace, the fault
-injector that never came off. The others are the classic failures those
-tools are used to rehearse. The design is in
-[docs/chaos-engineering.md](docs/chaos-engineering.md).
+check that only accepts a fix a reviewer would sign off on. Scenarios are
+filed by failure domain, never by tool; wherever the fault is something a
+chaos tool injects (latency, lost packets, killed pods, CPU and memory
+pressure, clock skew, failing writes) the scenario uses the real tool:
+stress-ng, toxiproxy, libfaketime, libfiu, Chaos Mesh or chaoskube. The
+remaining scenarios are configuration mistakes, which no injector produces.
+The design is in [docs/chaos-engineering.md](docs/chaos-engineering.md).
 
 | Scenario | Level | Time | The incident |
 |---|---|---|---|
@@ -56,9 +56,9 @@ tools are used to rehearse. The design is in
 | `linux/network/toxic-upstream` | intermediate | 20m | Every settlement times out: last night's resilience drill left a latency toxic on the toxiproxy the app is configured to use. Take the toxic off; the proxy layer stays. |
 | `linux/time/three-days-behind` | intermediate | 20m | A signer rejects every token as "not yet valid" while the host clock is right. QA's time-travel kit is still preloaded into the service through the env file its supervisor sources. |
 | `linux/io/flaky-writes` | intermediate | 20m | A third of export batches fail with I/O errors on a healthy disk. The drill runbook started the exporter under libfiu's `fiu-run`, and nobody started it the normal way since. |
-| `k8s/chaos/latency-left-behind` | intermediate | 25m | Since yesterday's game day every call to `ledger-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
-| `k8s/chaos/scheduled-pod-kill` | intermediate | 25m | `ledger-api` pods are replaced every thirty seconds without crashing. A Chaos Mesh `Schedule` in another namespace spawns a `PodChaos` on a cron. |
-| `k8s/chaos/wrong-target` | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `ledger-api` pods too. Scope the tool and its permissions; it must keep running. |
+| `k8s/networking/latency-left-behind` | intermediate | 25m | Since yesterday's game day every call to `ledger-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
+| `k8s/workloads/scheduled-pod-kill` | intermediate | 25m | `ledger-api` pods are replaced every thirty seconds without crashing. A Chaos Mesh `Schedule` in another namespace spawns a `PodChaos` on a cron. |
+| `k8s/rbac/wrong-target` | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `ledger-api` pods too. Scope the tool and its permissions; it must keep running. |
 
 `sev list` prints them; `sev check` tells you what a reviewer would reject
 (`chmod 777`, `cluster-admin`, deleting the evidence, pausing instead of

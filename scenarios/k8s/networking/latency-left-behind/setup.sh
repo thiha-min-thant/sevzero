@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Builds the broken state for k8s/chaos/scheduled-pod-kill: installs the
-# platform team's Chaos Mesh from the vendored manifests, deploys ledger-api and
-# ledger-web, then arms yesterday's game-day Schedule and waits until it has
-# really replaced a ledger-api pod. The symptom is the churn, not the install:
-# setup fails with a diagnostic if no pod was killed inside the budget.
+# Builds the broken state for k8s/networking/latency-left-behind: installs the
+# platform team's Chaos Mesh from the vendored manifests and their game-day
+# runbook, deploys ledger-api and ledger-web, stamps their pods and the Service
+# with the session nonce, then applies yesterday's game-day NetworkChaos (the
+# one nobody gave a duration) and waits until ledger-web reports every call as
+# slow. Exits 1 with the cluster state on stderr when the symptom does not
+# appear in time.
 set -euo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
@@ -29,27 +31,14 @@ budget() {
   fi
 }
 # Plain API calls are bounded by --request-timeout; wait/rollout get --timeout.
-# The install applies get 60 s (the CRD file is 3 MB); the small reads and the
-# one apply of the polling loops get 10 s, so that an iteration started just
-# before the deadline (two reads, a 2 s sleep) still ends inside the 30 s
-# margin with time for die's diagnostic.
 k() { kubectl --request-timeout=60s "$@"; }
-kq() { kubectl --request-timeout=10s "$@"; }
 mark() { echo "setup: +$SECONDS""s $*"; }
 
-# die prints the diagnosis and what explains the usual failures (the controller
-# pod stuck on its Secret mount, a certificate Job giving up, the webhook not
-# answering). Its eight calls share the time left before sev's 300 s kill (the
-# 30 s margin, less what the failed call itself consumed), between 1 and 10 s
-# each, so the diagnostic is printed even when the API server stopped answering.
+# die prints the diagnosis and what explains the usual failures, with short
+# request timeouts so that it cannot eat the deadline.
 die() {
   echo "setup: $*" >&2
-  local left per
-  left=$(( DEADLINE + 25 - $(date +%s) ))
-  per=$(( left / 8 ))
-  if [ "$per" -lt 1 ]; then per=1; fi
-  if [ "$per" -gt 10 ]; then per=10; fi
-  kd() { kubectl --request-timeout="${per}s" "$@"; }
+  kd() { kubectl --request-timeout=10s "$@"; }
   echo "--- chaos-mesh" >&2
   kd -n chaos-mesh get pods,jobs >&2 || true
   kd -n chaos-mesh get events --sort-by=.lastTimestamp 2>/dev/null | tail -n 15 >&2 || true
@@ -57,20 +46,17 @@ die() {
   kd -n chaos-mesh logs deploy/chaos-controller-manager --tail=20 >&2 || true
   kd -n chaos-mesh logs job/chaos-mesh-webhook-certgen-patch --all-containers --tail=5 >&2 || true
   echo "--- ledger" >&2
-  kd -n ledger get deploy,pods >&2 || true
+  kd -n ledger get pods -o wide >&2 || true
+  kd -n ledger logs deploy/ledger-web --tail=5 >&2 || true
   echo "--- gameday" >&2
-  kd -n gameday get schedule,podchaos >&2 || true
-  kd -n gameday describe schedule gameday-api-kill 2>/dev/null | tail -n 30 >&2 || true
+  kd -n gameday describe networkchaos gameday-api-delay 2>/dev/null | tail -n 40 >&2 || true
   exit 1
 }
 
-# Sorted ledger-api pod UIDs on one line; empty when there are none.
-snapshot() {
-  kq -n ledger get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' 2>/dev/null | sort | tr '\n' ' '
-}
-
-# 1. Namespaces first: the vendored chart render has no Namespace object.
+# 1. Namespaces first: the vendored chart render has no Namespace object. The
+#    platform team's runbook goes into gameday with them; it must survive.
 k apply -f manifests/00-namespaces.yaml >/dev/null || die "could not create the namespaces"
+k apply -f manifests/05-gameday-runbook.yaml >/dev/null || die "could not create the game-day runbook"
 
 # 2. Chaos Mesh v2.8.4, vendored. CRDs server-side (three of them are too big
 #    for the client-side last-applied annotation), then the chart, then the
@@ -87,15 +73,10 @@ k apply -f manifests/chaos-mesh/20-webhook-certs.yaml >/dev/null \
 
 # 3. The application goes in now rather than after the install: the node pulls
 #    one image at a time, so its pulls overlap the wait for Chaos Mesh, and
-#    nothing in it depends on Chaos Mesh (only the chaos object does). The
-#    session nonce goes on the Deployments so that check can tell the deployed
-#    objects from recreated look-alikes; this is their one and only update, so
-#    their metadata.generation is 2 from here on.
+#    nothing in it depends on Chaos Mesh (only the chaos object does).
 mark "deploying ledger-api and ledger-web"
 k apply -f manifests/10-ledger-api.yaml -f manifests/20-ledger-web.yaml >/dev/null \
   || die "could not apply the ledger manifests"
-k -n ledger annotate deploy ledger-api ledger-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
-  || die "could not tag the ledger Deployments"
 
 # 4. The webhook certificate Secret. The controller-manager pod was created a
 #    moment before the Secret it mounts existed, and the kubelet retries a
@@ -119,7 +100,8 @@ kubectl -n chaos-mesh wait --for=condition=complete job/chaos-mesh-webhook-certg
   || die "the webhook configurations were not patched with the CA"
 mark "webhook configurations patched"
 
-# 6. The controller and the daemon, then the application.
+# 6. The controller and the daemon (NetworkChaos needs the daemon: it installs
+#    the delay inside the pod's network namespace), then the application.
 kubectl -n chaos-mesh rollout status deploy/chaos-controller-manager --timeout="$(budget 180)s" >/dev/null \
   || die "chaos-controller-manager did not roll out"
 kubectl -n chaos-mesh rollout status daemonset/chaos-daemon --timeout="$(budget 180)s" >/dev/null \
@@ -130,43 +112,44 @@ kubectl -n ledger rollout status deploy/ledger-api --timeout="$(budget 120)s" >/
 kubectl -n ledger rollout status deploy/ledger-web --timeout="$(budget 60)s" >/dev/null \
   || die "ledger-web did not roll out"
 
-# 7. Arm the game day. The Schedule goes through Chaos Mesh's admission
-#    webhook (timeoutSeconds 5, failurePolicy Fail); the controller has no
-#    readiness probe, so its webhook may still be binding when rollout status
-#    returns. Retry for up to a minute.
-mark "arming the game-day Schedule"
-before=$(snapshot || true)
-[ -n "$before" ] || die "no ledger-api pods found before arming the Schedule"
-armed=0
+# The pods and the Service this session created carry the nonce; check.sh
+# uses it to tell a recreated object from the original.
+k -n ledger annotate pod -l app=ledger-api --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
+  || die "could not tag the ledger-api pods"
+k -n ledger annotate pod -l app=ledger-web --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
+  || die "could not tag the ledger-web pods"
+k -n ledger annotate service ledger-api --overwrite ledger.internal/instance="$SEV_NONCE" >/dev/null \
+  || die "could not tag the ledger-api Service"
+
+# 7. Yesterday's game day. The NetworkChaos goes through Chaos Mesh's admission
+#    webhook; the controller has no readiness probe, so its webhook may still
+#    be binding when rollout status returns. Retry for up to a minute.
+mark "applying the game-day NetworkChaos"
+applied=0
 for _ in $(seq 1 12); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then
     break
   fi
-  if kq apply -f manifests/30-gameday-kill.yaml >/dev/null; then
-    armed=1
+  if k apply -f manifests/30-gameday-delay.yaml >/dev/null; then
+    applied=1
     break
   fi
   sleep 5
 done
-[ "$armed" -eq 1 ] || die "could not create the Schedule (is the Chaos Mesh webhook answering?)"
+[ "$applied" -eq 1 ] || die "the game-day NetworkChaos could not be created (is the Chaos Mesh webhook answering?)"
 
-# 8. Wait for the symptom. "@every 30s" fires 30 s after the Schedule's
-#    creation and every 30 s after that; each run spawns a PodChaos child that
-#    deletes one ledger-api pod with no grace. Done when the pod set changed and
-#    a child exists; bounded by the loop and by the script deadline.
-churned=0
-for _ in $(seq 1 60); do
+# 8. Wait for the symptom, not the tool: the newest three ledger-web lines
+#    must all be slow (or timed out). A slow loop turn takes about 9 s, so
+#    three of them need roughly 30 s; bounded by the loop and the deadline.
+for _ in $(seq 1 45); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then
     break
   fi
-  after=$(snapshot || true)
-  children=$(kq -n gameday get podchaos -o name 2>/dev/null | grep -c . || true)
-  if [ -n "$after" ] && [ "$after" != "$before" ] && [ "$children" -ge 1 ]; then
-    churned=1
-    break
+  if k -n ledger logs deploy/ledger-web --tail=3 2>/dev/null \
+    | awk '$2 == "slow" || $2 == "unreachable" { n++ } END { exit !(NR == 3 && n == 3) }'; then
+    mark "ledger-web reports every call as slow"
+    exit 0
   fi
-  sleep 2
+  sleep 3
 done
-[ "$churned" -eq 1 ] || die "the Schedule never replaced a ledger-api pod (pods before: $before)"
-
-mark "the game-day Schedule is replacing ledger-api pods every 30 s"
+die "ledger-web never reported slow calls"
