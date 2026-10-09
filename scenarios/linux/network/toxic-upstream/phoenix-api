@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-api: settles one batch every two seconds against settle-core and
+# phoenix-api: settles one batch every two seconds against settle-core and
 # records how each settlement went. SETTLE_ADDR is the settlement endpoint
 # this host was provisioned with; what sits behind it belongs to the
 # resilience team and is not this service's business.

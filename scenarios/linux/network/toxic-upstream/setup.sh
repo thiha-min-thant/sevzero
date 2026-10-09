@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brings up the host as the resilience team left it after last night's
 # drill: settle-core, their toxiproxy with both proxies and the toxic that
-# was never taken off, and ledger-api in front of it. Waits for the symptom.
+# was never taken off, and phoenix-api in front of it. Waits for the symptom.
 set -euo pipefail
 
 : "${SEV_NONCE:?SEV_NONCE must be set}"
@@ -30,7 +30,7 @@ cli create -l 127.0.0.1:7002 -u 127.0.0.1:7102 audit-feed
 cli toxic add -t latency -a latency=3000 -a jitter=200 -n drill-latency settle-core
 
 LEDGER_INSTANCE="$SEV_NONCE" SETTLE_ADDR=127.0.0.1:7001 \
-  setsid /usr/local/lib/ledger/ledger-api </dev/null >/dev/null 2>&1 &
+  setsid /usr/local/lib/ledger/phoenix-api </dev/null >/dev/null 2>&1 &
 
 # The broken state is settlements timing out, not the toxic being present.
 for _ in $(seq 1 40); do
@@ -39,7 +39,7 @@ for _ in $(seq 1 40); do
   fi
   sleep 1
 done
-echo "setup: ledger-api did not report two consecutive settlement timeouts" >&2
+echo "setup: phoenix-api did not report two consecutive settlement timeouts" >&2
 cli list >&2 || true
 ss -ltnp >&2 || true
 cat "$LOG" >&2 || true

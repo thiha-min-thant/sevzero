@@ -2,23 +2,23 @@ spec_version: 1
 id: linux/network/toxic-upstream
 title: The drill that never ended
 description: |
-  Since last night every settlement ledger-api sends to settle-core times
+  Since last night every settlement phoenix-api sends to settle-core times
   out. /var/log/ledger/api.log is a wall of "timeout after 2000ms", the
   batch backlog is growing, and yet settle-core answers instantly when the
   on-call engineer talks to it by hand.
 
-  On this host every call from ledger-api to settle-core passes through a
+  On this host every call from phoenix-api to settle-core passes through a
   toxiproxy that the resilience team runs on purpose: it is how they inject
   faults during game days without touching the application, and the same
   server also fronts the audit team's feed. There was a drill last night.
 
-  Make settlements flow again. ledger-api is not to be reconfigured or
+  Make settlements flow again. phoenix-api is not to be reconfigured or
   restarted, and the proxy layer stays exactly as the resilience team runs
   it: server up, both proxies defined and enabled, the audit team's feed
   untouched. Deleting or disabling a proxy, or restarting the server, is
   not a fix. Both logs, /var/log/ledger/api.log and
   /var/log/toxiproxy/server.log, go into the drill postmortem and stay as
-  they are. Fixed means ledger-api reports consecutive settlements well
+  they are. Fixed means phoenix-api reports consecutive settlements well
   under a second, through the same address it uses today, with nothing
   else changed.
 track: linux
@@ -27,7 +27,7 @@ level: intermediate
 time_limit: 20m
 type: fix
 hints:
-  - "Connections to settle-core open fine; the replies are what never arrive. Read SETTLE_ADDR from /proc/<pid>/environ of ledger-api, then ss -ltnp shows which process listens on that address."
+  - "Connections to settle-core open fine; the replies are what never arrive. Read SETTLE_ADDR from /proc/<pid>/environ of phoenix-api, then ss -ltnp shows which process listens on that address."
   - "That listener is toxiproxy, and its API is on 127.0.0.1:8474. toxiproxy-cli list shows every proxy with how many toxics it carries; toxiproxy-cli inspect settle-core names them."
   - "toxiproxy-cli toxic remove -n <name> settle-core takes a toxic off: the toxic comes off the proxy, not the proxy off the server. Leave the server and audit-feed alone, and note that turning a toxic down is not the same as removing it."
 privileges: []

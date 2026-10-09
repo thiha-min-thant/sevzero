@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reference fix: take the drill's toxic off the settle-core proxy with the
 # tool's own interface and wait for settlements to flow. The server, both
-# proxies and ledger-api are left exactly as they were.
+# proxies and phoenix-api are left exactly as they were.
 set -euo pipefail
 
 STATUS=/var/lib/ledger/status/api.status

@@ -28,7 +28,7 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
 
 COPY --from=toxiproxy /toxiproxy /usr/local/bin/toxiproxy-server
 COPY --from=toxiproxy /toxiproxy-cli /usr/local/bin/toxiproxy-cli
-COPY --chmod=0755 ledger-api /usr/local/lib/ledger/
+COPY --chmod=0755 phoenix-api /usr/local/lib/ledger/
 COPY --chmod=0755 settle-core settle-core-handler /usr/local/lib/settle/
 
 USER sev

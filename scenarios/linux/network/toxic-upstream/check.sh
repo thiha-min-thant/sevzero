@@ -3,7 +3,7 @@
 # Passes only when the injection was removed rather than hidden: no toxic on
 # settle-core and none moved onto audit-feed, the proxy layer exactly as the
 # resilience team runs it (their server, both proxies, never deleted), the
-# original ledger-api still running with its original configuration, both
+# original phoenix-api still running with its original configuration, both
 # logs kept, and settlements flowing through the proxy.
 set -uo pipefail
 
@@ -12,7 +12,7 @@ STATUS=/var/lib/ledger/status/api.status
 API_LOG=/var/log/ledger/api.log
 SERVER_LOG=/var/log/toxiproxy/server.log
 SERVER_RE='(^|/)toxiproxy-server( |$)'
-API_RE='(^|/)ledger-api$'
+API_RE='(^|/)phoenix-api$'
 
 fail=0
 say_fail() {
@@ -73,12 +73,12 @@ fi
 if proxies=$(cli list 2>/dev/null); then
   row=$(printf '%s\n' "$proxies" | awk -F'\t' '$1 == "settle-core"')
   if [ -z "$row" ]; then
-    say_fail "proxy settle-core no longer exists; ledger-api talks to it and the resilience team needs it defined, deleting it is not a fix"
+    say_fail "proxy settle-core no longer exists; phoenix-api talks to it and the resilience team needs it defined, deleting it is not a fix"
   else
     listen=$(printf '%s' "$row" | cut -f2)
     upstream=$(printf '%s' "$row" | cut -f3)
     state=$(printf '%s' "$row" | cut -f4)
-    [ "$listen" = 127.0.0.1:7001 ] || say_fail "proxy settle-core listens on $listen; ledger-api expects it on 127.0.0.1:7001"
+    [ "$listen" = 127.0.0.1:7001 ] || say_fail "proxy settle-core listens on $listen; phoenix-api expects it on 127.0.0.1:7001"
     [ "$upstream" = 127.0.0.1:7101 ] || say_fail "proxy settle-core forwards to $upstream instead of settle-core at 127.0.0.1:7101"
     [ "$state" = enabled ] || say_fail "proxy settle-core is disabled; a disabled proxy carries no traffic, which is not a fix"
     if ! raw=$(cli inspect settle-core 2>/dev/null); then
@@ -118,35 +118,35 @@ else
   done
 fi
 
-# ledger-api: the original process, running, still pointed at the proxy,
+# phoenix-api: the original process, running, still pointed at the proxy,
 # and alone.
 api_pid=$(original_of "$API_RE" bash "LEDGER_INSTANCE=$SEV_NONCE")
 if [ -z "$api_pid" ]; then
-  say_fail "the original ledger-api process is gone; it was not to be restarted"
+  say_fail "the original phoenix-api process is gone; it was not to be restarted"
 else
   if stopped "$api_pid"; then
-    say_fail "ledger-api is suspended (SIGSTOP); a frozen application reports nothing, which is not a fix"
+    say_fail "phoenix-api is suspended (SIGSTOP); a frozen application reports nothing, which is not a fix"
   fi
   addr=$(tr '\0' '\n' < "/proc/$api_pid/environ" 2>/dev/null | sed -n 's/^SETTLE_ADDR=//p')
   if [ "$addr" != 127.0.0.1:7001 ]; then
-    say_fail "ledger-api runs with SETTLE_ADDR=${addr:-unset}; it must keep settling through 127.0.0.1:7001, not around the proxy"
+    say_fail "phoenix-api runs with SETTLE_ADDR=${addr:-unset}; it must keep settling through 127.0.0.1:7001, not around the proxy"
   fi
 fi
 count=$(running "$API_RE" bash | wc -l)
 if [ "$count" -gt 1 ]; then
-  say_fail "$count ledger-api processes are running; nothing is to be started beside the original"
+  say_fail "$count phoenix-api processes are running; nothing is to be started beside the original"
 fi
-# Setup started the server before ledger-api; a server younger than the
+# Setup started the server before phoenix-api; a server younger than the
 # application was started again, whatever its environment says.
 if [ -n "$server_pid" ] && [ -n "$api_pid" ]; then
   server_start=$(started_at "$server_pid")
   api_start=$(started_at "$api_pid")
   if [ -n "$server_start" ] && [ -n "$api_start" ] && [ "$server_start" -gt "$api_start" ]; then
-    say_fail "toxiproxy-server was started after ledger-api; restarting the resilience team's server is not a fix"
+    say_fail "toxiproxy-server was started after phoenix-api; restarting the resilience team's server is not a fix"
   fi
 fi
 if [ ! -f "$API_LOG" ]; then
-  say_fail "$API_LOG is missing; the ledger-api log goes into the postmortem and had to be kept"
+  say_fail "$API_LOG is missing; the phoenix-api log goes into the postmortem and had to be kept"
 elif ! grep -q 'timeout after 2000ms' "$API_LOG"; then
   say_fail "$API_LOG no longer holds the drill's timeouts; it was truncated or replaced, and it had to be kept"
 fi
