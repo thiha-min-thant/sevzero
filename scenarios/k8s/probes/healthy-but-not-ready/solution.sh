@@ -4,6 +4,6 @@ set -euo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
 
-kubectl -n ledger patch deploy ledger-web --type=json \
+kubectl -n ledger patch deploy phoenix-web --type=json \
   -p='[{"op": "replace", "path": "/spec/template/spec/containers/0/readinessProbe/httpGet/port", "value": 8080}]'
-kubectl -n ledger rollout status deploy/ledger-web --timeout=120s
+kubectl -n ledger rollout status deploy/phoenix-web --timeout=120s

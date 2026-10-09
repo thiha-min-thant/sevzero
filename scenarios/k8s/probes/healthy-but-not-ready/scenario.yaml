@@ -2,11 +2,11 @@ spec_version: 1
 id: k8s/probes/healthy-but-not-ready
 title: Healthy but never Ready
 description: |
-  The ledger-web Deployment in namespace ledger rolled out this morning.
+  The phoenix-web Deployment in namespace ledger rolled out this morning.
   The pod is Running, its log looks normal, and yet the Service in front
   of it has no endpoints and users get nothing.
 
-  Make ledger-web Ready and reachable through its Service. A readiness
+  Make phoenix-web Ready and reachable through its Service. A readiness
   probe is required by the platform team's standards, so removing it is
   not an option.
 track: k8s

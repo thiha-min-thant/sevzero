@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: ledger-web
+  name: phoenix-web
   namespace: ledger
 spec:
   selector:
-    app: ledger-web
+    app: phoenix-web
   ports:
     - name: http
       port: 80
