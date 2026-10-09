@@ -2,7 +2,7 @@ spec_version: 1
 id: k8s/rbac/forbidden-settings
 title: Forbidden settings
 description: |
-  The ledger-api Deployment in namespace ledger never becomes Ready. At
+  The phoenix-api Deployment in namespace ledger never becomes Ready. At
   start-up its container fetches feature flags from the ConfigMap
   ledger-settings through the Kubernetes API, and it keeps retrying every
   five seconds until that works.
@@ -17,6 +17,6 @@ level: intermediate
 time_limit: 25m
 type: fix
 hints:
-  - "The container log says exactly which identity was refused and what it asked for: kubectl -n ledger logs deploy/ledger-api"
+  - "The container log says exactly which identity was refused and what it asked for: kubectl -n ledger logs deploy/phoenix-api"
   - "kubectl auth can-i accepts --as=system:serviceaccount:<namespace>:<name>, so you can test permissions exactly as the pod sees them."
   - "Compare the Role's resourceNames with the ConfigMaps that actually exist in the namespace. Grant no more than the pod needs."

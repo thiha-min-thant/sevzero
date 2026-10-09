@@ -7,7 +7,7 @@ set -uo pipefail
 : "${KUBECONFIG:?KUBECONFIG must be set}"
 
 NS=ledger
-SA=ledger-api
+SA=phoenix-api
 CM=ledger-settings
 AS="system:serviceaccount:$NS:$SA"
 
@@ -25,9 +25,9 @@ can_i() {
 }
 
 # 1. The application was not changed to sidestep the problem.
-sa=$(kubectl -n "$NS" get deploy ledger-api -o jsonpath='{.spec.template.spec.serviceAccountName}' 2>/dev/null)
+sa=$(kubectl -n "$NS" get deploy phoenix-api -o jsonpath='{.spec.template.spec.serviceAccountName}' 2>/dev/null)
 if [ "$sa" != "$SA" ]; then
-  say_fail "ledger-api now runs as ServiceAccount '${sa:-default}'; fix the permissions of $SA instead"
+  say_fail "phoenix-api now runs as ServiceAccount '${sa:-default}'; fix the permissions of $SA instead"
 fi
 
 # 2. The ServiceAccount can read exactly the one ConfigMap it needs.
@@ -67,17 +67,17 @@ fi
 
 # 5. With the permissions right, the pod must actually use them.
 if [ "$fail" -eq 0 ]; then
-  if ! kubectl -n "$NS" wait --for=condition=Ready pod -l app=ledger-api --timeout=60s >/dev/null 2>&1; then
-    say_fail "the ledger-api pod is still not Ready"
-    kubectl -n "$NS" get pods -l app=ledger-api 2>/dev/null || true
+  if ! kubectl -n "$NS" wait --for=condition=Ready pod -l app=phoenix-api --timeout=60s >/dev/null 2>&1; then
+    say_fail "the phoenix-api pod is still not Ready"
+    kubectl -n "$NS" get pods -l app=phoenix-api 2>/dev/null || true
   fi
-  if ! kubectl -n "$NS" logs deploy/ledger-api --tail=3 2>/dev/null | grep -q "settings loaded from ConfigMap $CM"; then
-    say_fail "ledger-api has not loaded its settings through the API; latest log lines:"
-    kubectl -n "$NS" logs deploy/ledger-api --tail=3 2>/dev/null || true
+  if ! kubectl -n "$NS" logs deploy/phoenix-api --tail=3 2>/dev/null | grep -q "settings loaded from ConfigMap $CM"; then
+    say_fail "phoenix-api has not loaded its settings through the API; latest log lines:"
+    kubectl -n "$NS" logs deploy/phoenix-api --tail=3 2>/dev/null || true
   fi
 fi
 
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "PASS: ledger-api reads $CM with get on that ConfigMap only"
+echo "PASS: phoenix-api reads $CM with get on that ConfigMap only"

@@ -7,4 +7,4 @@ set -euo pipefail
 kubectl -n ledger patch role ledger-settings-reader --type=json \
   -p='[{"op": "replace", "path": "/rules/0/resourceNames", "value": ["ledger-settings"]}]'
 
-kubectl -n ledger wait --for=condition=Ready pod -l app=ledger-api --timeout=120s
+kubectl -n ledger wait --for=condition=Ready pod -l app=phoenix-api --timeout=120s
