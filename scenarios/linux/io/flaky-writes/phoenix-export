@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-export: the batch exporter of the Ledger service (fictional).
+# phoenix-export: the batch exporter of the Ledger service (fictional).
 # Every two seconds it writes one CSV batch into /var/lib/ledger/export,
 # numbered on from the highest batch already there: a header line, twenty
 # postings and an end-of-batch marker. The loader on the far side tails

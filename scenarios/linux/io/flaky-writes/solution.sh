@@ -9,7 +9,7 @@ set -euo pipefail
 LOG=/var/log/ledger/export.log
 
 drill=""
-for p in $(pgrep -f 'ledger-export'); do
+for p in $(pgrep -f 'phoenix-export'); do
   if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_INSTANCE=$SEV_NONCE"; then
     drill="$drill $p"
   fi

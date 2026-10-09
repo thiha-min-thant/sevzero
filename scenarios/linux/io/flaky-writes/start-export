@@ -5,4 +5,4 @@
 set -euo pipefail
 umask 022
 
-setsid /usr/local/lib/ledger/ledger-export </dev/null >>/var/log/ledger/export.log 2>&1 &
+setsid /usr/local/lib/ledger/phoenix-export </dev/null >>/var/log/ledger/export.log 2>&1 &

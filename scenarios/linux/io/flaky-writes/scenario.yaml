@@ -3,7 +3,7 @@ id: linux/io/flaky-writes
 title: I/O errors on a healthy disk
 description: |
   Since the resilience drill this morning about a third of the batches
-  ledger-export writes end with "Input/output error", and the export is
+  phoenix-export writes end with "Input/output error", and the export is
   falling behind. The exporter writes one CSV batch every two seconds into
   /var/lib/ledger/export and records every batch, good or bad, in
   /var/log/ledger/export.log. The disk is healthy: df is fine, other
@@ -24,7 +24,7 @@ level: intermediate
 time_limit: 20m
 type: fix
 hints:
-  - "Look inside the process, not at the disk: your own writes into /var/lib/ledger/export never fail, so the error is manufactured inside the exporter. pgrep -af ledger-export finds it; compare its /proc/<pid>/environ and /proc/<pid>/maps with your own shell's: a bash script needs no extra library."
+  - "Look inside the process, not at the disk: your own writes into /var/lib/ledger/export never fail, so the error is manufactured inside the exporter. pgrep -af phoenix-export finds it; compare its /proc/<pid>/environ and /proc/<pid>/maps with your own shell's: a bash script needs no extra library."
   - "tr '\\0' '\\n' </proc/<pid>/environ and grep fiu /proc/<pid>/maps: LD_PRELOAD and FIU_ENABLE name a preloaded library and the rule it applies to write(). That is libfiu, loaded by fiu-run; its control pipes sit in /tmp/fiu-ctrl-<pid>.* while that pid is alive (they are left behind when it is killed)."
   - "fiu-ctrl can switch the rule off in the running process, but the library stays loaded and every helper the exporter spawns re-arms the rule from its environment. Stop the exporter the drill started and start a fresh one with /usr/local/lib/ledger/start-export."
 privileges: []

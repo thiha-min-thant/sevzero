@@ -10,7 +10,7 @@ set -uo pipefail
 : "${SEV_NONCE:?SEV_NONCE must be set}"
 EXPORT=/var/lib/ledger/export
 LOG=/var/log/ledger/export.log
-SCRIPT=/usr/local/lib/ledger/ledger-export
+SCRIPT=/usr/local/lib/ledger/phoenix-export
 WINDOW=15   # seconds the check watches batches land, about six of them
 
 fail=0
@@ -44,7 +44,7 @@ candidates=""
 for p in $(pgrep -u "$(id -u)"); do
   if [ "$(readlink "/proc/$p/fd/255" 2>/dev/null)" = "$SCRIPT" ] \
      || tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null \
-        | grep -qE '^([^ ]*/)?(bash|sh|dash) (-[a-zA-Z]+ )*[^ ]*ledger-export ?$'; then
+        | grep -qE '^([^ ]*/)?(bash|sh|dash) (-[a-zA-Z]+ )*[^ ]*phoenix-export ?$'; then
     candidates="$candidates $p"
   fi
 done

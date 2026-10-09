@@ -22,7 +22,7 @@ LOG=/var/log/ledger/export.log
 # The drill runbook's way of starting the exporter, never undone.
 LEDGER_INSTANCE="$SEV_NONCE" setsid fiu-run -x \
   -c 'enable_random name=posix/io/rw/write,probability=0.02,failinfo=5' \
-  /usr/local/lib/ledger/ledger-export </dev/null >>"$LOG" 2>&1 &
+  /usr/local/lib/ledger/phoenix-export </dev/null >>"$LOG" 2>&1 &
 
 # The broken state is batches failing, not the kit being loaded: wait for
 # two failures in the log or two holes in the batch numbering.

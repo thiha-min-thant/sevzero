@@ -23,7 +23,7 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
  && chown sev:sev /var/lib/ledger/export /var/log/ledger \
  && chmod 0750 /var/log/ledger
 
-COPY --chmod=0755 ledger-export start-export /usr/local/lib/ledger/
+COPY --chmod=0755 phoenix-export start-export /usr/local/lib/ledger/
 
 USER sev
 WORKDIR /home/sev
