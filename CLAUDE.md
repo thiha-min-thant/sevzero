@@ -55,8 +55,15 @@ needs Docker; k8s scenarios also need kind and kubectl.
   (stress-ng, toxiproxy, libfaketime, libfiu, Chaos Mesh, chaoskube).
   Configuration mistakes stay hand-made. Only tools in the compatibility
   matrix are admitted; the sandbox baseline is never relaxed for a tool.
-- Every scenario is original: fictional names (`ledger-*`, the Wren
-  agent), no stories or scripts derived from training sites or courses.
+- Every scenario is original and set in one fictional universe. The
+  company is Ledger (namespace `ledger`, `ledger-config`, `ledger-db`,
+  `/var/lib/ledger`); its product workloads are `phoenix-<role>`
+  (`phoenix-api`, `phoenix-web`, `phoenix-gateway`, `phoenix-reporter`...);
+  its platform tooling is `wren-<role>` (the Wren agent, `wren-certd`,
+  `wren-soak`) plus `tickd`. Two names, no more. Scenario ids and titles
+  stay plain and recognisable; the character is in what the trainee meets
+  in `ps`, logs and `kubectl get pods`. No stories or scripts derived from
+  training sites or courses.
 - `setup.sh` waits for the symptom, not for the tool, under its own
   deadline inside the runtime's kill (120 s linux, 300 s k8s; the kind
   runtime discards a timed-out setup's output).

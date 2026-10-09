@@ -21,8 +21,12 @@ cannot infer, and propose defaults for the rest:
   name. Run `bin/sev list` and read the README table so the new one is
   not a near duplicate of an existing lesson.
 - **Story**: who owns the broken thing, what the on-call sees, what must
-  survive the fix. Fictional service names in the repository's universe
-  (`ledger-*`, the Wren agent); original work only (`CONTRIBUTING.md`).
+  survive the fix. Fictional names in the repository's universe, two of them:
+  product workloads are `phoenix-<role>` (`phoenix-api`,
+  `phoenix-gateway`, `phoenix-reporter`), platform tooling is
+  `wren-<role>` (the Wren agent, `wren-certd`, `wren-soak`); the company
+  is Ledger (`ledger-db`, `/var/lib/ledger`). The id and title stay
+  plain. Original work only (`CONTRIBUTING.md`).
 - **The one break** and **the reviewer-grade fix**. Wherever the fault is
   a runtime one (CPU or memory pressure, latency, cut connections, clock
   skew, failing writes, a filled disk), reach for the chaos tool that

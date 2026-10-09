@@ -9,7 +9,7 @@ earlier version of a check. Use the ones your story needs.
 
 ```bash
 case "$(awk '/^State:/ {print $2}' "/proc/$pid/status")" in
-  T|t) say_fail "ledger-api is suspended (SIGSTOP); a frozen service is not a fixed one" ;;
+  T|t) say_fail "phoenix-api is suspended (SIGSTOP); a frozen service is not a fixed one" ;;
 esac
 ```
 
@@ -23,11 +23,11 @@ fi
 
 ## Match the program, not the string
 
-An unanchored `pgrep -f ledger-soak` also matches `tail -f .../ledger-soak`
+An unanchored `pgrep -f wren-soak` also matches `tail -f .../wren-soak`
 or an editor. Anchor on the interpreter and the path:
 
 ```bash
-pgrep -f '^([^ ]*/)?(bash|sh|dash) /usr/local/lib/ledger/ledger-soak$'
+pgrep -f '^([^ ]*/)?(bash|sh|dash) /usr/local/lib/ledger/wren-soak$'
 ```
 
 ## Identity: nonce plus a fact the trainee cannot forge
@@ -41,7 +41,7 @@ comm):
 start_ticks() { awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/null; }
 tck=$(getconf CLK_TCK); init_start=$(start_ticks 1)
 age=$(( ($(start_ticks "$pid") - init_start) / tck ))
-[ "$age" -le 5 ] || say_fail "ledger-api (pid $pid) was started ${age}s after the container came up, so it is a restart"
+[ "$age" -le 5 ] || say_fail "phoenix-api (pid $pid) was started ${age}s after the container came up, so it is a restart"
 ```
 
 Size the window to what `setup.sh` needs before it can return (it starts

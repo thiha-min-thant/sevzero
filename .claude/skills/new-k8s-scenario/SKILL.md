@@ -18,8 +18,11 @@ edited, nothing paused or deleted that had to stay. Work in this order.
 - **Topic and name**: lowercase, dashes. Run `bin/sev list` and read the
   README table so the lesson is new.
 - **Story**: who owns the broken object, what the on-call sees, what must
-  survive the fix. Fictional names in the repository's universe
-  (`ledger-*` in namespace `ledger`, the platform team's `gameday`).
+  survive the fix. Fictional names in the repository's universe, two of them:
+  product workloads are `phoenix-<role>` (`phoenix-api`, `phoenix-web`,
+  `phoenix-gateway`), platform tooling is `wren-<role>`, all in namespace
+  `ledger`; the platform team drills in `gameday`. The id and title stay
+  plain.
   Original work only (`CONTRIBUTING.md`).
 - **The one break** and **the reviewer-grade fix**, and which objects are
   the application's (not to be edited) versus the platform's (where the

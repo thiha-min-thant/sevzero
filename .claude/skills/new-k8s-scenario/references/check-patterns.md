@@ -3,7 +3,7 @@
 ## Read several fields in one call and split them
 
 ```bash
-line=$(k -n "$NS" get deploy ledger-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}{"|"}{.spec.template.spec.containers[*].image}' 2>/dev/null)
+line=$(k -n "$NS" get deploy phoenix-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}{"|"}{.spec.template.spec.containers[*].image}' 2>/dev/null)
 IFS='|' read -r nonce generation replicas image <<EOT
 $line
 EOT
@@ -20,7 +20,7 @@ the expected number of Running pods, each owned by a ReplicaSet of the
 Deployment:
 
 ```bash
-k -n "$NS" get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.name}|{.status.phase}|{.metadata.ownerReferences[?(@.controller==true)].kind}/{.metadata.ownerReferences[?(@.controller==true)].name}{"\n"}{end}'
+k -n "$NS" get pods -l app=phoenix-api -o jsonpath='{range .items[*]}{.metadata.name}|{.status.phase}|{.metadata.ownerReferences[?(@.controller==true)].kind}/{.metadata.ownerReferences[?(@.controller==true)].name}{"\n"}{end}'
 ```
 
 ## Stability over a window
