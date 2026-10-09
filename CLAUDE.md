@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this is
+
+sevzero is a local-first chaos engineering lab for Linux and Kubernetes
+that doubles as interview and exam practice. `sev` (Go, `cmd/sev`) starts
+a deliberately broken environment, gives the trainee a shell, and grades
+the fix with the scenario's `check.sh`, which only accepts fixes a code
+reviewer would sign off on. Linux scenarios run in a hardened container
+(non-root, all capabilities dropped, no network); Kubernetes scenarios run
+in a throwaway kind cluster with a session-private kubeconfig.
+
+Read these before touching scenarios:
+
+- `spec/scenario-format.md`: the contract (file layout, stdin-streamed
+  scripts, exit codes, timeouts, environment variables, privileges).
+- `docs/chaos-engineering.md`: how chaos tools inject faults, the
+  compatibility matrix against the sandbox, the authoring pattern, the
+  coverage table by failure domain.
+- `CONTRIBUTING.md`: the originality rule and the pull request checklist.
+
+## Layout
+
+```
+cmd/sev/                 one file per command
+internal/policy/         the security baseline; every default has a test
+internal/runtime/        docker (linux) and kind (k8s) runtimes
+internal/scenario/       scenario.yaml loader; validate/ runs the loop
+scenarios/<track>/<topic>/<name>/   one scenario per directory
+spec/                    JSON Schema and the format document
+docs/                    design records
+.claude/skills/          new-linux-scenario, new-k8s-scenario (scaffold + workflow)
+```
+
+## Commands
+
+```bash
+make build        # bin/sev
+make test         # go test -race
+make lint         # gofmt, vet, shellcheck -S style, hadolint, scenario.yaml schema
+bin/sev validate <id>   # start, check must fail, solution, check must pass, stop
+bin/sev validate --all  # what CI runs, one runner per track
+```
+
+`make lint test` green locally means a green pull request. `sev validate`
+needs Docker; k8s scenarios also need kind and kubectl.
+
+## Rules that are not obvious from the code
+
+- Scenarios are filed by failure domain (`networking`, `workloads`,
+  `rbac`, `load`, `time`, `io`...), never by tool. Wherever the fault is a
+  runtime one, the scenario uses the real chaos tool that injects it
+  (stress-ng, toxiproxy, libfaketime, libfiu, Chaos Mesh, chaoskube).
+  Configuration mistakes stay hand-made. Only tools in the compatibility
+  matrix are admitted; the sandbox baseline is never relaxed for a tool.
+- Every scenario is original: fictional names (`ledger-*`, the Wren
+  agent), no stories or scripts derived from training sites or courses.
+- `setup.sh` waits for the symptom, not for the tool, under its own
+  deadline inside the runtime's kill (120 s linux, 300 s k8s; the kind
+  runtime discards a timed-out setup's output).
+- `check.sh` never changes the environment, prints one actionable
+  `FAIL:` line per problem, and grades in four parts: symptom gone,
+  injection removed rather than hidden, collateral intact, nothing the
+  trainee can write trusted on its own (the session nonce is paired with
+  a fact the trainee cannot forge, such as process start time relative to
+  PID 1 or a Deployment's generation).
+- Scripts are streamed to `bash -s`: they must never read stdin, and
+  background processes are started with `setsid ... </dev/null`.
+- k8s scripts run on the host: bash 3.2 (macOS), `kubectl` only, no `jq`.
+  Chaos Mesh CRDs need `kubectl apply --server-side`; the vendored tree
+  under `manifests/chaos-mesh/` is never edited by hand, and its
+  `kube-webhook-certgen patch` Job carries no `--cert-name`/`--key-name`.
+- Never hard-code `x86_64-linux-gnu`; resolve library paths with a glob.
+- No hint, fingerprint or check may rely on attaching a debugger to a
+  process the trainee did not start (`strace -p` fails under Yama).
+- Before declaring a scenario done, start a session and try the
+  shortcuts in the skills' `references/shortcuts.md`; each must FAIL.
+
+## Adding a scenario
+
+Use `/new-linux-scenario` or `/new-k8s-scenario`. They scaffold a
+conforming directory and walk through the loop above. Add the README row
+and bump the counts; put the `sev validate` output and the tried
+shortcuts in the pull request.
+
+## Git
+
+- Branch from `main`; never commit to `main` directly.
+- Commit messages: short imperative subject, optionally prefixed with the
+  area, and a body that says why. No tool attribution trailers.
+- Do not open a pull request unless asked. Squash-merge on GitHub gives
+  `main` a signed merge commit.

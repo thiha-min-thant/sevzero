@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grades k8s/chaos/wrong-target. Exit 0 pass, 1 fail.
+# Grades k8s/rbac/wrong-target. Exit 0 pass, 1 fail.
 # Passes only when the game day's chaoskube can no longer touch anything
 # outside gameday (least privilege, no cluster-scoped binding), is still
 # running there with dry-run off and still kills the canary, the ledger

@@ -1,5 +1,5 @@
 spec_version: 1
-id: k8s/chaos/scheduled-pod-kill
+id: k8s/workloads/scheduled-pod-kill
 title: Thirty seconds to live
 description: |
   Noticed at the morning stand-up: the ledger-api pods in namespace ledger
@@ -24,7 +24,7 @@ description: |
   same ledger-api pods stay Ready through a 45-second watch, and the
   platform team could run the next game day without reinstalling anything.
 track: k8s
-topic: chaos
+topic: workloads
 level: intermediate
 time_limit: 25m
 type: fix

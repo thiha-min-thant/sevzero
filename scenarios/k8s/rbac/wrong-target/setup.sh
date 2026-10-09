@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the broken state for k8s/chaos/wrong-target: deploys ledger-api,
+# Builds the broken state for k8s/rbac/wrong-target: deploys ledger-api,
 # ledger-web and the SRE team's canary, stamps the ledger Deployments with the
 # session nonce, then starts the game day's chaoskube exactly as its author
 # wrote it (a label selector, no namespace limit, a cluster-wide binding) and

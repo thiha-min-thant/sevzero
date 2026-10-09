@@ -1,5 +1,5 @@
 spec_version: 1
-id: k8s/chaos/latency-left-behind
+id: k8s/networking/latency-left-behind
 title: Latency left behind
 description: |
   Since yesterday's game day, ledger-web in namespace ledger reports that
@@ -23,7 +23,7 @@ description: |
   platform team's namespaces are still there, and the ledger Deployments,
   Service and pods are exactly as deployed.
 track: k8s
-topic: chaos
+topic: networking
 level: intermediate
 time_limit: 25m
 type: fix

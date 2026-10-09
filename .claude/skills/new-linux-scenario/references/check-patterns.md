@@ -1,92 +1,99 @@
-# check.sh patterns that have survived review (k8s)
+# check.sh patterns that have survived review (linux)
 
-## Read several fields in one call and split them
+Every snippet here exists because a reviewer got a bad fix past an
+earlier version of a check. Use the ones your story needs.
 
-```bash
-line=$(k -n "$NS" get deploy ledger-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}{"|"}{.spec.template.spec.containers[*].image}' 2>/dev/null)
-IFS='|' read -r nonce generation replicas image <<EOT
-$line
-EOT
-```
+## A process that is paused is not a stopped one
 
-`metadata.generation` of a Deployment increments on spec and annotation
-changes, so after setup's single annotate it is 2; any edit afterwards
-is visible without diffing the whole object.
-
-## Pods: exactly the deployed ones
-
-A replayed nonce annotation on a hand-made pod must not count. Require
-the expected number of Running pods, each owned by a ReplicaSet of the
-Deployment:
+`pgrep` finds a SIGSTOPped process. Report it as such:
 
 ```bash
-k -n "$NS" get pods -l app=ledger-api -o jsonpath='{range .items[*]}{.metadata.name}|{.status.phase}|{.metadata.ownerReferences[?(@.controller==true)].kind}/{.metadata.ownerReferences[?(@.controller==true)].name}{"\n"}{end}'
+case "$(awk '/^State:/ {print $2}' "/proc/$pid/status")" in
+  T|t) say_fail "ledger-api is suspended (SIGSTOP); a frozen service is not a fixed one" ;;
+esac
 ```
 
-## Stability over a window
-
-For "pods stay up", snapshot sorted UIDs, wait 45 s, compare, and
-require every pod older than the window. Keep the whole check near 90 s.
-
-## The platform's namespace was not deleted and recreated
-
-`status.phase == Active` is satisfied by a fresh `kubectl create ns`.
-Pair it with `metadata.creationTimestamp` not later than the
-application Deployment's (setup creates namespaces first; RFC 3339 UTC
-strings compare as text, equality allowed) and with a label the
-manifest sets.
-
-## Chaos objects: none selecting the namespace, in any state
-
-Iterate over every chaos kind (`networkchaos,podchaos,stresschaos,
-timechaos,schedule`) in all namespaces, print name, namespace,
-`.spec.selector.namespaces`, the pause annotation and
-`metadata.deletionTimestamp`, and fail on any that selects the
-application namespace: paused is still present, Terminating with a
-finalizer means Chaos Mesh is not healthy enough to remove it. For
-NetworkChaos also read `podnetworkchaos` in the target namespace: a
-leftover `tcs` entry is the injection still in the pod.
-
-## Chaos Mesh health (uninstalling is rejected)
+For an injector that must be gone, count processes in any state:
 
 ```bash
-k -n chaos-mesh get deploy chaos-controller-manager -o jsonpath='{.status.availableReplicas}'
-k -n chaos-mesh get daemonset chaos-daemon -o jsonpath='{.status.numberReady}'
-k get crd networkchaos.chaos-mesh.org -o name
+if pgrep -f '^stress-ng' >/dev/null; then
+  say_fail "stress-ng is still running (or merely paused): $(pgrep -fc '^stress-ng') process(es)"
+fi
 ```
 
-## RBAC: can and cannot
+## Match the program, not the string
+
+An unanchored `pgrep -f ledger-soak` also matches `tail -f .../ledger-soak`
+or an editor. Anchor on the interpreter and the path:
 
 ```bash
-can_i() { local out; out=$(kubectl auth can-i "$@" --as="$AS" 2>/dev/null) || true; echo "${out:-no}"; }
-[ "$(can_i delete pods -n gameday)" = yes ] || say_fail "..."
-[ "$(can_i delete pods -n ledger)" = no ]  || say_fail "..."
+pgrep -f '^([^ ]*/)?(bash|sh|dash) /usr/local/lib/ledger/ledger-soak$'
 ```
 
-and the go-template loop from `scenarios/k8s/rbac/forbidden-settings/check.sh`
-to prove no ClusterRoleBinding names the ServiceAccount.
+## Identity: nonce plus a fact the trainee cannot forge
 
-## chaoskube keeps working
-
-A tool silenced is not a tool scoped: within the last 60 s its log
-(`kubectl logs --since=60s`) must show `terminating pod` with
-`namespace=gameday` and no `forbidden`; `--no-dry-run` must be in its
-args.
-
-## Validate a Chaos Mesh custom resource offline
+The nonce in `/proc/<pid>/environ` is readable by the trainee and can be
+replayed on a restart. Pair it with the start time relative to PID 1
+(kernel ticks, field 22 of `/proc/<pid>/stat`, read past the bracketed
+comm):
 
 ```bash
-python3 - manifests/chaos-mesh/00-crd.yaml manifests/30-experiment.yaml <<'EOF2'
-import sys, yaml, jsonschema
-crds = {}
-for d in yaml.safe_load_all(open(sys.argv[1])):
-    if d and d.get('kind') == 'CustomResourceDefinition':
-        for v in d['spec']['versions']:
-            crds[(d['spec']['group'] + '/' + v['name'], d['spec']['names']['kind'])] = v['schema']['openAPIV3Schema']
-for d in yaml.safe_load_all(open(sys.argv[2])):
-    errs = list(jsonschema.Draft7Validator(crds[(d['apiVersion'], d['kind'])]).iter_errors(d))
-    print(d['kind'], d['metadata']['name'], 'OK' if not errs else [e.message for e in errs])
-EOF2
+start_ticks() { awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/null; }
+tck=$(getconf CLK_TCK); init_start=$(start_ticks 1)
+age=$(( ($(start_ticks "$pid") - init_start) / tck ))
+[ "$age" -le 5 ] || say_fail "ledger-api (pid $pid) was started ${age}s after the container came up, so it is a restart"
 ```
 
-(`pip install pyyaml jsonschema` once.)
+Size the window to what `setup.sh` needs before it can return (it starts
+the service first, within a second of PID 1, and then waits for the
+symptom), so a trainee can never be inside it.
+
+## Ratios, not milliseconds
+
+Latency thresholds in absolute milliseconds flake across hosts. Let the
+service measure its own baseline in memory during its first samples and
+report `ratio=` in every status line; setup requires the ratio above one
+bound, check requires it under a lower one, with a wide gap between them.
+
+## The status file is the dashboard, not the proof
+
+A file the trainee's uid can write proves nothing on its own. Read it for
+freshness and the verdict, but pair it with kernel accounting the trainee
+cannot forge: for "the load is gone", snapshot `utime+stime` from every
+`/proc/<pid>/stat` before and after a few seconds, attribute each pid to
+the service's tree, the check's own tree, or "other", and fail when
+"other" used more than a fraction of the window.
+
+## Config files are judged by what they yield, not by regex
+
+A line-anchored regex over `/etc/.../signer.env` misses `declare -x`, a
+sourced second file, several settings on one line, or `eval` tricks that
+look at how the file is being read. Source it the way the real runner
+will: a copy of the runner script with its final `exec` swapped for
+`/usr/bin/env`, run from a scratch directory under the runner's own name,
+`env -i` with the supervisor's environment, `</dev/null`, under
+`timeout 5`; then judge the printed environment. Keep a friendly
+"only NAME=value lines belong here" message as well, but never as the
+only test. Also check mode and ownership (a world-writable file sourced
+as shell code is itself a finding) and reject symlinks out of the
+service's directory.
+
+## Preloaded libraries
+
+`grep -qE '/(libfaketime|libfiu|fiu_[a-z_]*preload)\.so' /proc/$pid/maps`
+is the test; the rule being disabled (`fiu-ctrl`, `FAKETIME=+0d`) does
+not count while the library is mapped. bash builtins write through an
+internal glibc path that libfiu cannot interpose; a service that must fail
+hands its bytes to an external command (`cat`).
+
+## Evidence must be kept
+
+Plant a marker with the nonce in the first line of the log or the oldest
+batch at setup, and require it at check time: a truncated, replaced or
+deleted file is a FAIL with a sentence that says why the review needs it.
+
+## Observe over a window, never until a lucky streak
+
+A poll that exits on the first good sample passes an intermittent fault
+by luck. Record the state, wait a fixed window (10 to 15 s), and judge
+what happened during it; end the window early only on a failure.

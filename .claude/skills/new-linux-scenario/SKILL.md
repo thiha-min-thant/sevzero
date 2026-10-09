@@ -1,109 +1,108 @@
 ---
-name: new-k8s-scenario
-description: Create a new sevzero Kubernetes troubleshooting scenario (a broken kind cluster the trainee fixes with kubectl, graded by check.sh) from a story, a symptom, an object kind or a tool name. Use this whenever someone wants to add, scaffold, draft, generate or write a k8s or Kubernetes scenario, lab, incident, exercise or challenge, including ones driven by chaos engineering tools (Chaos Mesh NetworkChaos, PodChaos, StressChaos, Schedule; chaoskube), even if they only name a topic like "RBAC", "a Service with no endpoints" or "pods keep dying". Not for Linux container scenarios (use new-linux-scenario).
+name: new-linux-scenario
+description: Create a new sevzero Linux troubleshooting scenario (a broken container the trainee fixes, graded by check.sh) from a story, a symptom or a tool name. Use this whenever someone wants to add, scaffold, draft, generate or write a linux scenario, a "lab", an "incident", an "exercise" or a "challenge" for the linux track, including ones driven by chaos engineering tools (stress-ng, toxiproxy, libfaketime, libfiu, strace), even if they only name a topic like "disk full" or "a cron job that fails". Not for Kubernetes scenarios (use new-k8s-scenario).
 ---
 
-# New Kubernetes scenario
+# New Linux scenario
 
-A sevzero k8s scenario is one directory under `scenarios/k8s/<topic>/<name>/`
-with a brief, a pinned `cluster.yaml`, `manifests/`, and three scripts that
-run on the host with `kubectl` against a throwaway kind cluster: `setup.sh`
-breaks it, `check.sh` grades the fix, `solution.sh` is the reference fix
-`sev validate` runs. The check only accepts a fix a reviewer would sign
-off on: least privilege, the platform fixed rather than the application
-edited, nothing paused or deleted that had to stay. Work in this order.
+A sevzero scenario is one directory under `scenarios/linux/<topic>/<name>/`
+with a brief, a Docker image, and three scripts: `setup.sh` breaks the
+environment, `check.sh` grades the fix, `solution.sh` is the reference fix
+`sev validate` runs. The hard part is not the breakage; it is a check that
+only accepts a fix a code reviewer would sign off on. Work in this order.
 
 ## 1. Pin the incident down before writing files
 
-- **Topic and name**: lowercase, dashes. Run `bin/sev list` and read the
-  README table so the lesson is new.
-- **Story**: who owns the broken object, what the on-call sees, what must
-  survive the fix. Fictional names in the repository's universe
-  (`ledger-*` in namespace `ledger`, the platform team's `gameday`).
-  Original work only (`CONTRIBUTING.md`).
-- **The one break** and **the reviewer-grade fix**, and which objects are
-  the application's (not to be edited) versus the platform's (where the
-  fix goes).
-- **Chaos tooling**: if the fault is a Chaos Mesh object or chaoskube,
-  read `docs/chaos-engineering.md` first (the compatibility matrix, the
-  install order for the vendored Chaos Mesh tree, the four-part grading,
-  chaoskube's `--client-namespace-scope`). Those rules are binding.
-- **Level and time**: beginner 15m, intermediate 20-25m (25m when Chaos
-  Mesh is installed), advanced 30m.
+Get these from the request or the conversation; ask only for what you
+cannot infer, and propose defaults for the rest:
 
-Read `spec/scenario-format.md` once: scripts run on the host, bash 3.2
-(macOS), `kubectl` only, 5-minute setup and 2-minute check budgets, and
-the kind runtime discards a timed-out setup's output.
+- **Topic and name**: lowercase, dashes, filed by failure domain
+  (`load`, `network`, `time`, `io`, `disk`, `process`...), never by tool
+  name. Run `bin/sev list` and read the README table so the new one is
+  not a near duplicate of an existing lesson.
+- **Story**: who owns the broken thing, what the on-call sees, what must
+  survive the fix. Fictional service names in the repository's universe
+  (`ledger-*`, the Wren agent); original work only (`CONTRIBUTING.md`).
+- **The one break** and **the reviewer-grade fix**. Wherever the fault is
+  a runtime one (CPU or memory pressure, latency, cut connections, clock
+  skew, failing writes, a filled disk), reach for the chaos tool that
+  injects it before hand-rolling a bash loop: `docs/chaos-engineering.md`
+  has the compatibility matrix (what works under the sandbox: non-root,
+  no capabilities, no network), the coverage table by domain, and the
+  authoring pattern, which is binding. Configuration mistakes are not an
+  injector's job; those scenarios stay hand-made.
+- **Where the injection lives** decides whether the application restarts:
+  inside the process (`LD_PRELOAD`, `fiu-run`) means the fix restarts it
+  from its corrected supervisor configuration; outside it (a toxic, a
+  stressor, a bad config read at runtime) means the original process must
+  survive untouched.
+- **Level and time**: beginner 15m, intermediate 20m, advanced 30m.
+
+Read `spec/scenario-format.md` once: it is the contract (stdin streaming,
+exit codes, the 2-minute setup and check timeouts, the environment
+variables, the privileges).
 
 ## 2. Scaffold
 
 ```bash
-.claude/skills/new-k8s-scenario/scripts/scaffold.sh <topic> <name> <app> <namespace> "Title" [--chaos-mesh]
+.claude/skills/new-linux-scenario/scripts/scaffold.sh <topic> <name> <service> "Title"
 ```
 
-It creates the directory from the templates in `assets/`: `cluster.yaml`
-copied from an existing scenario (the node image stays pinned by digest),
-a namespace, an agnhost Deployment plus Service, a curl client that logs
-`ok`/`unreachable` every 5 s, and the three scripts with the deadline,
-nonce, generation and symptom-window skeletons in place. `--chaos-mesh`
-also copies the vendored Chaos Mesh install (`manifests/chaos-mesh/`)
-from an existing chaos scenario; copy its `setup.sh` install sequence as
-well rather than inventing one, and never edit the vendored files. Then
-fill the TODOs. Images stay `registry.k8s.io/e2e-test-images/agnhost` and
-`quay.io/curl/curl` (no Docker Hub pull limits in CI); chaos tool images
-are digest-pinned.
+It creates the directory from the templates in `assets/` with every
+placeholder filled: a brief with TODOs, a Debian 13 Dockerfile with the
+trainee's toolbox (procps, psmisc, lsof, less, vim-tiny, nano), a small
+bash service that writes an atomic status file, and the three scripts with
+the identity, freshness and shortcut skeletons already in place. Then fill
+the TODOs. Keep the service a short bash loop: the point is the symptom,
+not the application.
 
 ## 3. Write the scripts the way the repository does
 
-- `setup.sh`: `set -euo pipefail`; a wall-clock `DEADLINE` 30 s inside
-  sev's 5-minute kill; every `kubectl wait`/`rollout status` takes
-  `min(cap, time left)`; apply files in an explicit order (a directory
-  apply is not recursive and cannot wait for CRDs to be Established);
-  stamp the application Deployment with the nonce once (its
-  `metadata.generation` is then 2); apply the break; wait for the
-  **symptom**, not the object; `die` dumps `get all` and recent events
-  with short request timeouts.
-- `check.sh`: `set -uo pipefail`; one `say_fail` per problem; never
-  changes the cluster; around 90 s at most. Four parts: the symptom is
-  gone over a bounded window; the injection or misconfiguration is gone,
-  not hidden (no chaos object selecting the namespace in any state, the
-  selector really matches, the flag really set); collateral intact
-  (nonce and generation on the Deployment, replicas, labels, the
-  platform's namespace with its creation timestamp not newer than the
-  app's); privilege did not grow (`kubectl auth can-i ... --as=
-  system:serviceaccount:<ns>:<sa>` for what it may and may not do, and no
-  ClusterRoleBinding naming the ServiceAccount). Snippets in
-  `references/check-patterns.md`.
-- `solution.sh`: `set -euo pipefail`; `kubectl` with explicit
-  `--timeout`; wait for recovery with a bounded loop.
-- Hints: three, going symptom (`get events`, `logs`, pod age),
-  fingerprint (the object, field or log line), command (what to change
-  and what to leave alone). `kubectl explain <kind>.spec` is a fine
-  pointer for custom resources.
-- bash 3.2: no `mapfile`, no `${var,,}`, no associative arrays; parse
-  `-o jsonpath` with `IFS='|' read`, `awk` and `grep`, never `jq`.
+- `setup.sh`: `set -euo pipefail`; start the service with the session
+  nonce in its environment, `setsid nohup ... </dev/null >/dev/null 2>&1 &`
+  (scripts are streamed over stdin, so nothing may read it and nothing may
+  hold the exec open); then wait for the **symptom** with a bounded loop
+  and exit 1 with `ps -ef --forest` and the status on stderr if it never
+  comes. Keep the whole script under about 100 s: sev kills it at 120 s.
+- `check.sh`: `set -uo pipefail`; one `say_fail` line per problem; never
+  changes the environment; judged in four parts (symptom gone, injection
+  removed rather than hidden, collateral intact, nothing the trainee can
+  write trusted on its own). The template pairs the nonce with the
+  process start time relative to PID 1 because the nonce alone is
+  readable in `/proc/<pid>/environ` and replayable. Read
+  `references/check-patterns.md` for the snippets (stopped processes,
+  anchored `pgrep`, ratios instead of absolute milliseconds, env files
+  judged by what sourcing them yields, CPU attribution from `/proc`).
+- `solution.sh`: `set -euo pipefail`; the fix through the tool's own
+  interface, then wait for recovery with a bounded loop.
+- Hints: three, going symptom, fingerprint, command. Fingerprints come
+  from `/proc`, `ps`, logs and the tool's CLI; never from attaching a
+  debugger to a process the trainee did not start (`strace -p` fails
+  under Yama on most hosts).
+- Architecture: never hard-code `x86_64-linux-gnu`; resolve library paths
+  with a glob at setup time. Users run this on arm64 too.
 
 ## 4. Prove it
 
 ```bash
-make lint                      # shellcheck -S style, schema, gofmt, vet
-bin/sev validate k8s/<topic>/<name>   # needs Docker, kind, kubectl
+make lint                      # gofmt, vet, shellcheck -S style, hadolint, schema
+bin/sev validate linux/<topic>/<name>
 ```
 
-If a Chaos Mesh custom resource is involved, validate it offline against
-the vendored CRD schema before spending a cluster on it
-(`references/check-patterns.md` shows how). `validate` must show start
-ok, check-before ok (it fails on the broken state), solution ok,
-check-after ok, stop ok. Then start a session, act as a careless
-cluster-admin, and confirm `bin/sev check` prints an explanatory FAIL
-line for each applicable shortcut in `references/shortcuts.md`; a passing
-shortcut means the check is too weak. `bin/sev stop --all` afterwards.
+`validate` must show: start ok, check-before ok (the check fails on the
+broken state), solution ok, check-after ok, stop ok. Then start a session
+(`bin/sev start --no-shell linux/<topic>/<name>`), act as a careless
+trainee, and confirm `bin/sev check` prints an explanatory FAIL line for
+each shortcut in `references/shortcuts.md` that applies, plus the ones
+specific to your story. A shortcut that passes means the check is too
+weak; fix the check, not the shortcut list. Stop the session with
+`bin/sev stop --all` afterwards.
 
 ## 5. Finish
 
-- Add the row to the README table and bump the counts.
-- CI shards scenarios by id (`linux/`, `k8s/`, `k8s/chaos/`), so nothing
-  in `.github/workflows/ci.yml` changes; a Chaos Mesh scenario belongs
-  under the `chaos` topic so it lands in the shard sized for it.
-- Put the `sev validate` output and the shortcut list with FAIL lines in
-  the pull request, as the CONTRIBUTING checklist asks.
+- Add the row to the README table and bump the counts in the sentence
+  above it. CI shards by track, so nothing in `.github/workflows/ci.yml`
+  changes.
+- List the shortcuts you tried, and the FAIL line each produced, in the
+  pull request (the CONTRIBUTING checklist asks for them) together with
+  the `sev validate` output.

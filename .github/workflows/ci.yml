@@ -67,21 +67,15 @@ jobs:
   validate:
     name: sev validate (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # Scenarios run serially inside sev, so they are sharded across runners:
-    # linux, the k8s scenarios, and the chaos k8s scenarios that each install
-    # Chaos Mesh into a fresh kind node. A scenario belongs to exactly one
-    # shard by its id, so a new one is covered without touching this file.
-    timeout-minutes: 20
+    # Scenarios run serially inside sev, so the two tracks run on separate
+    # runners. A scenario belongs to its track by id, so a new one is covered
+    # without touching this file. If a track outgrows the timeout, split it
+    # into halves by position, never by tool or topic.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: linux
-            select: 'startswith("linux/")'
-          - shard: k8s
-            select: 'startswith("k8s/") and (startswith("k8s/chaos/") | not)'
-          - shard: k8s-chaos
-            select: 'startswith("k8s/chaos/")'
+        shard: [linux, k8s]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -108,7 +102,7 @@ jobs:
         run: SEV_REQUIRE_DOCKER=1 go test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
       - name: Validate the scenarios of this shard
         run: |
-          ids=$(bin/sev list --json | jq -r '.[].id | select(${{ matrix.select }})')
+          ids=$(bin/sev list --json | jq -r '.[].id | select(startswith("${{ matrix.shard }}/"))')
           test -n "$ids"
           echo "$ids"
           failed=0

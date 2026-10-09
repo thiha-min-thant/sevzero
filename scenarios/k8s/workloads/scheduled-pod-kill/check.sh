@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grades k8s/chaos/scheduled-pod-kill. Exit 0 pass, 1 fail.
+# Grades k8s/workloads/scheduled-pod-kill. Exit 0 pass, 1 fail.
 # Passes only when nothing of Chaos Mesh's still aims at the ledger namespace
 # and nothing is left in gameday, the platform team's Chaos Mesh is still
 # installed and healthy, the ledger Deployments are exactly as deployed, and the
