@@ -93,12 +93,43 @@ your investigation.
 
 ## Prerequisites
 
+### Hardware
+
+sevzero runs everything inside Docker, so what matters is what the Docker
+engine (or its VM on macOS) can give a session, not the laptop as a whole.
+
+| | Linux scenarios | Kubernetes scenarios |
+|---|---|---|
+| CPU | 1 core for the container, 2 recommended | 2 cores available to Docker, 4 recommended |
+| Memory | 512 MiB for the container (the hard cap, swap disabled), 2 GiB available to Docker | 4 GiB available to Docker, 8 GiB recommended |
+| Disk | about 150 MiB per scenario image, on a shared Debian base | about 5 GiB: the kind node image, Chaos Mesh and the sample workloads |
+| Architecture | `amd64` or `arm64` | `amd64` or `arm64` |
+
+Every image is pinned by digest and multi-arch, so Apple silicon and Intel
+Macs, and x86-64 and ARM Linux hosts, all run the same scenarios without
+emulation. Kubernetes scenarios create one single-node
+[kind](https://kind.sigs.k8s.io/) cluster per session; two sessions at once
+need twice the memory. On macOS, set the VM size in Docker Desktop's
+resource settings or with `colima start --cpu 4 --memory 8`.
+
+### Software
+
+- macOS or Linux. `sev` keeps a transcript of your shell with `script(1)`,
+  which it knows how to drive on macOS, Linux and the BSDs; Windows users
+  should run it inside WSL 2.
 - Go 1.27 or newer to build `sev`.
 - Docker with BuildKit: Docker Desktop, or [Colima](https://github.com/abiosoft/colima)
   with the `docker-buildx` plugin (`brew install docker docker-buildx`, then
-  link the plugin as the formula's caveat says).
-- For Kubernetes scenarios: [kind](https://kind.sigs.k8s.io/) 0.33 or newer
-  and `kubectl`.
+  link the plugin as the formula's caveat says). Docker Engine 23 or newer
+  on Linux builds with BuildKit by default.
+- For Kubernetes scenarios: [kind](https://kind.sigs.k8s.io/) 0.33 or newer,
+  `kubectl` within one minor version of the pinned Kubernetes 1.37 (so
+  1.36 or newer), and `bash` 3.2 or newer on the host, because the
+  scenario scripts run on your machine against the session's kubeconfig
+  (the stock macOS bash is enough; `jq` is not needed).
+- To run the linters locally: nothing beyond Docker. `make lint` falls
+  back to pinned images for shellcheck, hadolint and the schema check when
+  the binaries are not on your PATH.
 
 `sev` talks to whatever `docker context` is current, so Colima and other
 non-default sockets work without configuration.
