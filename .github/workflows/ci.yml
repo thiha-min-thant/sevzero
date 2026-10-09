@@ -67,15 +67,18 @@ jobs:
   validate:
     name: sev validate (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # Scenarios run serially inside sev, so the two tracks run on separate
-    # runners. A scenario belongs to its track by id, so a new one is covered
-    # without touching this file. If a track outgrows the timeout, split it
-    # into halves by position, never by tool or topic.
+    # Scenarios run serially inside sev, so the tracks run on separate
+    # runners, and the k8s track (a kind cluster per scenario, about two
+    # minutes each) is dealt round-robin over two runners: "k8s 1/2" takes
+    # the 1st, 3rd, 5th... id in sorted order, "k8s 2/2" the rest. A new
+    # scenario lands in a part by position, so nothing here changes until a
+    # part outgrows the timeout; then add a part ("k8s 3/3"), never split by
+    # tool or topic.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [linux, k8s]
+        shard: [linux, "k8s 1/2", "k8s 2/2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -83,7 +86,7 @@ jobs:
           go-version-file: go.mod
           check-latest: true
       - name: Install kind and kubectl (pinned and checksummed)
-        if: matrix.shard != 'linux'
+        if: ${{ !startsWith(matrix.shard, 'linux') }}
         run: |
           curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
           echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
@@ -102,7 +105,10 @@ jobs:
         run: SEV_REQUIRE_DOCKER=1 go test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
       - name: Validate the scenarios of this shard
         run: |
-          ids=$(bin/sev list --json | jq -r '.[].id | select(startswith("${{ matrix.shard }}/"))')
+          read -r track part <<< "${{ matrix.shard }}"
+          part=${part:-1/1}
+          ids=$(bin/sev list --json | jq -r ".[].id | select(startswith(\"$track/\"))" \
+                | awk -v p="${part%/*}" -v n="${part#*/}" 'NR % n == p % n')
           test -n "$ids"
           echo "$ids"
           failed=0
