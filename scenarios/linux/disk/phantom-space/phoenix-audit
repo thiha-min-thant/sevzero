@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ledger-audit: appends audit records for the Ledger service to
+# phoenix-audit: appends audit records for the Ledger service to
 # /var/log/ledger/audit.log and keeps the file open for performance.
 # Send SIGHUP to make it close and reopen the log, for example after the
 # file has been rotated or removed. Do not restart it during business

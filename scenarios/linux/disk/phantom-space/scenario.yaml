@@ -6,7 +6,7 @@ description: |
   du on /var/log/ledger finds almost nothing, and the audit log that should
   live there is missing.
 
-  The audit writer, ledger-audit, is the compliance trail and must keep
+  The audit writer, phoenix-audit, is the compliance trail and must keep
   running: a restart drops its in-memory batch, so the service owner has
   vetoed one. Reclaim the space and make sure new audit records land in a
   real file again.
@@ -17,6 +17,6 @@ time_limit: 20m
 type: fix
 hints:
   - "du only counts files that still have a name. Look for space held by open files whose name is gone: lsof +L1, or the links under /proc/<pid>/fd."
-  - "The writer documents how it handles a rotated or removed log: /usr/local/lib/ledger/ledger-audit --help."
+  - "The writer documents how it handles a rotated or removed log: /usr/local/lib/ledger/phoenix-audit --help."
   - "Signal it to reopen instead of restarting it, then confirm /var/log/ledger/audit.log exists and keeps growing."
 privileges: []

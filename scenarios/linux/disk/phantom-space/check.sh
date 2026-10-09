@@ -14,18 +14,18 @@ say_fail() {
 # The original writer carries the session marker in its environment; a
 # restarted one would not.
 pid=""
-for p in $(pgrep -f ledger-audit); do
+for p in $(pgrep -f phoenix-audit); do
   if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_INSTANCE=$SEV_NONCE"; then
     pid=$p
     break
   fi
 done
 if [ -z "$pid" ]; then
-  say_fail "the original ledger-audit process is gone; it had to keep running without a restart"
+  say_fail "the original phoenix-audit process is gone; it had to keep running without a restart"
 else
   deleted=$(find "/proc/$pid/fd" -lname '*(deleted)' 2>/dev/null | wc -l | tr -d ' ')
   if [ "$deleted" -ne 0 ]; then
-    say_fail "ledger-audit still holds $deleted deleted file(s) open, so that space is not freed"
+    say_fail "phoenix-audit still holds $deleted deleted file(s) open, so that space is not freed"
   fi
 fi
 

@@ -18,7 +18,7 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
  && chown sev:sev /var/log/ledger \
  && chmod 0750 /var/log/ledger
 
-COPY --chmod=0755 ledger-audit /usr/local/lib/ledger/
+COPY --chmod=0755 phoenix-audit /usr/local/lib/ledger/
 
 USER sev
 WORKDIR /home/sev
