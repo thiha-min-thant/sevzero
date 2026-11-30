@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/thiha-min-thant/sevzero/internal/exam"
 )
@@ -208,6 +209,74 @@ func TestRepositoryBanks(t *testing.T) {
 		}
 		if len(b.Questions) >= 8 && len(positions) < OptionCount {
 			t.Errorf("%s: the right answer only ever sits in positions %v", b.Exam, positions)
+		}
+	}
+}
+
+func TestSitSaysNothingUntilThePaperIsIn(t *testing.T) {
+	b := &Bank{Exam: "kcna", Questions: []Question{
+		{ID: "q1", Domain: "d", Question: "one?", Options: []string{"right", "w1", "w2", "w3"}, Answer: 1, Explanation: "because one", Reference: "https://kubernetes.io/1"},
+		{ID: "q2", Domain: "d", Question: "two?", Options: []string{"right", "w1", "w2", "w3"}, Answer: 1, Explanation: "because two", Reference: "https://kubernetes.io/2"},
+		{ID: "q3", Domain: "d", Question: "three?", Options: []string{"right", "w1", "w2", "w3"}, Answer: 1, Explanation: "because three", Reference: "https://kubernetes.io/3"},
+	}}
+	questions := []*Question{&b.Questions[0], &b.Questions[1], &b.Questions[2]}
+
+	// The clock is asked before each question and after each answer. It
+	// runs out before the third question.
+	left := []time.Duration{10 * time.Minute, 9 * time.Minute, 5 * time.Minute, 4 * time.Minute, 0}
+	calls := 0
+	clock := func() time.Duration {
+		d := left[calls]
+		calls++
+		return d
+	}
+	var out bytes.Buffer
+	results, err := Sit(&out, strings.NewReader("a\nb\nc\n"), questions, rand.New(rand.NewSource(3)), clock, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("%d answers counted, want 2 (the clock ran out before the third question)", len(results))
+	}
+	text := out.String()
+	for _, leak := range []string{"RIGHT", "WRONG", "Why:", "because", "kubernetes.io"} {
+		if strings.Contains(text, leak) {
+			t.Errorf("a sitting must not mark an answer before the end, but printed %q:\n%s", leak, text)
+		}
+	}
+	if !strings.Contains(text, "Time is up: 1 of 3 questions were not reached.") {
+		t.Errorf("no word that time ran out:\n%s", text)
+	}
+
+	// An answer typed after the time ran out is not counted.
+	late := []time.Duration{time.Minute, 0}
+	calls = 0
+	results, err = Sit(&out, strings.NewReader("a\n"), questions, rand.New(rand.NewSource(3)), func() time.Duration {
+		d := late[calls]
+		calls++
+		return d
+	}, nil)
+	if err != nil || len(results) != 0 {
+		t.Fatalf("a late answer was counted: %v, %v", results, err)
+	}
+
+	if _, err := Sit(&out, strings.NewReader(""), questions, rand.New(rand.NewSource(3)), nil, nil); err == nil {
+		t.Fatal("Sit without a clock must be an error")
+	}
+}
+
+func TestReviewShowsOnlyWhatWasWrong(t *testing.T) {
+	right := &Question{ID: "q-right", Domain: "d", Question: "one?", Options: []string{"yes", "no"}, Answer: 1, Explanation: "because one", Reference: "https://kubernetes.io/1"}
+	wrong := &Question{ID: "q-wrong", Domain: "d", Question: "two?", Options: []string{"yes", "no"}, Answer: 1, Explanation: "because two", Reference: "https://kubernetes.io/2"}
+	var out bytes.Buffer
+	Review(&out, []Result{{Question: right, Chosen: "yes", Correct: true}, {Question: wrong, Chosen: "no"}})
+	text := out.String()
+	if strings.Contains(text, "q-right") || !strings.Contains(text, "q-wrong") {
+		t.Fatalf("review should list q-wrong only:\n%s", text)
+	}
+	for _, want := range []string{"you chose: no", "right:     yes", "Why: because two", "See: https://kubernetes.io/2"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("review lacks %q:\n%s", want, text)
 		}
 	}
 }

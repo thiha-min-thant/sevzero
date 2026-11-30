@@ -105,6 +105,237 @@ questions:
     explanation: When you specify the resource request for containers in a Pod, kube-scheduler uses this information to decide which node to place the Pod on. Limits are enforced later, by the kubelet and the container runtime.
     reference: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 
+  - id: kcna-fundamentals-node-lease
+    domain: kubernetes-fundamentals
+    question: A new cluster starts with four namespaces. Which of them holds the Lease objects through which each kubelet sends its heartbeats?
+    options:
+      - kube-node-lease
+      - kube-public
+      - kube-system
+      - default
+    answer: 1
+    explanation: kube-node-lease holds the Lease objects associated with each node. Node leases let the kubelet send heartbeats so that the control plane can detect a node failure.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+  - id: kcna-fundamentals-annotations
+    domain: kubernetes-fundamentals
+    question: A team wants to record a build URL and an on-call phone number on a Deployment. Nothing will ever select objects by these values. Which mechanism is meant for this?
+    options:
+      - Labels
+      - Annotations
+      - Field selectors
+      - Finalizers
+    answer: 2
+    explanation: Annotations attach arbitrary non-identifying metadata to objects. Labels are for selecting objects and finding collections of them; annotations are not used to identify and select objects.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/
+  - id: kcna-fundamentals-set-selector
+    domain: kubernetes-fundamentals
+    question: The API supports equality-based and set-based label selectors. Which of these is a set-based requirement?
+    options:
+      - environment=production
+      - environment!=qa
+      - environment in (production, qa)
+      - environment==production
+    answer: 3
+    explanation: Set-based requirements filter keys by a set of values with the operators in, notin and exists, as in environment in (production, qa). The operators =, == and != are equality-based.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+  - id: kcna-fundamentals-job
+    domain: kubernetes-fundamentals
+    question: Which workload resource creates one or more Pods and keeps retrying them until a specified number have terminated successfully?
+    options:
+      - ReplicaSet
+      - Deployment
+      - DaemonSet
+      - Job
+    answer: 4
+    explanation: A Job creates one or more Pods and continues to retry execution of the Pods until a specified number of them successfully terminate. The other three keep Pods running rather than run them to completion.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+  - id: kcna-fundamentals-cronjob-forbid
+    domain: kubernetes-fundamentals
+    question: A CronJob is due every five minutes and one run sometimes takes eight. Its concurrencyPolicy is Forbid. What happens when a run is due while the previous one is still going?
+    options:
+      - The new run is skipped
+      - Both Jobs run side by side
+      - The CronJob is suspended until someone resumes it
+      - The running Job is replaced by a new one
+    answer: 1
+    explanation: "With Forbid the CronJob does not allow concurrent runs: if the previous Job run has not finished when a new one is due, the CronJob skips the new run. Allow, the default, runs them concurrently; Replace swaps the running Job for a new one."
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+  - id: kcna-fundamentals-pod-phase
+    domain: kubernetes-fundamentals
+    question: Which of these is a Pod phase, that is, a value of status.phase?
+    options:
+      - CrashLoopBackOff
+      - Succeeded
+      - Terminating
+      - ImagePullBackOff
+    answer: 2
+    explanation: The phases are Pending, Running, Succeeded, Failed and Unknown. CrashLoopBackOff and Terminating may appear in the Status column of some kubectl commands, but they are not Pod phases.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-fundamentals-init-order
+    domain: kubernetes-fundamentals
+    question: A Pod has two init containers and one application container. How do they start?
+    options:
+      - All three start at the same time
+      - The application container starts first and the init containers run once it is ready
+      - The init containers run one after the other, each to completion, and then the application container starts
+      - The two init containers start together and the application container starts as soon as either has finished
+    answer: 3
+    explanation: Init containers always run to completion, and each init container must complete successfully before the next one starts. Only then are the application containers started.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+  - id: kcna-fundamentals-sidecar
+    domain: kubernetes-fundamentals
+    question: "How do you declare a sidecar container: one that starts before the application containers and keeps running beside them?"
+    options:
+      - As the first entry of containers
+      - As an ephemeral container
+      - As a container with the label sidecar=true
+      - As an init container with restartPolicy Always
+    answer: 4
+    explanation: "A sidecar is defined under initContainers with restartPolicy: Always. Kubernetes treats such containers as sidecars that continue running for the lifetime of the Pod, where ordinary init containers run to completion."
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+  - id: kcna-fundamentals-cloud-controller
+    domain: kubernetes-fundamentals
+    question: Which control plane component embeds cloud-specific control logic and links the cluster to the API of its cloud provider?
+    options:
+      - cloud-controller-manager
+      - kube-controller-manager
+      - kube-apiserver
+      - kube-proxy
+    answer: 1
+    explanation: The cloud-controller-manager embeds cloud-specific control logic. It lets you link your cluster into your cloud provider's API and separates the components that interact with that cloud platform from those that only interact with the cluster.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-fundamentals-configmap
+    domain: kubernetes-fundamentals
+    question: What is a ConfigMap meant to hold, and how much?
+    options:
+      - Confidential data, encrypted, up to 1 MiB
+      - Non-confidential data in key-value pairs, up to 1 MiB
+      - Any data, up to the size of the node's disk
+      - Only environment variables, with no size limit
+    answer: 2
+    explanation: A ConfigMap is an API object used to store non-confidential data in key-value pairs, and the data stored in one cannot exceed 1 MiB. Larger settings belong in a volume or a separate service.
+    reference: https://kubernetes.io/docs/concepts/configuration/configmap/
+  - id: kcna-fundamentals-pull-policy
+    domain: kubernetes-fundamentals
+    question: A container names its image registry.example/phoenix-api:1.4 and leaves imagePullPolicy out. What does the cluster set it to?
+    options:
+      - Always
+      - Never
+      - IfNotPresent
+      - OnFailure
+    answer: 3
+    explanation: If imagePullPolicy is omitted and the image has a tag that is not :latest, it is automatically set to IfNotPresent. With the tag :latest, or with no tag at all, it is set to Always.
+    reference: https://kubernetes.io/docs/concepts/containers/images/
+  - id: kcna-fundamentals-no-tag
+    domain: kubernetes-fundamentals
+    question: A Pod names its image as busybox, with no tag and no digest. Which image does Kubernetes ask for?
+    options:
+      - "None: the Pod is rejected for lack of a tag"
+      - The newest semantic version in the registry
+      - The tag stable
+      - The tag latest
+    answer: 4
+    explanation: If you do not specify a tag, Kubernetes assumes you mean the tag latest. The same page advises against the latest tag in production, because it is harder to track which version of the image is running.
+    reference: https://kubernetes.io/docs/concepts/containers/images/
+  - id: kcna-fundamentals-limits
+    domain: kubernetes-fundamentals
+    question: A container reaches its CPU limit, and later tries to use more memory than its memory limit. How is each limit enforced?
+    options:
+      - CPU by throttling, memory by an out-of-memory kill
+      - Both by evicting the Pod from the node
+      - CPU by killing the container, memory by throttling
+      - "Neither: limits are only hints for the scheduler"
+    answer: 1
+    explanation: cpu limits are enforced by CPU throttling, so the container simply gets no more CPU time. memory limits are enforced by the kernel with out-of-memory (OOM) kills.
+    reference: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+  - id: kcna-fundamentals-qos-eviction
+    domain: kubernetes-fundamentals
+    question: A node runs out of memory and the kubelet has to evict Pods. Pods of which Quality of Service class go first?
+    options:
+      - Guaranteed
+      - BestEffort
+      - Burstable
+      - The class does not matter; the newest Pods go first
+    answer: 2
+    explanation: When a node runs out of resources Kubernetes first evicts BestEffort Pods running on that node, followed by Burstable and finally Guaranteed Pods.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/
+  - id: kcna-fundamentals-pod
+    domain: kubernetes-fundamentals
+    question: Which description of a Pod is the right one?
+    options:
+      - A virtual machine that runs one container
+      - A group of nodes that share a network
+      - "The smallest deployable unit: a group of one or more containers with shared storage and network resources"
+      - A template from which Deployments are created
+    answer: 3
+    explanation: Pods are the smallest deployable units of computing that you can create and manage in Kubernetes. A Pod is a group of one or more containers with shared storage and network resources and a specification for how to run them.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/
+  - id: kcna-fundamentals-ephemeral
+    domain: kubernetes-fundamentals
+    question: A running Pod misbehaves, its image has no shell, and restarting it would lose the state you want to look at. What does Kubernetes offer?
+    options:
+      - "Nothing: the containers of a running Pod cannot be added to"
+      - An init container, added with kubectl edit
+      - A sidecar container, added with kubectl patch
+      - An ephemeral container, added to the running Pod with kubectl debug
+    answer: 4
+    explanation: "An ephemeral container is a special type of container that runs temporarily in an existing Pod for user-initiated actions such as troubleshooting: you run one to inspect the state of the Pod and run arbitrary commands. kubectl debug adds it."
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/
+  - id: kcna-fundamentals-deployment-replicasets
+    domain: kubernetes-fundamentals
+    question: Through which objects does a Deployment keep the right number of Pods of each version running?
+    options:
+      - ReplicaSets
+      - Jobs
+      - DaemonSets
+      - StatefulSets
+    answer: 1
+    explanation: "A Deployment provides declarative updates for Pods and ReplicaSets: its controller creates a new ReplicaSet for a new version and scales the old one down. ReplicaSets owned by a Deployment are not to be managed by hand."
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-fundamentals-node-affinity
+    domain: kubernetes-fundamentals
+    question: A Pod may only run on nodes labelled disktype=ssd, and must stay unscheduled rather than land elsewhere. What expresses that?
+    options:
+      - Node affinity of the type preferredDuringSchedulingIgnoredDuringExecution
+      - Node affinity of the type requiredDuringSchedulingIgnoredDuringExecution
+      - Pod anti-affinity with the topology key kubernetes.io/hostname
+      - An annotation disktype=ssd on the Pod
+    answer: 2
+    explanation: With requiredDuringSchedulingIgnoredDuringExecution the scheduler cannot schedule the Pod unless the rule is met. With the preferred variant it tries to find a matching node and still schedules the Pod when there is none.
+    reference: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+  - id: kcna-fundamentals-alpha-api
+    domain: kubernetes-fundamentals
+    question: What is true of a built-in API version whose name contains alpha, such as v1alpha1?
+    options:
+      - It is enabled by default and supported for at least a year
+      - It is stable but not yet documented
+      - It is disabled by default, and support for it may be dropped at any time without notice
+      - It can only be used by cluster administrators
+    answer: 3
+    explanation: Built-in alpha API versions are disabled by default and must be explicitly enabled in the kube-apiserver configuration. Support for an alpha API may be dropped at any time without notice.
+    reference: https://kubernetes.io/docs/reference/using-api/
+  - id: kcna-fundamentals-kubectl-explain
+    domain: kubernetes-fundamentals
+    question: Which command prints the documentation of a resource and its fields, straight from the cluster's API?
+    options:
+      - kubectl describe pods
+      - kubectl get pods -o yaml
+      - kubectl api-versions
+      - kubectl explain pods
+    answer: 4
+    explanation: kubectl explain gets the documentation for a resource, for example kubectl explain pods for pod manifests. kubectl describe shows the state of existing objects, not the meaning of their fields.
+    reference: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+  - id: kcna-fundamentals-owner-references
+    domain: kubernetes-fundamentals
+    question: You delete a Deployment. What tells the control plane that its ReplicaSets and Pods depend on it and are to be removed as well?
+    options:
+      - Their owner references
+      - Their labels
+      - Their namespace
+      - Their annotations
+    answer: 1
+    explanation: Many objects link to each other through owner references, which tell the control plane which objects are dependent on others. The garbage collector uses them for cascading deletion.
+    reference: https://kubernetes.io/docs/concepts/architecture/garbage-collection/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -184,6 +415,160 @@ questions:
     explanation: With ReadWriteOnce the volume can be mounted as read-write by a single node; several Pods on that node can still use it. Restricting access to a single Pod is what ReadWriteOncePod is for.
     reference: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
 
+  - id: kcna-orchestration-ingress-controller
+    domain: container-orchestration
+    question: You create an Ingress with a valid rule, and no traffic reaches the Service. The cluster was installed with defaults. What is missing?
+    options:
+      - A NetworkPolicy that allows ingress
+      - An Ingress controller
+      - A LoadBalancer Service for every Pod
+      - The IngressClass named default
+    answer: 2
+    explanation: You must have an Ingress controller to satisfy an Ingress. Only creating an Ingress resource has no effect.
+    reference: https://kubernetes.io/docs/concepts/services-networking/ingress/
+  - id: kcna-orchestration-gatewayclass
+    domain: container-orchestration
+    question: In the Gateway API, which kind defines a set of gateways with common configuration that are managed by one controller?
+    options:
+      - Gateway
+      - HTTPRoute
+      - GatewayClass
+      - IngressClass
+    answer: 3
+    explanation: GatewayClass defines a set of gateways with common configuration and managed by a controller that implements the class. Each Gateway is associated with exactly one GatewayClass.
+    reference: https://kubernetes.io/docs/concepts/services-networking/gateway/
+  - id: kcna-orchestration-service-dns
+    domain: container-orchestration
+    question: A Service named orders lives in namespace shop, and the cluster domain is cluster.local. Which name resolves to it from a Pod in any namespace?
+    options:
+      - orders.shop.pod.cluster.local
+      - orders.svc.shop.cluster.local
+      - shop.orders.svc.cluster.local
+      - orders.shop.svc.cluster.local
+    answer: 4
+    explanation: A Service gets a DNS record of the form my-svc.my-namespace.svc.cluster-domain.example, which resolves to the cluster IP of the Service. The short name orders only resolves from inside namespace shop.
+    reference: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+  - id: kcna-orchestration-headless
+    domain: container-orchestration
+    question: What makes a Service headless, and what follows from it?
+    options:
+      - .spec.clusterIP set to None; no cluster IP is allocated and the platform does no load balancing for it
+      - No selector; the Service has no endpoints
+      - "type: ExternalName; DNS returns a CNAME"
+      - "type: NodePort; the Service is reachable on every node"
+    answer: 1
+    explanation: A headless Service is created by explicitly specifying None for .spec.clusterIP. No cluster IP is allocated, kube-proxy does not handle the Service, and there is no load balancing or proxying by the platform.
+    reference: https://kubernetes.io/docs/concepts/services-networking/service/
+  - id: kcna-orchestration-nodeport-range
+    domain: container-orchestration
+    question: From which range does the control plane allocate the port of a NodePort Service unless the cluster is configured otherwise?
+    options:
+      - 1-1023
+      - 30000-32767
+      - 8000-8999
+      - 49152-65535
+    answer: 2
+    explanation: For a NodePort Service the control plane allocates a port from the range given by --service-node-port-range, which defaults to 30000-32767.
+    reference: https://kubernetes.io/docs/concepts/services-networking/service/
+  - id: kcna-orchestration-externalname
+    domain: container-orchestration
+    question: What does a Service of type ExternalName do?
+    options:
+      - It opens a port on every node and forwards it to an external host
+      - It provisions a load balancer at the cloud provider
+      - It makes the cluster DNS return a CNAME record for an external hostname, with no proxying
+      - It gives an external client a stable cluster IP
+    answer: 3
+    explanation: An ExternalName Service maps the Service to the contents of its externalName field. The mapping configures the cluster DNS to return a CNAME record with that hostname; no proxying of any kind is set up.
+    reference: https://kubernetes.io/docs/concepts/services-networking/service/
+  - id: kcna-orchestration-default-serviceaccount
+    domain: container-orchestration
+    question: A Pod is created in namespace shop and its spec names no ServiceAccount. Which identity does it run under?
+    options:
+      - "None: it cannot call the API at all"
+      - The user who created the Pod
+      - The ServiceAccount named default in namespace kube-system
+      - The ServiceAccount named default in namespace shop
+    answer: 4
+    explanation: Every namespace gets a ServiceAccount named default. If you do not assign a ServiceAccount to a Pod, Kubernetes assigns the default ServiceAccount of the Pod's namespace to it.
+    reference: https://kubernetes.io/docs/concepts/security/service-accounts/
+  - id: kcna-orchestration-wait-for-first-consumer
+    domain: container-orchestration
+    question: A StorageClass sets volumeBindingMode to WaitForFirstConsumer. When is a PersistentVolume bound or provisioned for a claim of that class?
+    options:
+      - When a Pod that uses the claim is created
+      - As soon as the claim is created
+      - When an administrator approves the claim
+      - At the next restart of the kube-controller-manager
+    answer: 1
+    explanation: WaitForFirstConsumer delays the binding and provisioning of a PersistentVolume until a Pod using the PersistentVolumeClaim is created, so that the volume conforms to the topology the Pod's scheduling constraints ask for.
+    reference: https://kubernetes.io/docs/concepts/storage/storage-classes/
+  - id: kcna-orchestration-network-model
+    domain: container-orchestration
+    question: Which statement is part of the Kubernetes network model?
+    options:
+      - Pods on different nodes reach each other only through a Service
+      - Every Pod gets its own unique cluster-wide IP address, and Pods communicate with each other directly, without NAT
+      - Every container in a Pod gets its own IP address
+      - Pods share the IP address of the node they run on
+    answer: 2
+    explanation: Each Pod in a cluster gets its own unique cluster-wide IP address, shared by its containers. All Pods can communicate with all other Pods directly, without proxies or address translation (NAT).
+    reference: https://kubernetes.io/docs/concepts/services-networking/
+  - id: kcna-orchestration-netpol-plugin
+    domain: container-orchestration
+    question: A NetworkPolicy that should isolate a namespace is accepted by the API server and changes nothing. Which explanation fits how NetworkPolicy works?
+    options:
+      - NetworkPolicies only apply to Pods created after the policy
+      - NetworkPolicies need a restart of kube-proxy
+      - The cluster's network plugin does not implement NetworkPolicy
+      - NetworkPolicies are only enforced in the default namespace
+    answer: 3
+    explanation: Network policies are implemented by the network plugin. Creating a NetworkPolicy resource without a controller that implements it has no effect.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - id: kcna-orchestration-emptydir-lifetime
+    domain: container-orchestration
+    question: When is the data in an emptyDir volume deleted?
+    options:
+      - When a container of the Pod crashes
+      - "Never: it becomes a PersistentVolume"
+      - When the node reboots, and only then
+      - When the Pod is removed from the node
+    answer: 4
+    explanation: When a Pod is removed from a node for any reason, the data in its emptyDir is deleted permanently. A container crashing does not remove a Pod from a node, so the data is safe across container crashes.
+    reference: https://kubernetes.io/docs/reference/storage/volume-types/
+  - id: kcna-orchestration-rolebinding-clusterrole
+    domain: container-orchestration
+    question: A RoleBinding in namespace dev refers to a ClusterRole that allows reading Secrets. Where can its subjects read Secrets?
+    options:
+      - In namespace dev only
+      - In every namespace
+      - "Nowhere: a RoleBinding cannot refer to a ClusterRole"
+      - In dev and in kube-system
+    answer: 1
+    explanation: A RoleBinding can reference a ClusterRole and bind it to the namespace of the RoleBinding. The permissions the ClusterRole defines are then granted on resources inside that namespace only.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcna-orchestration-event-ttl
+    domain: container-orchestration
+    question: A Pod failed yesterday afternoon. This morning kubectl get events shows nothing about it, although nothing was deleted by hand. Why?
+    options:
+      - Events are only stored for Pods that still exist
+      - The API server keeps events for one hour by default
+      - Events are kept in the kubelet's memory and were lost when it restarted
+      - Events must be enabled with a feature gate
+    answer: 2
+    explanation: The kube-apiserver flag --event-ttl sets the amount of time to retain events, and its default is one hour (1h0m0s). Events older than that are gone from the API.
+    reference: https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/
+  - id: kcna-orchestration-dynamic-provisioning
+    domain: container-orchestration
+    question: What does dynamic volume provisioning spare a cluster administrator?
+    options:
+      - Creating StorageClasses
+      - Installing a container runtime
+      - Creating storage volumes and their PersistentVolume objects by hand before users can claim them
+      - Setting resource quotas for storage
+    answer: 3
+    explanation: Dynamic volume provisioning allows storage volumes to be created on demand. Without it, administrators have to make manual calls to their storage provider to create volumes and then create PersistentVolume objects to represent them.
+    reference: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -219,6 +604,127 @@ questions:
     explanation: Readiness probes determine when a container is ready to accept traffic; a Pod that is not ready is taken out of the Service's endpoints without being restarted. A failing liveness probe makes the kubelet restart the container instead.
     reference: https://kubernetes.io/docs/concepts/workloads/pods/probes/
 
+  - id: kcna-delivery-gitops-pull
+    domain: cloud-native-application-delivery
+    question: Which of these is one of the four OpenGitOps principles?
+    options:
+      - A pipeline pushes every change to the cluster with kubectl as soon as it is merged
+      - The desired state is kept in the cluster and exported to Git every night
+      - Operators apply urgent fixes to the cluster first and record them in Git afterwards
+      - Software agents automatically pull the desired state declarations from the source
+    answer: 4
+    explanation: The principles are Declarative, Versioned and Immutable, Pulled Automatically and Continuously Reconciled. Pulled Automatically means that software agents automatically pull the desired state declarations from the source.
+    reference: https://opengitops.dev/
+  - id: kcna-delivery-gitops-reconcile
+    domain: cloud-native-application-delivery
+    question: In a cluster managed by GitOps somebody changes a Deployment by hand. According to the OpenGitOps principles, what happens to the difference?
+    options:
+      - Software agents that continuously observe the actual state attempt to apply the desired state again
+      - It is written back to the Git repository as a new commit
+      - It stays until the next release is cut
+      - The cluster is locked until an administrator approves the change
+    answer: 1
+    explanation: "Continuously Reconciled: software agents continuously observe actual system state and attempt to apply the desired state. A change made on the side is drift, and the agent works against it."
+    reference: https://opengitops.dev/
+  - id: kcna-delivery-helm-release
+    domain: cloud-native-application-delivery
+    question: In Helm, what comes into being each time a chart is installed into a cluster?
+    options:
+      - A repository
+      - A release
+      - A template
+      - A plugin
+    answer: 2
+    explanation: Helm installs charts into Kubernetes, creating a new release for each installation. The same chart can be installed several times, each time as its own release.
+    reference: https://helm.sh/docs/intro/using_helm/
+  - id: kcna-delivery-kustomize-apply
+    domain: cloud-native-application-delivery
+    question: A directory holds a kustomization file and the manifests it refers to. Which command applies the resources it describes?
+    options:
+      - kubectl kustomize <directory>
+      - kubectl apply -f <directory>
+      - kubectl apply -k <directory>
+      - kubectl diff -k <directory>
+    answer: 3
+    explanation: "kubectl supports the management of Kubernetes objects through a kustomization file: kubectl apply -k <kustomization_directory> applies the resources it describes. kubectl kustomize <kustomization_directory> only shows them."
+    reference: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+  - id: kcna-delivery-kustomize-overlay
+    domain: cloud-native-application-delivery
+    question: In Kustomize, what is an overlay?
+    options:
+      - A Helm chart rendered into plain manifests
+      - A second cluster that mirrors the first
+      - A patch that kubectl applies to a running Pod
+      - A directory with a kustomization.yaml that refers to other kustomization directories as its bases
+    answer: 4
+    explanation: A base is a directory with a kustomization.yaml that holds resources and their customization. An overlay is a directory with a kustomization.yaml that refers to other kustomization directories as its bases, for example one overlay per environment.
+    reference: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+  - id: kcna-delivery-default-strategy
+    domain: cloud-native-application-delivery
+    question: A Deployment does not set .spec.strategy.type. Which strategy replaces its Pods on an update?
+    options:
+      - RollingUpdate
+      - Recreate
+      - OnDelete
+      - BlueGreen
+    answer: 1
+    explanation: .spec.strategy specifies the strategy used to replace old Pods by new ones. Its type can be Recreate or RollingUpdate, and RollingUpdate is the default value.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-recreate
+    domain: cloud-native-application-delivery
+    question: What does the Recreate strategy of a Deployment do on an update?
+    options:
+      - It starts every new Pod before it removes an old one
+      - It kills all existing Pods before new ones are created
+      - It replaces the Pods one at a time
+      - It creates a second Deployment and switches the Service
+    answer: 2
+    explanation: "With .spec.strategy.type set to Recreate, all existing Pods are killed before new ones are created: the Pods of the old revision are terminated at once, and their removal is awaited before any Pod of the new revision is created."
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-kubectl-diff
+    domain: cloud-native-application-delivery
+    question: Before applying a changed manifest you want to see what would change in the cluster, without changing anything. Which command shows it?
+    options:
+      - kubectl replace --dry-run -f manifest.yaml
+      - kubectl get -f manifest.yaml
+      - kubectl diff -f manifest.yaml
+      - kubectl describe -f manifest.yaml
+    answer: 3
+    explanation: "kubectl diff gives a preview of what changes apply will make: it prints the object that would be created, or the difference to the live object, and changes nothing."
+    reference: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
+  - id: kcna-delivery-canary-labels
+    domain: cloud-native-application-delivery
+    question: In the canary pattern built from two Deployments and one Service, what lets the Service send to both versions while the two can still be told apart?
+    options:
+      - Both Deployments have the same name in different namespaces
+      - The canary Pods run on a dedicated node
+      - The Service lists the Pod IP addresses of both versions by hand
+      - The Pods share a common label that the Service selects, and a second label such as track distinguishes stable from canary
+    answer: 4
+    explanation: "The canary pattern uses labels: both Deployments share a common label that allows a single Service to route traffic to both sets of Pods, and a track label (stable or canary) distinguishes the two releases. The replica counts set the traffic ratio."
+    reference: https://kubernetes.io/docs/concepts/workloads/management/
+  - id: kcna-delivery-declarative
+    domain: cloud-native-application-delivery
+    question: With declarative object configuration (kubectl apply on a directory of files), who decides whether each object is created, updated or deleted?
+    options:
+      - kubectl, which detects the operation for each object
+      - The user, with a separate command per operation
+      - The kubelet on each node
+      - The scheduler
+    answer: 1
+    explanation: "In declarative object configuration the user operates on configuration files but does not define the operations to be taken on them: create, update and delete operations are automatically detected per object by kubectl."
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/object-management/
+  - id: kcna-delivery-rollout-status
+    domain: cloud-native-application-delivery
+    question: A pipeline has just changed the image of a Deployment. Which command waits for the rollout and reports whether it completed?
+    options:
+      - kubectl get deployment --watch-only
+      - kubectl rollout status deployment/phoenix-api
+      - kubectl rollout history deployment/phoenix-api
+      - kubectl wait --for=delete deployment/phoenix-api
+    answer: 2
+    explanation: kubectl rollout status follows the rollout of a Deployment. It returns a zero exit code if the rollout completed successfully and a non-zero one if the Deployment has exceeded its progression deadline.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -242,3 +748,91 @@ questions:
     answer: 1
     explanation: Kubernetes components emit metrics in Prometheus format, a structured plain text format, and in most cases they are available on the /metrics endpoint of the component's HTTP server.
     reference: https://kubernetes.io/docs/concepts/cluster-administration/system-metrics/
+  - id: kcna-architecture-vpa
+    domain: cloud-native-architecture
+    question: Which autoscaler changes the CPU and memory assigned to a workload's Pods rather than their number, and has to be installed as an add-on?
+    options:
+      - HorizontalPodAutoscaler
+      - Cluster Autoscaler
+      - VerticalPodAutoscaler
+      - PodDisruptionBudget
+    answer: 3
+    explanation: A VerticalPodAutoscaler scales a workload vertically, by adjusting the resources of its replicas. Unlike the HorizontalPodAutoscaler it does not come with Kubernetes by default; it is an add-on.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/
+  - id: kcna-architecture-keda
+    domain: cloud-native-architecture
+    question: A worker should scale with the number of messages waiting in a queue. Which CNCF project is built for scaling workloads on events like these?
+    options:
+      - Prometheus
+      - etcd
+      - Helm
+      - KEDA
+    answer: 4
+    explanation: It is possible to scale workloads based on events with the Kubernetes Event Driven Autoscaler (KEDA), a CNCF graduated project that scales on the number of events to be processed, for example the amount of messages in a queue.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/
+  - id: kcna-architecture-node-autoscaling
+    domain: cloud-native-architecture
+    question: Pods stay Pending because no node has room for them. Which kind of autoscaling adds capacity for them?
+    options:
+      - Node autoscaling
+      - Vertical Pod autoscaling
+      - Horizontal Pod autoscaling
+      - Event-driven autoscaling
+    answer: 1
+    explanation: If there are Pods in a cluster that cannot be scheduled on existing nodes, node autoscalers can automatically add new nodes to accommodate them. Scaling the workload itself does not create room.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/
+  - id: kcna-architecture-traces-otlp
+    domain: cloud-native-architecture
+    question: With which protocol do Kubernetes system components emit traces?
+    options:
+      - The Prometheus exposition format
+      - The OpenTelemetry Protocol (OTLP)
+      - syslog
+      - SNMP
+    answer: 2
+    explanation: System component traces record the latency of and relationships between operations in the cluster. Kubernetes components emit traces using the OpenTelemetry Protocol, to be collected with an OpenTelemetry Collector.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/system-traces/
+  - id: kcna-architecture-metrics-server
+    domain: cloud-native-architecture
+    question: kubectl top pods answers that metrics are not available. Which cluster add-on provides the data it reads?
+    options:
+      - kube-state-metrics
+      - cAdvisor as a separate Deployment
+      - metrics-server
+      - The Kubernetes Dashboard
+    answer: 3
+    explanation: metrics-server is the cluster add-on that collects and aggregates resource metrics pulled from each kubelet and serves them through the Metrics API, for use by the HorizontalPodAutoscaler and by kubectl top.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/
+  - id: kcna-architecture-cncf-maturity
+    domain: cloud-native-architecture
+    question: What are the three maturity levels of CNCF projects, from experimental to production ready?
+    options:
+      - Alpha, Beta, Stable
+      - Proposed, Accepted, Archived
+      - Bronze, Silver, Gold
+      - Sandbox, Incubating, Graduated
+    answer: 4
+    explanation: CNCF projects are Sandbox (experimental, not yet widely tested in production), Incubating (used successfully in production by a small number of users) or Graduated (stable, widely adopted and production ready).
+    reference: https://www.cncf.io/project-metrics/
+  - id: kcna-architecture-cncf-toc
+    domain: cloud-native-architecture
+    question: To which body does a CNCF project demonstrate its sustainability in order to move to a higher maturity level?
+    options:
+      - The CNCF Technical Oversight Committee
+      - The Kubernetes Steering Committee
+      - The Linux Foundation board of directors
+      - SIG Release
+    answer: 1
+    explanation: "Projects increase their maturity by demonstrating their sustainability to the CNCF Technical Oversight Committee: adoption, a healthy rate of changes and committers from multiple organizations, among other criteria."
+    reference: https://www.cncf.io/project-metrics/
+  - id: kcna-architecture-logging-streams
+    domain: cloud-native-architecture
+    question: How is a containerized application expected to emit its logs so that kubectl logs can show them?
+    options:
+      - By writing to a file under /var/log inside the container
+      - By writing to its standard output and standard error streams
+      - By sending them to the API server
+      - By writing to the node's journal through a socket
+    answer: 2
+    explanation: The easiest and most adopted logging method for containerized applications is writing to the standard output and standard error streams, which the container runtime captures and the kubelet makes available to kubectl logs.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/logging/

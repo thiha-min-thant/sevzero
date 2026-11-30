@@ -51,6 +51,18 @@ built.
    state, the solution builds, the check passes); its brief states a
    result with every name and number that is graded, and its check grades
    behaviour first. The contract is "Tasks" in `spec/scenario-format.md`.
+6. **A timed sitting.** `sev mock <exam>` rehearses the pace. For a
+   multiple-choice exam it asks a paper drawn by domain weight (largest
+   remainders; sixty questions, or the whole bank while it is smaller),
+   under one clock, and marks nothing until the paper is handed in. For a
+   hands-on exam it draws scenarios, always for the domain furthest behind
+   its share, until their time limits fill nine tenths of the sitting; the
+   tenth left over is for clusters starting, which the exam does not make
+   you wait for. A scenario counts when its check passed before the clock
+   ran out, in a session started during the sitting, with no hint. The
+   score is the passed share of the playlist by time limit. It is printed
+   next to the pass mark from the Linux Foundation's FAQ (75%, 66%, 66%,
+   67%; none for CKNE yet), for orientation only.
 
 ### What "clean" and "readiness" mean
 
@@ -96,21 +108,21 @@ need something the k8s runtime does not offer yet; see the last section.
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Kubernetes Fundamentals | 44% | 9 | API objects and kubectl basics, Jobs and CronJobs, labels and selectors, container image basics |
-| Container Orchestration | 28% | 7 | Ingress and Gateway API, DNS, ServiceAccounts, events as a troubleshooting tool, StorageClasses |
-| Cloud Native Application Delivery | 16% | 3 | GitOps, Helm and Kustomize, CI/CD |
-| Cloud Native Architecture | 12% | 2 | traces and logs, autoscaling variants, serverless, CNCF project maturity and governance |
+| Kubernetes Fundamentals | 44% | 30 | the OCI specifications and what a container runtime does, scheduling beyond affinity and taints (priority, topology spread) |
+| Container Orchestration | 28% | 21 | service mesh basics, CNI and CSI by name, more troubleshooting from symptoms |
+| Cloud Native Application Delivery | 16% | 14 | the stages of a CI/CD pipeline, Argo CD and Flux by name |
+| Cloud Native Architecture | 12% | 10 | serverless, cost management, roles and personas, open standards |
 
 ### KCSA
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Overview of Cloud Native Security | 14% | 3 | the 4Cs, cloud provider and infrastructure security |
-| Kubernetes Cluster Component Security | 22% | 5 | controller manager, scheduler, kube-proxy, container networking, client security, storage |
-| Kubernetes Security Fundamentals | 22% | 5 | authentication methods, isolation and segmentation |
-| Kubernetes Threat Model | 16% | 3 | trust boundaries, persistence, attacker on the network |
-| Platform Security | 16% | 2 | image signing, service mesh, observability, connectivity |
-| Compliance and Security Frameworks | 10% | 2 | supply chain compliance (SLSA, SBOM), automation and tooling |
+| Overview of Cloud Native Security | 14% | 9 | the 4Cs by name, controls and frameworks |
+| Kubernetes Cluster Component Security | 22% | 14 | scheduler, kube-proxy, container networking |
+| Kubernetes Security Fundamentals | 22% | 16 | token and OIDC authentication, default-deny NetworkPolicies |
+| Kubernetes Threat Model | 16% | 12 | trust boundaries and data flow, attacker on the network |
+| Platform Security | 16% | 10 | image scanning and signature verification at admission, observability tooling |
+| Compliance and Security Frameworks | 10% | 6 | compliance frameworks by name (NIST, PCI DSS), MITRE ATT&CK |
 
 ### CKA
 
@@ -241,7 +253,12 @@ In the order they unblock the most curriculum weight:
    kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
    which is where CKNE's "Optimizing LLM Traffic" would start.
-4. **Larger question banks.** Twenty questions per exam prove the format;
-   the real exams draw sixty from a much larger pool.
-5. **A timed mock exam**: a playlist of scenarios drawn by domain weight
-   under one clock.
+4. **Larger question banks.** The banks hold 75 (KCNA) and 67 (KCSA)
+   questions, a little more than one paper of sixty each, so a second
+   mock paper repeats most of the first. The real exams draw from a much
+   larger pool; three papers' worth per exam is the next mark.
+5. **Mock sittings closer to the exam.** `sev mock` exists. A hands-on
+   sitting holds about six scenarios where the exam sets fifteen to
+   twenty shorter tasks, each in a cluster that is already running: more
+   short tasks, and several tasks sharing one cluster, would close that
+   distance.

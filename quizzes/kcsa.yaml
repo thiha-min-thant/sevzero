@@ -39,6 +39,72 @@ questions:
     explanation: Digests are hashes of the image's content and are immutable. Tags can be moved to point to different images, but digests are fixed, so a digest always names exactly the content that was reviewed.
     reference: https://kubernetes.io/docs/concepts/containers/images/
 
+  - id: kcsa-overview-metadata-api
+    domain: overview-of-cloud-native-security
+    question: On most cloud platforms a Pod can reach the instance metadata service of its node by default. Why does the hardening guidance tell you to restrict that?
+    options:
+      - It can hold cloud credentials for the node, or provisioning data such as kubelet credentials, that can be used to escalate
+      - The metadata service is slow and delays Pod start
+      - It lets Pods change the labels of their node
+      - It bypasses the Service network and breaks DNS
+    answer: 1
+    explanation: Cloud platforms often expose metadata services locally to instances. These APIs are accessible by Pods running on an instance by default and can contain cloud credentials for that node or provisioning data such as kubelet credentials, which can be used to escalate within the cluster or to other cloud services.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/
+  - id: kcsa-overview-user-namespaces
+    domain: overview-of-cloud-native-security
+    question: A Pod sets hostUsers to false. What does that change for a process that runs as root inside its container?
+    options:
+      - "Nothing: root in the container is always root on the node"
+      - Root in the container is mapped to a non-root user on the node
+      - The process is refused, because root is no longer allowed
+      - The process gets every Linux capability on the node
+    answer: 2
+    explanation: "With hostUsers: false the Pod uses a user namespace, which isolates the users in the container from the users on the node. Containers can run as root and be mapped to a non-root user on the host: the process thinks it is root and has no privileges on the host."
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/
+  - id: kcsa-overview-sandboxing
+    domain: overview-of-cloud-native-security
+    question: Why is sandboxing, such as running each Pod in a virtual machine or on a userspace kernel, recommended for untrusted code?
+    options:
+      - Because NetworkPolicies only apply to sandboxed Pods
+      - Because sandboxed Pods start faster
+      - Because containers are processes that share the kernel of their node
+      - Because sandboxed Pods do not need resource limits
+    answer: 3
+    explanation: Sandboxing is often recommended when you are running untrusted code. Containers are processes running on a shared kernel and mount file systems such as /sys and /proc from the host, which makes them less secure than an application in a virtual machine with its own kernel.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-overview-seccomp
+    domain: overview-of-cloud-native-security
+    question: What does seccomp restrict for a containerized process?
+    options:
+      - The files it may open
+      - The CPU time it may consume
+      - The network ports it may listen on
+      - The system calls it is able to make from userspace into the kernel
+    answer: 4
+    explanation: Seccomp (secure computing mode) sandboxes the privileges of a process by restricting the calls it is able to make from userspace into the kernel, which reduces the kernel syscall attack surface available inside containers.
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-overview-read-only-root
+    domain: overview-of-cloud-native-security
+    question: Which securityContext setting keeps a compromised process from changing the files of its own container image at runtime?
+    options:
+      - "readOnlyRootFilesystem: true"
+      - "privileged: false"
+      - "runAsNonRoot: true"
+      - "hostNetwork: false"
+    answer: 1
+    explanation: "Among its container-level securityContext recommendations, the application security checklist asks you to configure the root filesystem to be read-only with readOnlyRootFilesystem: true."
+    reference: https://kubernetes.io/docs/concepts/security/application-security-checklist/
+  - id: kcsa-overview-namespaces-isolation
+    domain: overview-of-cloud-native-security
+    question: In which two ways does a Namespace isolate groups of API resources inside one cluster?
+    options:
+      - It gives each group its own nodes and its own etcd
+      - Object names may overlap between namespaces, and many security policies, such as RBAC Roles and NetworkPolicies, are scoped to a namespace
+      - It encrypts the group's Secrets with a separate key and hides its Pods from the scheduler
+      - It gives each group a separate API server and a separate container runtime
+    answer: 2
+    explanation: "A Namespace isolates groups of API resources in two dimensions: object names within a namespace can overlap with names in other namespaces, and many Kubernetes security policies are scoped to namespaces, for example RBAC Roles and Network Policies."
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -96,6 +162,105 @@ questions:
     explanation: If you install Kubernetes with kubeadm, most certificates are stored in /etc/kubernetes/pki. Whoever can read the private keys in that directory can impersonate control plane components.
     reference: https://kubernetes.io/docs/setup/best-practices/certificates/
 
+  - id: kcsa-components-controller-credentials
+    domain: kubernetes-cluster-component-security
+    question: What does starting kube-controller-manager with --use-service-account-credentials change?
+    options:
+      - Service account tokens are no longer signed
+      - The controllers stop using TLS towards the API server
+      - Every controller is started with a separate service account
+      - Users may log in with service account tokens
+    answer: 3
+    explanation: "With --use-service-account-credentials, kube-controller-manager starts each controller using a separate service account, for which roles prefixed with system:controller: exist. Without the flag it runs all control loops using its own credential, which must then be granted all the relevant roles."
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-components-kubelet-authorization
+    domain: kubernetes-cluster-component-security
+    question: A request to the kubelet's HTTPS endpoint has been authenticated. Which authorization mode applies unless the kubelet is configured otherwise, and what is the recommended alternative?
+    options:
+      - RBAC by default; switch to ABAC
+      - AlwaysDeny by default; switch to AlwaysAllow
+      - Node by default; switch to RBAC
+      - AlwaysAllow by default; delegate to the API server with the Webhook mode
+    answer: 4
+    explanation: "The kubelet's default authorization mode is AlwaysAllow, which allows all requests. To subdivide access, start the kubelet with --authorization-mode=Webhook: it then calls the SubjectAccessReview API on the API server to decide each request."
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/
+  - id: kcsa-components-kubelet-api-bypass
+    domain: kubernetes-cluster-component-security
+    question: An attacker reaches the kubelet API on TCP port 10250 directly and is allowed in. Which cluster controls does that access go around?
+    options:
+      - Admission control and Kubernetes audit logging
+      - "None: the kubelet forwards every request to the API server first"
+      - Only NetworkPolicies
+      - Only ResourceQuotas
+    answer: 1
+    explanation: Direct access to the kubelet API is not subject to admission control and is not logged by Kubernetes audit logging. It allows disclosure of information about the Pods on a node, their logs, and execution of commands in every container running on the node.
+    reference: https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/
+  - id: kcsa-components-static-pod-directory
+    domain: kubernetes-cluster-component-security
+    question: An attacker gains write access to the directory from which a node's kubelet loads static Pod manifests. What does that give them?
+    options:
+      - Nothing, until the API server approves the manifests
+      - The ability to change the node's static Pods or introduce new ones, which the API server does not manage
+      - Read access to every Secret in the cluster
+      - The ability to change RBAC roles
+    answer: 2
+    explanation: The kubelet loads and directly manages the manifests in that location as static Pods, and the API server does not manage them. An attacker with write access to the location could modify the configuration of static Pods loaded from it, or introduce new static Pods.
+    reference: https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/
+  - id: kcsa-components-runtime-socket
+    domain: kubernetes-cluster-component-security
+    question: What can an attacker do with access to the Unix socket of a node's container runtime?
+    options:
+      - Only read the names of the images on the node
+      - Sign new client certificates for the cluster
+      - Launch new containers or interact with running containers on that node
+      - Change the admission configuration of the API server
+    answer: 3
+    explanation: The container runtime typically exposes a Unix socket that the kubelet can access. An attacker with access to this socket can launch new containers or interact with running containers, so filesystem access to it has to be tightly controlled.
+    reference: https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/
+  - id: kcsa-components-kubelet-serving-cert
+    domain: kubernetes-cluster-component-security
+    question: The API server connects to kubelets to fetch logs, attach to Pods and forward ports. What is true of these connections by default?
+    options:
+      - They are plain HTTP
+      - They are verified against the etcd CA
+      - They are refused unless the kubelet runs on the control plane node
+      - The API server does not verify the kubelet's serving certificate unless --kubelet-certificate-authority is set
+    answer: 4
+    explanation: By default the API server does not verify the kubelet's serving certificate, which makes the connection subject to man-in-the-middle attacks and unsafe over untrusted networks. --kubelet-certificate-authority gives the API server a root certificate bundle to verify it with.
+    reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
+  - id: kcsa-components-etcd-clients
+    domain: kubernetes-cluster-component-security
+    question: How is access to the etcd API typically controlled, and which clients need it?
+    options:
+      - By client certificate authentication; only the API server and any backup tooling need it
+      - By RBAC in the API server; every kubelet needs it
+      - By NetworkPolicy alone; every Pod needs it
+      - By a shared password; kube-proxy needs it
+    answer: 1
+    explanation: The only clients that need access to etcd are the Kubernetes API server and any backup tooling. Access is typically managed by client certificate authentication, and any certificate issued by a certificate authority that etcd trusts allows full access to the data stored in it.
+    reference: https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/
+  - id: kcsa-components-hostpath
+    domain: kubernetes-cluster-component-security
+    question: Why do the volume docs advise against hostPath volumes even when they are mounted read-only?
+    options:
+      - They are slower than emptyDir volumes
+      - Access to the host filesystem can expose privileged system credentials, such as the kubelet's, or privileged APIs such as the container runtime socket
+      - They cannot be used by more than one Pod
+      - They are deleted when the Pod is deleted
+    answer: 2
+    explanation: "Using hostPath presents many security risks, read-only or read-write: access to the host filesystem can expose privileged system credentials (such as for the kubelet) or privileged APIs (such as the container runtime socket) that can be used for container escape or to attack other parts of the cluster."
+    reference: https://kubernetes.io/docs/reference/storage/volume-types/
+  - id: kcsa-components-pod-api-credentials
+    domain: kubernetes-cluster-component-security
+    question: A Pod needs to call the API server securely. What does Kubernetes inject into it for that when it uses a service account?
+    options:
+      - The cluster administrator's kubeconfig
+      - The private key of the cluster CA
+      - The public root certificate and a valid bearer token
+      - A client certificate of its node's kubelet
+    answer: 3
+    explanation: "Pods that wish to connect to the API server can do so securely by leveraging a service account: Kubernetes automatically injects the public root certificate and a valid bearer token into the Pod when it is instantiated."
+    reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -153,6 +318,127 @@ questions:
     explanation: Network policies do not conflict; they are additive. If several policies select a Pod in a direction, the connections allowed in that direction are the union of what the policies allow, so the order of the policies never matters.
     reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
 
+  - id: kcsa-fundamentals-pss-baseline
+    domain: kubernetes-security-fundamentals
+    question: Which Pod Security Standard is described as minimally restrictive, preventing known privilege escalations while allowing the default Pod configuration?
+    options:
+      - Privileged
+      - Guaranteed
+      - Restricted
+      - Baseline
+    answer: 4
+    explanation: Baseline is the minimally restrictive policy which prevents known privilege escalations and allows the default (minimally specified) Pod configuration. Privileged is unrestricted; Restricted follows current Pod hardening best practices.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - id: kcsa-fundamentals-psa-label
+    domain: kubernetes-security-fundamentals
+    question: Which namespace label makes Pod Security Admission reject Pods that violate the baseline standard?
+    options:
+      - "pod-security.kubernetes.io/enforce: baseline"
+      - "pod-security.kubernetes.io/baseline: enforce"
+      - "security.kubernetes.io/level: baseline"
+      - "pod-security.kubernetes.io/warn: baseline"
+    answer: 1
+    explanation: "The label has the form pod-security.kubernetes.io/<MODE>: <LEVEL>, where MODE is one of enforce, audit or warn and LEVEL one of privileged, baseline or restricted. Only in the enforce mode do policy violations cause the Pod to be rejected."
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - id: kcsa-fundamentals-psa-version
+    domain: kubernetes-security-fundamentals
+    question: What is the label pod-security.kubernetes.io/enforce-version for?
+    options:
+      - It sets the Kubernetes version the namespace's Pods must run on
+      - It pins the policy to the version of the standard that shipped with a given Kubernetes minor version
+      - It records which version of kubectl created the namespace
+      - It turns enforcement off for older Pods
+    answer: 2
+    explanation: The optional per-mode version label pins the policy to the version that shipped with a given Kubernetes minor version. Its value must be a valid Kubernetes minor version, or latest.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - id: kcsa-fundamentals-psa-exemptions
+    domain: kubernetes-security-fundamentals
+    question: Pod Security Admission can exempt requests from enforcement. Along which dimensions?
+    options:
+      - Service names, ports and protocols
+      - Node names, image registries and labels
+      - Usernames, RuntimeClass names and namespaces
+      - Time of day, source IP and user agent
+    answer: 3
+    explanation: "Exemptions must be explicitly enumerated, and the dimensions are usernames, RuntimeClassNames and namespaces. Requests meeting the criteria are ignored by the admission controller: enforce, audit and warn are all skipped."
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - id: kcsa-fundamentals-normal-users
+    domain: kubernetes-security-fundamentals
+    question: How does Kubernetes keep the accounts of human users?
+    options:
+      - As User objects in the kube-system namespace
+      - In a file on every node
+      - As ServiceAccounts with the label human=true
+      - It has no objects for normal users; a cluster-independent service manages them, and a valid client certificate or token is what authenticates them
+    answer: 4
+    explanation: Kubernetes does not have objects which represent normal user accounts. It is assumed that a cluster-independent service manages them; any user that presents a valid certificate signed by the cluster's certificate authority is considered authenticated.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-cert-identity
+    domain: kubernetes-security-fundamentals
+    question: A client certificate signed by the cluster CA has the subject CN=jane, O=dev, O=ops. Which identity does the API server derive from it?
+    options:
+      - User jane with the groups dev and ops
+      - User dev with the group jane
+      - User jane with no groups
+      - ServiceAccount jane in the namespace dev
+    answer: 1
+    explanation: If a client certificate is presented and verified, the common name of the subject is used as the user name for the request. The organization fields indicate group memberships; several organization fields mean several groups.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-anonymous
+    domain: kubernetes-security-fundamentals
+    question: Anonymous access is enabled and a request arrives with no credentials at all. Which identity does it get?
+    options:
+      - User system:admin in the group system:masters
+      - User system:anonymous in the group system:unauthenticated
+      - User default in the group system:serviceaccounts
+      - "None: it is rejected with 401"
+    answer: 2
+    explanation: When enabled, requests that are not rejected by other configured authentication methods are treated as anonymous requests and given a username of system:anonymous and a group of system:unauthenticated.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-secret-list
+    domain: kubernetes-security-fundamentals
+    question: Why do the good practices for Secrets treat the list verb as carefully as get?
+    options:
+      - list is slower and can overload the API server
+      - list also allows deleting Secrets
+      - Granting list access to Secrets implicitly lets the subject fetch the contents of the Secrets
+      - list bypasses encryption at rest
+    answer: 3
+    explanation: Granting list access to Secrets implicitly lets the subject fetch the contents of the Secrets. The page therefore asks you to restrict watch or list access to only the most privileged, system-level components.
+    reference: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
+  - id: kcsa-fundamentals-secret-tmpfs
+    domain: kubernetes-security-fundamentals
+    question: How does the kubelet keep a Secret that is mounted into a Pod from being written to the node's disk?
+    options:
+      - It encrypts the file with the node's key
+      - It deletes the file every minute
+      - It mounts the file directly from etcd
+      - It stores its copy of the data in a tmpfs
+    answer: 4
+    explanation: A Secret is only sent to a node if a Pod on that node requires it. For mounting Secrets into Pods, the kubelet stores a copy of the data into a tmpfs so that the confidential data is not written to durable storage.
+    reference: https://kubernetes.io/docs/concepts/configuration/secret/
+  - id: kcsa-fundamentals-audit-stage
+    domain: kubernetes-security-fundamentals
+    question: Which audit stage is only generated for long-running requests such as a watch?
+    options:
+      - ResponseStarted
+      - RequestReceived
+      - ResponseComplete
+      - Panic
+    answer: 1
+    explanation: ResponseStarted is recorded once the response headers are sent but before the response body is sent, and this stage is only generated for long-running requests such as watch.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+  - id: kcsa-fundamentals-audit-first-match
+    domain: kubernetes-security-fundamentals
+    question: Several rules of an audit policy match the same request. Which one sets the audit level of the event?
+    options:
+      - The rule with the highest level
+      - The first matching rule
+      - The last matching rule
+      - "All of them: one event is written per rule"
+    answer: 2
+    explanation: When an event is processed, it is compared against the list of rules in order, and the first matching rule sets the audit level of the event.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -188,6 +474,105 @@ questions:
     explanation: A ResourceQuota provides constraints that limit aggregate resource consumption per namespace, and can also limit the number of objects created in it. A LimitRange, by contrast, constrains individual Pods and containers.
     reference: https://kubernetes.io/docs/concepts/policy/resource-quotas/
 
+  - id: kcsa-threat-escalate-verb
+    domain: kubernetes-threat-model
+    question: RBAC normally stops a user from creating a role with more rights than they hold themselves. Which verb is the exception?
+    options:
+      - update
+      - approve
+      - escalate
+      - patch
+    answer: 3
+    explanation: "Generally the RBAC system prevents users from creating clusterroles with more rights than the user possesses. The exception is the escalate verb: users with this right can effectively escalate their privileges."
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-bind-verb
+    domain: kubernetes-threat-model
+    question: Which verb allows a user to create bindings to roles whose rights the user does not already have?
+    options:
+      - watch
+      - use
+      - create on pods
+      - bind
+    answer: 4
+    explanation: "Granting the bind verb allows the bypass of the built-in protections against privilege escalation: users can then create bindings to roles with rights they do not already have."
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-pv-creation
+    domain: kubernetes-threat-model
+    question: Why is the right to create arbitrary PersistentVolumes a privilege escalation risk?
+    options:
+      - It includes creating hostPath volumes, which give a Pod access to the filesystem of the underlying node
+      - PersistentVolumes are cluster-scoped and therefore visible to everyone
+      - PersistentVolumes can hold more data than a namespace quota allows
+      - It allows reading the audit log
+    answer: 1
+    explanation: If someone is allowed to create arbitrary PersistentVolumes, that access includes the creation of hostPath volumes, which means that a Pod would get access to the underlying host filesystem on the associated node.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-csr-approval
+    domain: kubernetes-threat-model
+    question: A user may create CertificateSigningRequests and update certificatesigningrequests/approval for the signer kubernetes.io/kube-apiserver-client. What can they do with that?
+    options:
+      - Renew the serving certificate of the API server
+      - Issue client certificates with arbitrary names, including those of system components
+      - Read the private key of the cluster CA
+      - Rotate the encryption key of etcd
+    answer: 2
+    explanation: With those rights a user can create new client certificates which allow users to authenticate to the cluster. Those certificates can have arbitrary names, including duplicates of Kubernetes system components, which effectively allows privilege escalation.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-token-request
+    domain: kubernetes-threat-model
+    question: What does the right to create serviceaccounts/token allow?
+    options:
+      - Deleting ServiceAccounts
+      - Reading the tokens of human users
+      - Issuing tokens for existing service accounts through TokenRequests
+      - Changing the signing key of service account tokens
+    answer: 3
+    explanation: Users with create rights on serviceaccounts/token can create TokenRequests to issue tokens for existing service accounts.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-webhook-control
+    domain: kubernetes-threat-model
+    question: An attacker gains control over mutatingwebhookconfigurations. What does that put in their hands?
+    options:
+      - Nothing until the API server is restarted
+      - Direct write access to etcd
+      - The ability to stop the scheduler
+      - Webhooks that can read any object admitted to the cluster and change it on the way in
+    answer: 4
+    explanation: Users with control over validatingwebhookconfigurations or mutatingwebhookconfigurations can control webhooks that can read any object admitted to the cluster and, in the case of mutating webhooks, also mutate admitted objects.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-nodes-proxy
+    domain: kubernetes-threat-model
+    question: A role grants only get on the sub-resource nodes/proxy. Why is that not a read-only permission?
+    options:
+      - It gives access to the kubelet API, where endpoints reached with HTTP GET over websockets can execute commands in the node's containers
+      - get on nodes/proxy also allows deleting nodes
+      - It allows editing the node's labels
+      - It allows reading Secrets of every namespace through the node
+    answer: 1
+    explanation: Users with access to nodes/proxy have rights to the kubelet API, which allows command execution on every Pod on those nodes. These APIs can be exercised via websocket HTTP GET requests, which only require authorization of the get verb, and the access bypasses audit logging and admission control.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-pid-exhaustion
+    domain: kubernetes-threat-model
+    question: A process in one Pod forks without end. Which mechanism keeps it from exhausting the process IDs of the node and starving the kubelet?
+    options:
+      - A memory limit on the container
+      - "PID limiting: a cap on the number of process IDs a Pod may use"
+      - A NetworkPolicy
+      - A PodDisruptionBudget
+    answer: 2
+    explanation: It is trivial to hit the task limit without hitting any other resource limit. Kubernetes lets you limit the number of process IDs that a Pod can use, so that Pods cannot induce PID exhaustion that prevents host daemons such as the kubelet from running.
+    reference: https://kubernetes.io/docs/concepts/policy/pid-limiting/
+  - id: kcsa-threat-allow-privilege-escalation
+    domain: kubernetes-threat-model
+    question: "What does allowPrivilegeEscalation: false do for a container, and what is the default?"
+    options:
+      - It drops all capabilities; the default is false
+      - It makes the root filesystem read-only; the default is true
+      - It sets no_new_privs on the container process, so that it cannot gain more privileges than its parent, for example through a setuid binary; the default is true
+      - It forbids running as UID 0; the default is false
+    answer: 3
+    explanation: "allowPrivilegeEscalation controls whether a process can gain more privileges than its parent process, for example by executing a setuid binary: it controls the no_new_privs flag of the container process. If it is not defined in a container's securityContext, it defaults to true."
+    reference: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -212,6 +597,94 @@ questions:
     explanation: AlwaysPullImages forces the image pull policy of every new Pod to Always, so the registry checks the Pod's credentials on each start. Without it, any Pod on the node can use an image another tenant has already pulled.
     reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
 
+  - id: kcsa-platform-release-signatures
+    domain: platform-security
+    question: How does the Kubernetes release process sign its binary artifacts, and how do you check one?
+    options:
+      - With GPG keys of the release managers; gpg --verify
+      - They are not signed
+      - With SHA-1 checksums only; sha1sum
+      - With cosign keyless signing; cosign verify-blob with the artifact's signature and certificate
+    answer: 4
+    explanation: The Kubernetes release process signs all binary artifacts (tarballs, SPDX files, standalone binaries) by using cosign's keyless signing. To verify one, retrieve it together with its signature and certificate and run cosign verify-blob.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/
+  - id: kcsa-platform-vap-cel
+    domain: platform-security
+    question: In which language are the validation rules of a ValidatingAdmissionPolicy written?
+    options:
+      - The Common Expression Language (CEL)
+      - Rego
+      - JSONPath
+      - Go templates
+    answer: 1
+    explanation: Validating admission policies use the Common Expression Language (CEL) to declare the validation rules of a policy. They offer a declarative, in-process alternative to validating admission webhooks.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+  - id: kcsa-platform-webhook-failure-policy
+    domain: platform-security
+    question: A validating admission webhook cannot be reached, and its failurePolicy was left at the default. What happens to the requests it should have reviewed?
+    options:
+      - They are admitted without the check
+      - They are rejected
+      - They are queued until the webhook returns
+      - They are sent to another webhook
+    answer: 2
+    explanation: failurePolicy defines how errors encountered while calling the admission webhook are handled. Fail, the default, means that an error calling the webhook causes the admission to fail and the API request to be rejected. Ignore means the error is ignored and the request continues.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+  - id: kcsa-platform-kubeadm-cert-lifetime
+    domain: platform-security
+    question: After how long do the client certificates that kubeadm generates expire?
+    options:
+      - 30 days
+      - 5 years
+      - 1 year
+      - 10 years
+    answer: 3
+    explanation: Client certificates generated by kubeadm expire after 1 year, while the validity period of its CA certificates defaults to 10 years. kubeadm renews all the certificates during a control plane upgrade.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+  - id: kcsa-platform-mesh-mtls
+    domain: platform-security
+    question: What do service meshes frequently add to the network isolation that NetworkPolicy and namespaces give?
+    options:
+      - Larger Pod CIDRs
+      - Automatic node upgrades
+      - Faster DNS lookups
+      - Layer 7 policies based on workload identity, and encryption with mutual TLS
+    answer: 4
+    explanation: More advanced network isolation may be provided by service meshes, which provide OSI Layer 7 policies based on workload identity in addition to namespaces. They frequently also offer encryption using mutual TLS, protecting data even in the presence of a compromised node.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-platform-node-to-control-plane
+    domain: platform-security
+    question: Which direction of traffic between nodes and the control plane is secured by default and can run over untrusted networks?
+    options:
+      - From nodes, and the Pods on them, to the API server
+      - From the API server to the kubelets
+      - From the API server to Pods through the proxy
+      - From etcd to the kubelets
+    answer: 1
+    explanation: "The default operating mode for connections from the nodes and the Pods running on them to the control plane is secured by default and can run over untrusted or public networks. Connections from the API server to the kubelet are not: its serving certificate is not verified by default."
+    reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
+  - id: kcsa-platform-image-pull-secrets
+    domain: platform-security
+    question: A Pod in namespace shop pulls its image from a private registry with imagePullSecrets. Where must the Secret it names exist?
+    options:
+      - In kube-system
+      - In the same namespace as the Pod
+      - In any namespace; the name is cluster-wide
+      - On the node, as a file
+    answer: 2
+    explanation: All imagePullSecrets must be Secrets that exist in the same namespace as the Pod, and they must be of type kubernetes.io/dockercfg or kubernetes.io/dockerconfigjson.
+    reference: https://kubernetes.io/docs/concepts/containers/images/
+  - id: kcsa-platform-etcd-bypass-logging
+    domain: platform-security
+    question: Somebody reads cluster data straight from etcd with a certificate that etcd trusts. Where does that access show up?
+    options:
+      - In the Kubernetes audit log, like any other read
+      - In the events of the kube-system namespace
+      - "Nowhere in Kubernetes audit logging: direct access to etcd is not logged by it and not subject to admission control"
+      - In the kubelet log of the control plane node
+    answer: 3
+    explanation: Direct access to etcd is not subject to Kubernetes admission control and is not logged by Kubernetes audit logging. An attacker with read access to the API server's etcd client certificate private key can gain cluster admin rights by accessing cluster secrets or modifying access rules.
+    reference: https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks
@@ -235,3 +708,47 @@ questions:
     answer: 4
     explanation: STRIDE names six threat categories. They are Spoofing, Tampering, Repudiation, Information disclosure, Denial of service and Elevation of privilege. Repudiation is countered by non-repudiation controls such as audit logs.
     reference: https://learn.microsoft.com/en-us/training/modules/tm-use-a-framework-to-identify-threats-and-find-ways-to-reduce-or-eliminate-risk/1b-threat-modeling-framework
+  - id: kcsa-compliance-sbom-format
+    domain: compliance-and-security-frameworks
+    question: The Kubernetes project publishes a software bill of materials for each release. In which format?
+    options:
+      - OpenAPI
+      - CycloneDX
+      - SARIF
+      - SPDX
+    answer: 4
+    explanation: The release process signs all binary artifacts, SPDX files among them. To verify the images of a release, the page reads the release's bill of materials from sbom.k8s.io and picks the image entries out by their SPDX identifiers.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/verify-signed-artifacts/
+  - id: kcsa-compliance-policy-engines
+    domain: compliance-and-security-frameworks
+    question: An organization wants to enforce its own rules, such as required labels and allowed registries, on everything admitted to its clusters. Which kind of tool do the Kubernetes docs point to?
+    options:
+      - Dynamic admission controllers that act as policy engines, such as Kyverno and OPA Gatekeeper
+      - Container runtimes such as containerd and CRI-O
+      - Service meshes such as Istio and Linkerd
+      - Benchmark scanners such as kube-bench
+    answer: 1
+    explanation: Dynamic admission controllers that act as flexible policy engines are being developed in the Kubernetes ecosystem, such as Kubewarden, Kyverno, OPA Gatekeeper and Polaris.
+    reference: https://kubernetes.io/docs/concepts/policy/
+  - id: kcsa-compliance-slsa-provenance
+    domain: compliance-and-security-frameworks
+    question: In the SLSA framework for supply chain security, what is provenance?
+    options:
+      - A list of the open source licences in a package
+      - A description of what entity built an artifact, what process it used and what the inputs were
+      - The score of a vulnerability scan
+      - The digest of a container image
+    answer: 2
+    explanation: Provenance describes what entity built the artifact, what process they used, and what the inputs were. The SLSA build track describes increasing levels of trustworthiness and completeness of that provenance.
+    reference: https://slsa.dev/spec/v1.0/levels
+  - id: kcsa-compliance-slsa-levels
+    domain: compliance-and-security-frameworks
+    question: What separates SLSA Build L2 from Build L1?
+    options:
+      - L2 requires two human reviewers for every change
+      - L2 requires the software to be free of known vulnerabilities
+      - L2 requires signed provenance generated by a hosted build platform, where L1 only requires provenance to exist
+      - L2 requires builds to run on air-gapped machines
+    answer: 3
+    explanation: Build L1 asks for provenance showing how the package was built. Build L2 asks for signed provenance generated by a hosted build platform, which addresses tampering after the build; Build L3 adds a hardened build platform.
+    reference: https://slsa.dev/spec/v1.0/levels

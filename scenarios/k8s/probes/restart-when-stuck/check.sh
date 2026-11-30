@@ -40,17 +40,6 @@ EOT
 
 : "${SEV_SCENARIO_DIR:?SEV_SCENARIO_DIR must be set}"
 cd "$SEV_SCENARIO_DIR" || exit 2
-# rolled_out DEPLOY NAMESPACE: every replica runs the current pod template
-# and is available. Waits up to 45 s; changes nothing.
-rolled_out() {
-  kubectl -n "$2" rollout status "deploy/$1" --timeout=45s >/dev/null 2>&1 || return 1
-  local line want updated available total
-  line=$(k -n "$2" get deploy "$1" -o jsonpath='{.spec.replicas}{"|"}{.status.updatedReplicas}{"|"}{.status.availableReplicas}{"|"}{.status.replicas}' 2>/dev/null)
-  IFS='|' read -r want updated available total <<EOT
-$line
-EOT
-  [ -n "$want" ] && [ "$updated" = "$want" ] && [ "$available" = "$want" ] && [ "$total" = "$want" ]
-}
 # from_manifest FILE JSONPATH: a field of an object as its manifest has it,
 # read with a client-side dry run (nothing is created).
 from_manifest() {
@@ -111,8 +100,20 @@ EOT
       say_fail "the kubelet has not restarted $pod yet. Its worker gets stuck about 35 seconds after the pod starts and the probe needs 15 more to act: check again in a minute"
     elif ! k -n "$NS" logs "$pod" -c importer --previous 2>/dev/null | grep -q 'worker stuck'; then
       say_fail "$pod was restarted ${restarts} times, and the run before this one had not got stuck: the probes restart an importer that is loading or working"
-    elif ! rolled_out phoenix-importer "$NS"; then
-      say_fail "$pod was restarted after its worker got stuck, but is not ready again (kubectl -n $NS describe pod $pod)"
+    else
+      # The restarted container loads for about 15 seconds before its
+      # startup probe passes. The pod's own status says when; the
+      # Deployment's status follows it a moment later in both directions,
+      # so it can still call a pod available that has just restarted.
+      ready=""
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        ready=$(k -n "$NS" get pod "$pod" -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null)
+        if [ "$ready" = "true" ]; then break; fi
+        sleep 3
+      done
+      if [ "$ready" != "true" ]; then
+        say_fail "$pod was restarted after its worker got stuck, but is not ready again (kubectl -n $NS describe pod $pod)"
+      fi
     fi
   fi
 fi
