@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/supply-chain/only-known-registries
+title: Images from two registries only
+description: |
+  Whoever may create Pods in namespace ledger can run any image from
+  anywhere. Ledger's images come from two places: registry.k8s.io and the
+  curl project's repositories on quay.io.
+
+  Make the API server refuse every Pod in ledger that has a container or
+  an init container whose image does not begin with registry.k8s.io/ or
+  quay.io/curl/. Do it with a ValidatingAdmissionPolicy named
+  ledger-image-registries and a ValidatingAdmissionPolicyBinding of the
+  same name that applies it to the namespace ledger, and to no other
+  namespace, with the action Deny.
+
+  Pods are refused when they are created; what runs in ledger today uses
+  images from those two places and is not to be changed. A new policy
+  takes a few seconds to come into force.
+track: k8s
+topic: supply-chain
+level: advanced
+time_limit: 15m
+type: task
+hints:
+  - "kubectl explain validatingadmissionpolicy.spec shows matchConstraints (which requests) and validations (a CEL expression that must be true). kubectl explain validatingadmissionpolicybinding.spec shows policyName, validationActions and matchResources."
+  - "In CEL the Pod is object: object.spec.containers.all(c, c.image.startsWith('registry.k8s.io/') || c.image.startsWith('quay.io/curl/')). initContainers is optional, so guard it with has(object.spec.initContainers), or use a second validation."
+  - "Every namespace carries the label kubernetes.io/metadata.name, which a namespaceSelector in the binding can match. Try it without creating anything: kubectl -n ledger run t --image=docker.io/library/busybox --dry-run=server."
+exams:
+  - cks/supply-chain-security

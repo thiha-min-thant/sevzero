@@ -1,0 +1,26 @@
+spec_version: 1
+id: k8s/scheduling/nowhere-to-run
+title: A pod with nowhere to run
+description: |
+  phoenix-reporter in namespace ledger was restarted this morning and has
+  not come back: its pod has been Pending ever since. The cluster has
+  three nodes and room to spare, and phoenix-api next to it runs fine.
+
+  Get phoenix-reporter running again, on the node it is meant for.
+
+  The platform team laid the nodes out on purpose last week: their labels
+  and taints stay as they are. phoenix-api is not to be changed, and
+  phoenix-reporter keeps its image, its command and what it asks of a
+  node.
+track: k8s
+topic: scheduling
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "kubectl -n ledger describe pod -l app=phoenix-reporter: the Events at the bottom say, node by node, why the scheduler could not use it. Three nodes, three reasons."
+  - "kubectl get nodes --show-labels, and kubectl describe node <name> (the Taints line), show which node the pod asks for and what keeps it off that very node. Compare with the affinity in kubectl -n ledger get deploy phoenix-reporter -o yaml."
+  - "The node with the fast disk is reserved for reporting with a taint. The reporter is who it is reserved for: its pod template needs a toleration for that taint (key, value and effect as the node shows them), and nothing wider."
+exams:
+  - cka/troubleshooting
+  - cka/workloads-and-scheduling

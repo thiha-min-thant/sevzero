@@ -130,7 +130,7 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
-| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | | all of it *(runtime: multi-node, node shell)* |
+| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget) | kubeadm installs and upgrades, etcd backup and restore, an HA control plane *(runtime: node shell)* |
 | Helm and Kustomize | | install a component from a chart; an overlay |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition) | a CRD with a controller that is not reconciling |
 | **Workloads and Scheduling (15%)** | | |
@@ -138,9 +138,9 @@ need something the k8s runtime does not offer yet; see the last section.
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
 | Robust, self-healing deployments | `probes/restart-when-stuck` | |
 | Autoscaling | | an HPA that never scales *(needs metrics-server)* |
-| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes) | node affinity, a Pending pod, a node to drain |
+| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance` | node affinity and topology spread to write, priority classes |
 | **Servicing and Networking (20%)** | | |
-| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner` | LoadBalancer |
+| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node` | LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers` | an Ingress to migrate to a Gateway and HTTPRoute |
@@ -196,7 +196,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
 | Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
-| **Supply Chain Security (20%)** | | all of it: image scanning, signatures, SBOM, static analysis, admission of registries |
+| **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five` | |
 | Behavioural analytics, audit logs, immutable containers | | Falco *(add-on)*; an audit policy *(runtime: node shell)*; a read-only container to enforce |
@@ -210,7 +210,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | CNI plugins, IPAM and pod CIDRs, multi-interface pods | | each *(runtime: cluster without the default CNI)* |
 | iptables, ip, tcpdump | | *(runtime: node shell)* |
 | **Service Networking and DNS (25%)** | | |
-| L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner` | traffic policies |
+| L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner`, `networking/stay-on-the-node` (internalTrafficPolicy) | externalTrafficPolicy and source addresses |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
 | kube-proxy and CNI alternatives | | kube-proxy modes *(runtime: node shell)* |
@@ -228,18 +228,18 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and twenty-six scenarios
+1. **More build tasks.** The `task` type exists and twenty-nine scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
-   but the current runtime (traffic policies, node affinity and a node to
-   drain, a StorageClass, Helm and Kustomize, Gateway API redirects).
+   but the current runtime (node affinity and topology spread, priority
+   classes, a StorageClass, Helm and Kustomize, Gateway API redirects).
 2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
    kubelet that will not start, AppArmor and seccomp profiles, iptables
    and tcpdump. More than one node needs nothing new: a `cluster.yaml`
    may list workers (`workloads/agent-on-every-node` runs on a control
-   plane and two of them), which opens scheduling, draining and traffic
-   policies. What needs the node's files
+   plane and two of them); the `scheduling` topic and
+   `networking/stay-on-the-node` are built on that. What needs the node's files
    but leaves its kubelet running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever` edits a static pod manifest

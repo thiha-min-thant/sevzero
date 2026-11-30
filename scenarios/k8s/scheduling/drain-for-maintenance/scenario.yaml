@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/scheduling/drain-for-maintenance
+title: A node out of service for the night
+description: |
+  This cluster has a control plane and two workers. The worker whose name
+  ends in -worker2 gets a new kernel tonight.
+
+  Take that node out of service for the maintenance: no new Pods may be
+  scheduled to it, and every workload on it that can run elsewhere has to
+  move off it. The node stays in the cluster, and so do the Pods that a
+  DaemonSet runs on it.
+
+  phoenix-api in namespace ledger (four replicas, with a
+  PodDisruptionBudget that keeps three of them available) must keep
+  answering throughout: phoenix-web calls it once a second and must not
+  log a single failed call. The Deployments, the budget and the other
+  nodes are not to be changed.
+track: k8s
+topic: scheduling
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl get pods -A -o wide --field-selector spec.nodeName=<node> shows what runs there and who owns it. kubectl cordon only stops new Pods from arriving; kubectl drain also evicts the ones that are there, one eviction at a time."
+  - "kubectl drain refuses to go on when it meets Pods of a DaemonSet or a Pod with an emptyDir volume, and names the flag for each: --ignore-daemonsets and --delete-emptydir-data. Read what it prints before adding either."
+  - "Evictions respect the PodDisruptionBudget: drain waits and retries until a replacement is ready. kubectl get nodes shows SchedulingDisabled when it is done; kubectl uncordon is for tomorrow morning."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cka/workloads-and-scheduling

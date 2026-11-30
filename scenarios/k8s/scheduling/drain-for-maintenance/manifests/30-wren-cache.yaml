@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-cache
+  namespace: ledger
+  labels:
+    app: wren-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-cache
+  template:
+    metadata:
+      labels:
+        app: wren-cache
+    spec:
+      # A scratch cache: it is rebuilt wherever the pod lands. It prefers
+      # the second worker and can run on any.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: ledger.internal/cache
+                    operator: In
+                    values: ["preferred"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cache
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                date -u +%FT%TZ > /var/cache/wren/warmed
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cache
+              mountPath: /var/cache/wren
+      volumes:
+        - name: cache
+          emptyDir: {}
