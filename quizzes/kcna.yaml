@@ -754,6 +754,28 @@ questions:
     answer: 2
     explanation: "If there are pods managed by a DaemonSet, you will need to specify --ignore-daemonsets with kubectl to successfully drain the node. The kubectl drain subcommand on its own does not actually drain a node of its DaemonSet pods: the DaemonSet controller immediately replaces missing Pods with new equivalent Pods."
     reference: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
+  - id: kcna-fundamentals-oci-specifications
+    domain: kubernetes-fundamentals
+    question: Which three specifications does the Open Container Initiative (OCI) contain?
+    options:
+      - The Runtime Specification, the Image Specification and the Distribution Specification
+      - The Container Runtime Interface, the Container Network Interface and the Container Storage Interface
+      - The Pod specification, the Service specification and the Deployment specification
+      - The Dockerfile format, the Compose file format and the Swarm protocol
+    answer: 1
+    explanation: The OCI, a lightweight, open governance structure launched in June 2015 by Docker, CoreOS and other leaders in the container industry, contains the Runtime Specification, the Image Specification and the Distribution Specification.
+    reference: https://opencontainers.org/about/overview/
+  - id: kcna-fundamentals-oci-runtime-spec
+    domain: kubernetes-fundamentals
+    question: What does the OCI Runtime Specification outline?
+    options:
+      - How to create an OCI image
+      - How to run a "filesystem bundle" that is unpacked on disk
+      - How the kubelet talks to a container runtime
+      - The API through which container images are distributed
+    answer: 2
+    explanation: The Runtime Specification outlines how to run a "filesystem bundle" that is unpacked on disk. How to create an OCI Image is what the Image Specification defines, and the Distribution Specification was introduced to standardize the API to distribute container images.
+    reference: https://opencontainers.org/about/overview/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -1240,6 +1262,50 @@ questions:
     answer: 4
     explanation: "kubectl provides the auth can-i subcommand for quickly querying the API authorization layer; it answers yes or no and works regardless of the authorization mode used. Administrators can combine this with user impersonation to determine what action other users can perform: kubectl auth can-i list secrets --namespace dev --as dave."
     reference: https://kubernetes.io/docs/reference/access-authn-authz/authorization/
+  - id: kcna-orchestration-oci-distribution-spec
+    domain: container-orchestration
+    question: Which OCI specification was introduced to standardize the API to distribute container images?
+    options:
+      - The Runtime Specification
+      - The Image Specification
+      - The Distribution Specification
+      - The Container Runtime Interface
+    answer: 3
+    explanation: The Distribution Specification was introduced to OCI as an effort to standardize the API to distribute container images. The Runtime Specification outlines how to run a filesystem bundle, and the Image Specification defines how to create an OCI Image.
+    reference: https://opencontainers.org/about/overview/
+  - id: kcna-orchestration-service-mesh
+    domain: container-orchestration
+    question: What does a service mesh do, according to the CNCF glossary?
+    options:
+      - It builds container images from source code when a commit is pushed
+      - It schedules Pods onto the nodes with the most free resources
+      - It stores container images close to the nodes that run them
+      - It manages traffic between services and adds reliability, observability and security features uniformly across all services, without requiring code changes
+    answer: 4
+    explanation: Service meshes manage traffic (that is, communication) between services and add reliability, observability, and security features uniformly across all services across a cluster without requiring code changes. Before service meshes, that functionality had to be encoded into every single service.
+    reference: https://glossary.cncf.io/service-mesh/
+  - id: kcna-orchestration-service-mesh-sidecar
+    domain: container-orchestration
+    question: In the sidecar container model of a service mesh, what is paired with each pod, and what does it cost?
+    options:
+      - A proxy that intercepts and manages the pod's network traffic, enforces security policies and collects performance data; it uses more computing resources and gets more complex to manage as the system grows
+      - A logging agent that ships the pod's output; it costs disk space on the node
+      - A second copy of the application container for failover; it doubles the memory the pod requests
+      - A certificate authority of its own; it has to be rotated by hand
+    answer: 1
+    explanation: The sidecar container model pairs each pod with a proxy. This per-pod proxy intercepts and manages network traffic, enforces security policies, balances workloads, and collects performance data for each service. The approach offers excellent control, and it also uses more computing resources and becomes more complex to manage as the system grows.
+    reference: https://glossary.cncf.io/service-mesh/
+  - id: kcna-orchestration-service-mesh-sidecarless
+    domain: container-orchestration
+    question: What does a sidecarless service mesh design do instead of running a proxy beside every pod?
+    options:
+      - It moves the mesh functionality into every application as a library
+      - It moves the mesh functionality to the operating system level, using kernel features like eBPF
+      - It routes all traffic of the cluster through one central load balancer
+      - It turns the mesh off for traffic inside the cluster
+    answer: 2
+    explanation: A sidecarless design moves the mesh functionality to the operating system level by using kernel features like eBPF. By doing away with per-pod proxies, this method reduces resource usage and removes unnecessary network hops.
+    reference: https://glossary.cncf.io/service-mesh/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -1506,6 +1572,83 @@ questions:
     answer: 3
     explanation: ".spec.minReadySeconds is an optional field that specifies the minimum number of seconds for which a newly created Pod should be ready without any of its containers crashing, for it to be considered available. It defaults to 0: the Pod is considered available as soon as it is ready."
     reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-argo-cd
+    domain: cloud-native-application-delivery
+    question: What is Argo CD?
+    options:
+      - A package manager for Kubernetes that installs charts
+      - A continuous integration server that builds and tests container images
+      - A declarative, GitOps continuous delivery tool for Kubernetes
+      - A service mesh for traffic between services
+    answer: 3
+    explanation: Argo CD is a declarative, GitOps continuous delivery tool for Kubernetes. It automates the deployment of the desired application states in the specified target environments.
+    reference: https://argo-cd.readthedocs.io/en/stable/
+  - id: kcna-delivery-argo-cd-source-of-truth
+    domain: cloud-native-application-delivery
+    question: What does Argo CD use as the source of truth for the desired state of an application?
+    options:
+      - The Secrets in which Helm keeps its releases
+      - The cluster's etcd
+      - A container image registry
+      - Git repositories
+    answer: 4
+    explanation: Argo CD uses Git repositories as the source of truth for defining the desired application state. Application deployments can track updates to branches, tags, or be pinned to a specific version of manifests at a Git commit.
+    reference: https://argo-cd.readthedocs.io/en/stable/
+  - id: kcna-delivery-argo-cd-out-of-sync
+    domain: cloud-native-application-delivery
+    question: When does Argo CD consider a deployed application OutOfSync?
+    options:
+      - When its live state deviates from the target state
+      - When its Pods are not Ready
+      - When its Git repository has had no commit for a day
+      - When its container image is older than the newest tag in the registry
+    answer: 1
+    explanation: Argo CD is implemented as a Kubernetes controller that compares the current, live state against the desired target state. A deployed application whose live state deviates from the target state is considered OutOfSync; Argo CD reports and visualizes the differences and provides facilities to automatically or manually sync the live state back to the desired target state.
+    reference: https://argo-cd.readthedocs.io/en/stable/
+  - id: kcna-delivery-flux-source
+    domain: cloud-native-application-delivery
+    question: In Flux, what does a Source define?
+    options:
+      - A local set of Kubernetes resources that Flux is supposed to reconcile in the cluster
+      - The origin of a repository containing the desired state of the system, and the requirements to obtain it
+      - The process of installing the Flux components in a GitOps manner
+      - The container image that an application runs
+    answer: 2
+    explanation: A Source defines the origin of a repository containing the desired state of the system and the requirements to obtain it. A local set of Kubernetes resources that Flux is supposed to reconcile in the cluster is what a Kustomization represents, and installing the Flux components in a GitOps manner is called a bootstrap.
+    reference: https://fluxcd.io/flux/concepts/
+  - id: kcna-delivery-flux-bootstrap
+    domain: cloud-native-application-delivery
+    question: What does Flux call the process of installing the Flux components themselves in a GitOps manner?
+    options:
+      - A reconciliation
+      - A Kustomization
+      - A bootstrap
+      - A Source
+    answer: 3
+    explanation: The process of installing the Flux components in a GitOps manner is called a bootstrap. Reconciliation refers to ensuring that a given state, such as an application running in the cluster, matches the desired state.
+    reference: https://fluxcd.io/flux/concepts/
+  - id: kcna-delivery-helm-revision
+    domain: cloud-native-application-delivery
+    question: A Helm release is installed, upgraded twice and then rolled back once. Which revision number does it have afterwards?
+    options:
+      - "1: only an install sets a revision number"
+      - "2: a rollback takes the revision number back by 1"
+      - "3: a rollback does not count as a revision"
+      - "4: every install, upgrade or rollback increments the revision number by 1"
+    answer: 4
+    explanation: "An upgrade takes an existing release and upgrades it according to the information you provide. Every time an install, upgrade, or rollback happens, the revision number is incremented by 1: the install is revision 1, the two upgrades are 2 and 3, and the rollback is 4."
+    reference: https://helm.sh/docs/intro/using_helm/
+  - id: kcna-delivery-helm-uninstall-keep-history
+    domain: cloud-native-application-delivery
+    question: helm uninstall removes a release from the cluster. Which flag keeps a deletion release record?
+    options:
+      - "--keep-history"
+      - "--dry-run"
+      - "--no-hooks"
+      - "--wait"
+    answer: 1
+    explanation: helm uninstall removes the release from the cluster. If you wish to keep a deletion release record, use helm uninstall --keep-history.
+    reference: https://helm.sh/docs/intro/using_helm/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -1716,3 +1859,47 @@ questions:
     answer: 2
     explanation: "The common use for HorizontalPodAutoscaler is to configure it to fetch metrics from aggregated APIs: metrics.k8s.io, custom.metrics.k8s.io or external.metrics.k8s.io. For resource metrics this is the metrics.k8s.io API, usually provided by Metrics Server; for custom metrics it is the custom.metrics.k8s.io API."
     reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+  - id: kcna-architecture-prometheus-pull-model
+    domain: cloud-native-architecture
+    question: How does Prometheus collect time series from its targets?
+    options:
+      - The targets write them to a message queue that Prometheus reads
+      - Through a pull model over HTTP; pushing time series is supported through an intermediary gateway
+      - An agent on every node tails the targets' log files
+      - The targets write them into etcd
+    answer: 2
+    explanation: "Among the main features of Prometheus: time series collection happens via a pull model over HTTP, pushing time series is supported via an intermediary gateway, and targets are discovered via service discovery or static configuration."
+    reference: https://prometheus.io/docs/introduction/overview/
+  - id: kcna-architecture-prometheus-push-gateway
+    domain: cloud-native-architecture
+    question: Which component of the Prometheus ecosystem exists for supporting short-lived jobs?
+    options:
+      - The alertmanager
+      - The client libraries
+      - The push gateway
+      - The exporters
+    answer: 3
+    explanation: The components include the main Prometheus server which scrapes and stores time series data, client libraries for instrumenting application code, a push gateway for supporting short-lived jobs, special-purpose exporters for services like HAProxy, StatsD and Graphite, and an alertmanager to handle alerts.
+    reference: https://prometheus.io/docs/introduction/overview/
+  - id: kcna-architecture-prometheus-not-for-billing
+    domain: cloud-native-architecture
+    question: For which need does the Prometheus overview say that Prometheus is not a good choice?
+    options:
+      - Diagnosing problems quickly during an outage
+      - Recording numeric time series
+      - Monitoring a dynamic, service-oriented architecture
+      - 100% accuracy, such as for per-request billing
+    answer: 4
+    explanation: If you need 100% accuracy, such as for per-request billing, Prometheus is not a good choice, as the collected data will likely not be detailed and complete enough.
+    reference: https://prometheus.io/docs/introduction/overview/
+  - id: kcna-architecture-serverless
+    domain: cloud-native-architecture
+    question: Which statement describes serverless computing, according to the CNCF glossary?
+    options:
+      - "Servers are abstracted away from the user: operational management falls to the service provider, and services are activated solely upon demand"
+      - "There are no servers: the code runs on the users' own devices"
+      - The user commits to a predefined capacity and is charged for continuous server availability regardless of actual use
+      - The user patches the operating system, and the provider only supplies the hardware
+    answer: 1
+    explanation: Serverless computing abstracts servers away from the user; operational management falls to the service provider, including handling physical machines and VM provisioning. Services are activated solely upon demand, which eliminates costs for unused services. Committing to a predefined capacity and being charged for continuous server availability regardless of actual use is how the glossary describes traditional Infrastructure-as-a-Service.
+    reference: https://glossary.cncf.io/serverless/

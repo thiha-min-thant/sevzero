@@ -108,10 +108,10 @@ need something the k8s runtime does not offer yet; see the last section.
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Kubernetes Fundamentals | 44% | 68 | the OCI specifications and what a container runtime does |
-| Container Orchestration | 28% | 44 | service mesh basics, more troubleshooting from symptoms |
-| Cloud Native Application Delivery | 16% | 24 | the stages of a CI/CD pipeline, Argo CD and Flux by name |
-| Cloud Native Architecture | 12% | 19 | serverless, cost management, roles and personas, open standards |
+| Kubernetes Fundamentals | 44% | 70 | what a container runtime does, low-level and high-level |
+| Container Orchestration | 28% | 48 | more troubleshooting from symptoms |
+| Cloud Native Application Delivery | 16% | 31 | the stages of a CI/CD pipeline |
+| Cloud Native Architecture | 12% | 23 | cost management, roles and personas, open standards |
 
 ### KCSA
 
@@ -261,14 +261,16 @@ In the order they unblock the most curriculum weight:
    kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
    which is where CKNE's "Optimizing LLM Traffic" would start.
-4. **Larger question banks.** The banks hold 155 (KCNA) and 130 (KCSA)
-   questions, a little over two papers of sixty each, so a third mock
-   paper repeats much of what the first two asked. The real exams draw from a
-   much larger pool; three papers' worth per exam is the next mark. What
-   is left to write leans on pages outside the Kubernetes documentation
-   (the OCI specifications, service meshes, Argo CD and Flux, NIST, PCI
-   DSS, MITRE ATT&CK), which is slower: every answer is checked against
-   the page it cites.
+4. **Larger question banks.** The banks hold 172 (KCNA) and 130 (KCSA)
+   questions, nearly three papers of sixty and a little over two, so a
+   third KCSA paper still repeats much of what the first two asked. The
+   real exams draw from a much larger pool; three papers' worth per exam
+   is the next mark. What is left to write leans on pages outside the
+   Kubernetes documentation, which is slower: every answer is checked
+   against the page it cites. KCNA has its first questions from such
+   pages (the OCI, the CNCF glossary on service meshes and serverless,
+   Argo CD, Flux, Helm, Prometheus); KCSA has none yet on NIST, PCI DSS,
+   MITRE ATT&CK, image scanners or image signing.
 5. **Mock sittings closer to the exam.** `sev mock` exists. A hands-on
    sitting holds about six scenarios where the exam sets fifteen to
    twenty shorter tasks, each in a cluster that is already running: more
