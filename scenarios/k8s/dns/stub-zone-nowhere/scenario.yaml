@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/dns/stub-zone-nowhere
+title: The partner zone goes nowhere
+description: |
+  Names under partner.internal are served by the platform team's resolver
+  wren-dns in namespace wren, and the cluster DNS is configured to hand
+  that zone to it. Since the platform team moved wren-dns to a new Service
+  last night, phoenix-reporter in namespace ledger cannot resolve
+  archive.partner.internal and every pull fails. Names under cluster.local
+  still resolve.
+
+  Make archive.partner.internal resolve for every pod in the cluster
+  again, through the cluster DNS and the partner zone's own resolver. The
+  record belongs in wren-dns, not in the cluster DNS configuration; the
+  wren-dns Deployment and Service, phoenix-archive and phoenix-reporter
+  are not to be changed, and cluster.local has to keep resolving.
+track: k8s
+topic: dns
+level: intermediate
+time_limit: 25m
+type: fix
+hints:
+  - "Ask the cluster DNS from the failing pod: kubectl -n ledger exec deploy/phoenix-reporter -- nslookup archive.partner.internal. Then ask the partner resolver itself by adding the ClusterIP of Service wren-dns (namespace wren) as nslookup's last argument."
+  - "One of the two answers. How the cluster DNS treats a zone is in its Corefile: kubectl -n kube-system get configmap coredns -o yaml. Compare where it forwards partner.internal with kubectl -n wren get svc wren-dns."
+  - "Correct the forward address in the partner.internal block of the Corefile and nothing else. CoreDNS reloads a changed Corefile by itself within a minute or two; kubectl -n kube-system rollout restart deploy/coredns is quicker."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking
+  - cka/troubleshooting
