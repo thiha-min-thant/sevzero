@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ledger
+---
+# The security team's namespace: key pairs live here and nowhere else.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ledger-certs

@@ -227,6 +227,55 @@ route_is()   { k -n "$2" get httproute "$1" -o jsonpath="{.status.parents[*].con
   by hostPath. Write the new file next to a watched directory and `mv` it
   in, so the kubelet never reads half a file; `cp -p` first keeps the mode.
 
+## More than one node
+
+`cluster.yaml` may list workers after the control plane, each with the
+same pinned image (`workloads/agent-on-every-node`). What follows from it:
+
+- kind waits for the control plane only: `setup.sh` starts with
+  `kubectl wait --for=condition=Ready nodes --all`.
+- The control plane keeps its `NoSchedule` taint when it is not alone. A
+  witness that must not move (the caller in
+  `scheduling/drain-for-maintenance`) is pinned there with a nodeSelector
+  and a toleration.
+- A node is named by the brief by what kind guarantees ("the worker whose
+  name ends in -worker2"), and by the check through a hash of its name
+  with the nonce that setup left on the namespace: a label or a taint the
+  trainee can move does not then move the answer
+  (`scheduling/nowhere-to-run`).
+- A check reads the one taint or label it means. The node controller adds
+  taints of its own to a node in trouble, so a hash over all of a node's
+  taints fails on a busy laptop.
+- A DaemonSet's generation moves with its spec only (a Deployment's also
+  moves with its annotations): untouched is nonce and generation 1, and
+  `setup.sh` asserts that after tagging (`networking/stay-on-the-node`).
+- Where a pod has to land on a certain node to make the task real, setup
+  steers it with a preference and dies with the pod list if the scheduler
+  decided otherwise; it does not pin, or the pod could not move later.
+
+## Asking the API server instead of trusting a field
+
+For an admission policy the verdict is what the API server would do:
+`kubectl run ... --dry-run=server` (and `kubectl create --dry-run=server
+-f -` for a Pod with an init container) goes through admission and stores
+nothing, so the check stays read-only (`supply-chain/only-known-registries`).
+Probe both sides, what must be refused and what must still be admitted,
+and a namespace the policy must not reach; wait for the first refusal,
+because a new policy takes a few seconds to come into force; and require
+that the refusal names the policy, or something else did the refusing.
+
+## The node's disk, and etcd, with kubectl only
+
+`storage/volume-by-hand` seeds a directory on the node from a pod that
+names its node and mounts `/var/lib` by hostPath (as root, in
+`kube-system`, gone when setup returns). The proof that a volume really
+is that directory is a line derived from the nonce that the workload can
+only show if it reads it. `control-plane/snapshot-of-etcd` runs etcd's own
+tools in the etcd Pod with `kubectl exec`: the image has no shell, so one
+binary per call; `etcdutl snapshot status -w json` is read-only and gives
+the revision, which is compared with the `resourceVersion` of an object
+written by setup (a resourceVersion is etcd's revision at that write).
+
 ## Pipelines: a reader that exits early fails a pipeline that matched
 
 Every script runs under `pipefail`. `grep -q` exits at its first match;

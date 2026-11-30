@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              edge=http://phoenix-edge-nginx.ledger.svc.cluster.local
+              while true; do
+                out=$(curl -s --max-time 3 -H "Host: edge.ledger.internal" -w '\n%{http_code}|%header{x-ledger-edge}' "$edge/hostname")
+                who=$(printf '%s\n' "$out" | head -n 1)
+                tail=$(printf '%s\n' "$out" | tail -n 1)
+                if [ "${tail%%|*}" = "200" ]; then api="ok($who)"; else api="fail(${tail%%|*})"; fi
+                marked=${tail#*|}
+                reports=$(curl -s -o /dev/null --max-time 3 -H "Host: edge.ledger.internal" -w '%{http_code}>%{redirect_url}' "$edge/reports/q3")
+                echo "$(date -u +%FT%TZ) api=$api marked=${marked:-no} reports=${reports:-000>}"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
