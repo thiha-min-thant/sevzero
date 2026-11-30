@@ -31,12 +31,19 @@ SNAPSHOT=/var/lib/etcd/ledger-snapshot.db
 NODE=$(k get nodes -o jsonpath='{.items[0].metadata.name}') || die "could not read the node's name"
 [ -n "$NODE" ] || die "the cluster has no node"
 ETCD="etcd-$NODE"
-# snapshot_status FILE: what etcd's own tool says of a snapshot file in the
-# etcd Pod, as JSON. etcdutl is the tool for it; releases before it was
-# split off answer the same question through etcdctl.
+# snapshot_status FILE: what etcdutl says of a snapshot file in the etcd Pod,
+# as JSON on one line; nothing if it does not accept the file. Callers read
+# the revision out of what is printed and never go by how the command
+# exits: etcdctl, asked for a subcommand it no longer has, prints its help
+# and exits 0, and that once passed for "there is a snapshot".
 snapshot_status() {
-  kubectl --request-timeout=30s -n kube-system exec "$ETCD" -- etcdutl snapshot status "$1" -w json 2>/dev/null \
-    || kubectl --request-timeout=30s -n kube-system exec "$ETCD" -- etcdctl snapshot status "$1" -w json 2>/dev/null
+  local out
+  out=$(kubectl --request-timeout=30s -n kube-system exec "$ETCD" -- etcdutl snapshot status "$1" -w json 2>/dev/null) || true
+  printf '%s' "$out" | tr -d '\n'
+}
+# revision_of STATUS: the revision in that JSON, or nothing.
+revision_of() {
+  printf '%s' "$1" | sed -n 's/.*"revision":[[:space:]]*\([0-9][0-9]*\).*/\1/p'
 }
 
 kubectl -n kube-system wait --for=condition=Ready "pod/$ETCD" --timeout="$(budget 120)s" >/dev/null || die "the etcd Pod $ETCD is not ready"
@@ -44,11 +51,11 @@ kubectl -n kube-system wait --for=condition=Ready "pod/$ETCD" --timeout="$(budge
 # there and that the directory the brief names is the mounted data
 # directory.
 k -n kube-system exec "$ETCD" -- etcdctl version >/dev/null 2>&1 || die "etcdctl does not run in $ETCD"
+k -n kube-system exec "$ETCD" -- etcdutl version >/dev/null 2>&1 || die "etcdutl does not run in $ETCD; check.sh needs it to read a snapshot's status"
 mounted=$(k -n kube-system get pod "$ETCD" -o jsonpath='{.spec.containers[0].volumeMounts[?(@.mountPath=="/var/lib/etcd")].name}' 2>/dev/null || true)
 [ -n "$mounted" ] || die "$ETCD does not mount /var/lib/etcd"
-if snapshot_status "$SNAPSHOT" >/dev/null 2>&1; then
-  die "there is already a snapshot at $SNAPSHOT"
-fi
+before=$(revision_of "$(snapshot_status "$SNAPSHOT")")
+[ -z "$before" ] || die "there is already a snapshot at $SNAPSHOT (revision $before)"
 
 k apply -f manifests/00-namespace.yaml >/dev/null || die "could not create the namespace"
 k -n "$NS" create configmap release-marker "--from-literal=release=upgrade-$SEV_NONCE" >/dev/null || die "could not write the ConfigMap release-marker"

@@ -25,12 +25,19 @@ say_fail() {
 SNAPSHOT=/var/lib/etcd/ledger-snapshot.db
 NODE=$(k get nodes -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
 ETCD="etcd-$NODE"
-# snapshot_status FILE: what etcd's own tool says of a snapshot file in the
-# etcd Pod, as JSON. etcdutl is the tool for it; releases before it was
-# split off answer the same question through etcdctl.
+# snapshot_status FILE: what etcdutl says of a snapshot file in the etcd Pod,
+# as JSON on one line; nothing if it does not accept the file. Callers read
+# the revision out of what is printed and never go by how the command
+# exits: etcdctl, asked for a subcommand it no longer has, prints its help
+# and exits 0, and that once passed for "there is a snapshot".
 snapshot_status() {
-  kubectl --request-timeout=30s -n kube-system exec "$ETCD" -- etcdutl snapshot status "$1" -w json 2>/dev/null \
-    || kubectl --request-timeout=30s -n kube-system exec "$ETCD" -- etcdctl snapshot status "$1" -w json 2>/dev/null
+  local out
+  out=$(kubectl --request-timeout=30s -n kube-system exec "$ETCD" -- etcdutl snapshot status "$1" -w json 2>/dev/null) || true
+  printf '%s' "$out" | tr -d '\n'
+}
+# revision_of STATUS: the revision in that JSON, or nothing.
+revision_of() {
+  printf '%s' "$1" | sed -n 's/.*"revision":[[:space:]]*\([0-9][0-9]*\).*/\1/p'
 }
 
 # 1. etcd is the one that was there, and has not been restarted.
@@ -56,7 +63,7 @@ written=${line##*|}
 #    older than the marker.
 if [ "$fail" -eq 0 ]; then
   status=$(snapshot_status "$SNAPSHOT")
-  revision=$(printf '%s' "$status" | sed -n 's/.*"revision":[[:space:]]*\([0-9][0-9]*\).*/\1/p')
+  revision=$(revision_of "$status")
   keys=$(printf '%s' "$status" | sed -n 's/.*"totalKey":[[:space:]]*\([0-9][0-9]*\).*/\1/p')
   if [ -z "$revision" ]; then
     say_fail "etcd's tools find no snapshot at $SNAPSHOT in the Pod $ETCD (kubectl -n kube-system exec $ETCD -- etcdutl snapshot status $SNAPSHOT -w table)"

@@ -13,5 +13,4 @@ kubectl --request-timeout=60s -n kube-system exec "etcd-$node" -- etcdctl \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key \
   snapshot save /var/lib/etcd/ledger-snapshot.db
-kubectl --request-timeout=30s -n kube-system exec "etcd-$node" -- etcdutl snapshot status /var/lib/etcd/ledger-snapshot.db -w table \
-  || kubectl --request-timeout=30s -n kube-system exec "etcd-$node" -- etcdctl snapshot status /var/lib/etcd/ledger-snapshot.db -w table
+kubectl --request-timeout=30s -n kube-system exec "etcd-$node" -- etcdutl snapshot status /var/lib/etcd/ledger-snapshot.db -w table
