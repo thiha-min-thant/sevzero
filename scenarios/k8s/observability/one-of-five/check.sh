@@ -112,7 +112,7 @@ if [ "$switched" -ne 0 ]; then
 elif [ "$fail" -eq 0 ]; then
   quiet=0
   for _ in $(seq 1 8); do
-    if ! hubble observe --verdict DROPPED --to-port 9090 --since 10s 2>/dev/null | grep -q 9090; then
+    if ! hubble observe --verdict DROPPED --to-port 9090 --since 10s 2>/dev/null | grep 9090 >/dev/null; then
       quiet=1
       break
     fi

@@ -49,6 +49,8 @@ jobs:
           docker run --rm -v "$PWD:/mnt:ro" \
             koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
             -S style $scripts
+      - name: no pipeline ends in grep -q
+        run: make pipes
       - name: hadolint
         run: |
           for f in $(git ls-files '*Dockerfile'); do

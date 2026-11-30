@@ -42,7 +42,7 @@ mark "manifests applied"
 # Wait for the symptom, bounded by the loop and by the deadline.
 for _ in $(seq 1 40); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
-  if k -n "$NS" logs deploy/__APP__-client --tail=3 2>/dev/null | grep -q 'unreachable'; then
+  if k -n "$NS" logs deploy/__APP__-client --tail=3 2>/dev/null | grep 'unreachable' >/dev/null; then
     mark "the client reports the failure"
     exit 0
   fi

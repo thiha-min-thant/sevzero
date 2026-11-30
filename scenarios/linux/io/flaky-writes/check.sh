@@ -20,7 +20,7 @@ say_fail() {
 }
 state_of() { awk '/^State:/ {print $2}' "/proc/$1/status" 2>/dev/null; }
 ppid_of() { awk '/^PPid:/ {print $2}' "/proc/$1/status" 2>/dev/null; }
-has_env() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | grep -qE "$2"; }
+has_env() { tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | grep -E "$2" >/dev/null; }
 fail_lines() { local n; n=$(grep -c ' FAIL: ' "$LOG" 2>/dev/null); echo "${n:-0}"; }
 # "<files> <highest number>" over the batch files on disk, read in one pass.
 count_and_highest() {
@@ -44,7 +44,7 @@ candidates=""
 for p in $(pgrep -u "$(id -u)"); do
   if [ "$(readlink "/proc/$p/fd/255" 2>/dev/null)" = "$SCRIPT" ] \
      || tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null \
-        | grep -qE '^([^ ]*/)?(bash|sh|dash) (-[a-zA-Z]+ )*[^ ]*phoenix-export ?$'; then
+        | grep -E '^([^ ]*/)?(bash|sh|dash) (-[a-zA-Z]+ )*[^ ]*phoenix-export ?$' >/dev/null; then
     candidates="$candidates $p"
   fi
 done
@@ -103,7 +103,7 @@ for p in $clean; do
   elif has_env "$p" '^FIU_'; then
     say_fail "the exporter (pid $p) was started with libfiu's FIU_* variables still in its environment (see /proc/$p/environ); the fault rule must not travel with it, start it from a shell that does not carry them"
   fi
-  if ! tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -qx "$SCRIPT"; then
+  if ! tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | grep -x "$SCRIPT" >/dev/null; then
     say_fail "the running exporter (pid $p) is not $SCRIPT; the exporter's code is not to be changed or copied"
   fi
   sid=$(ps -o sid= -p "$p" 2>/dev/null | tr -d ' ')

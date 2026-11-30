@@ -11,7 +11,7 @@ kubectl --request-timeout=60s -n "$NS" patch deploy phoenix-reporter --type=merg
 kubectl -n "$NS" rollout status deploy/phoenix-reporter --timeout=120s
 
 for _ in $(seq 1 15); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-reporter --tail=1 2>/dev/null | grep -q 'ok: pulled from'; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-reporter --tail=1 2>/dev/null | grep 'ok: pulled from' >/dev/null; then
     exit 0
   fi
   sleep 3

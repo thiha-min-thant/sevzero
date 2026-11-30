@@ -19,7 +19,7 @@ kubectl --request-timeout=60s -n "$NS" patch deploy phoenix-api --type=json -p '
 kubectl -n "$NS" rollout status deploy/phoenix-api --timeout=120s
 
 for _ in $(seq 1 20); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-api -c log-tail --tail=1 2>/dev/null | grep -q 'seq='; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-api -c log-tail --tail=1 2>/dev/null | grep 'seq=' >/dev/null; then
     exit 0
   fi
   sleep 3

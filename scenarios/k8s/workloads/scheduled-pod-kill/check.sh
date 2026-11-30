@@ -216,7 +216,7 @@ else
 fi
 
 # phoenix-web must still get answers through the Service (collateral intact).
-if ! k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null | grep -q ' ok$'; then
+if ! k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null | grep ' ok$' >/dev/null; then
   say_fail "phoenix-web has not logged an ok call to phoenix-api in its last 5 lines"
 fi
 

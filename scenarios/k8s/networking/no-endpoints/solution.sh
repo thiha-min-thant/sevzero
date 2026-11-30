@@ -7,7 +7,7 @@ set -euo pipefail
 kubectl -n ledger patch svc phoenix-api -p '{"spec":{"selector":{"app":"phoenix-api"}}}'
 
 for _ in $(seq 1 30); do
-  if kubectl -n ledger logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'ok: phoenix-api answered'; then
+  if kubectl -n ledger logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'ok: phoenix-api answered' >/dev/null; then
     exit 0
   fi
   sleep 3

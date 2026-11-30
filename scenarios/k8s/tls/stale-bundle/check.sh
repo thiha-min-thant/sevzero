@@ -77,7 +77,7 @@ else
   for c in "$work"/bundle.?.pem; do
     subj=$(openssl x509 -in "$c" -noout -subject 2>/dev/null)
     issuer=$(openssl x509 -in "$c" -noout -issuer 2>/dev/null)
-    if [ "${subj#subject=}" != "${issuer#issuer=}" ] || ! openssl x509 -in "$c" -noout -text 2>/dev/null | grep -q 'CA:TRUE'; then
+    if [ "${subj#subject=}" != "${issuer#issuer=}" ] || ! openssl x509 -in "$c" -noout -text 2>/dev/null | grep 'CA:TRUE' >/dev/null; then
       say_fail "the bundle holds a certificate that is not a root (${subj#subject=}); a trust store carries roots, not leaves or issuing CAs"
     fi
   done
@@ -118,13 +118,13 @@ if [ "$nonce" != "$SEV_NONCE" ]; then
   say_fail "Deployment phoenix-reporter is not the one that was deployed (recreated or missing); fix it, do not replace it"
 else
   spec=$(k -n "$NS" get deploy phoenix-reporter -o json 2>/dev/null)
-  if ! printf '%s' "$spec" | grep -q '"name": "ledger-ca-bundle"'; then
+  if ! printf '%s' "$spec" | grep '"name": "ledger-ca-bundle"' >/dev/null; then
     say_fail "phoenix-reporter no longer mounts ConfigMap ledger-ca-bundle; the bundle is what it must trust"
   fi
-  if printf '%s' "$spec" | grep -q '"subPath"'; then
+  if printf '%s' "$spec" | grep '"subPath"' >/dev/null; then
     say_fail "phoenix-reporter mounts the bundle through subPath, which is copied once and never updated; the next rotation would page you again"
   fi
-  if printf '%s' "$spec" | grep -qE -- '--insecure|"-k"| -k |--cacert /dev/null'; then
+  if printf '%s' "$spec" | grep -E -- '--insecure|"-k"| -k |--cacert /dev/null' >/dev/null; then
     say_fail "phoenix-reporter was told to stop verifying; it must keep verifying against the bundle"
   fi
   pod=$(k -n "$NS" get pods -l app=phoenix-reporter --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
@@ -142,8 +142,8 @@ fi
 ok=0
 for _ in $(seq 1 8); do
   recent=$(k -n "$NS" logs deploy/phoenix-reporter --tail=4 2>/dev/null || true)
-  if printf '%s\n' "$recent" | grep -q 'phoenix-gateway ok' && printf '%s\n' "$recent" | grep -q 'phoenix-archive ok' \
-     && ! printf '%s\n' "$recent" | grep -q 'FAIL'; then
+  if printf '%s\n' "$recent" | grep 'phoenix-gateway ok' >/dev/null && printf '%s\n' "$recent" | grep 'phoenix-archive ok' >/dev/null \
+     && ! printf '%s\n' "$recent" | grep 'FAIL' >/dev/null; then
     ok=1
     break
   fi

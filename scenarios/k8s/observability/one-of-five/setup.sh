@@ -80,7 +80,7 @@ mark "five agents report; one has the legacy export on"
 
 for _ in $(seq 1 30); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
-  if hubble observe --verdict DROPPED --to-port 9090 --last 5 2>/dev/null | grep -q 9090; then
+  if hubble observe --verdict DROPPED --to-port 9090 --last 5 2>/dev/null | grep 9090 >/dev/null; then
     mark "Hubble shows dropped connections to port 9090"
     exit 0
   fi

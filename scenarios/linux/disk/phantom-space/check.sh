@@ -15,7 +15,7 @@ say_fail() {
 # restarted one would not.
 pid=""
 for p in $(pgrep -f phoenix-audit); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "LEDGER_INSTANCE=$SEV_NONCE"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "LEDGER_INSTANCE=$SEV_NONCE" >/dev/null; then
     pid=$p
     break
   fi

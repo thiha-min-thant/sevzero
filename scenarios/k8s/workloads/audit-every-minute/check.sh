@@ -93,7 +93,7 @@ EOT
     say_fail "phoenix-audit has run $runs time(s) and none succeeded: kubectl -n $NS get jobs, then kubectl -n $NS logs job/<name>"
   else
     answer=$(k -n "$NS" logs "job/$newest" --tail=3 2>/dev/null)
-    if ! printf '%s\n' "$answer" | grep -Eq '^phoenix-api-[a-z0-9]+-[a-z0-9]+$'; then
+    if ! printf '%s\n' "$answer" | grep -E '^phoenix-api-[a-z0-9]+-[a-z0-9]+$' >/dev/null; then
       say_fail "the log of run $newest is not the name of a phoenix-api pod: '${answer:-empty}'"
     fi
   fi

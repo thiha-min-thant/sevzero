@@ -16,7 +16,7 @@ k -n kube-system rollout restart deploy/coredns
 kubectl -n kube-system rollout status deploy/coredns --timeout=110s
 
 for _ in $(seq 1 15); do
-  if k -n ledger logs deploy/phoenix-reporter --tail=1 2>/dev/null | grep -q 'partner=ok cluster=ok'; then
+  if k -n ledger logs deploy/phoenix-reporter --tail=1 2>/dev/null | grep 'partner=ok cluster=ok' >/dev/null; then
     exit 0
   fi
   sleep 3

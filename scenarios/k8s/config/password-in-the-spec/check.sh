@@ -74,10 +74,10 @@ fi
 if [ "$replicas" != "1" ] || [ "$image" != "quay.io/curl/curl:8.22.0" ]; then
   say_fail "phoenix-api's replicas or image were changed (replicas ${replicas:-0}, image ${image:-none})"
 fi
-if k -n "$NS" get deploy phoenix-api -o json 2>/dev/null | grep -qF "$expected"; then
+if k -n "$NS" get deploy phoenix-api -o json 2>/dev/null | grep -F "$expected" >/dev/null; then
   say_fail "the password is still readable in the Deployment (kubectl -n $NS get deploy phoenix-api -o yaml)"
 fi
-if k -n "$NS" get configmap -o json 2>/dev/null | grep -qF "$expected"; then
+if k -n "$NS" get configmap -o json 2>/dev/null | grep -F "$expected" >/dev/null; then
   say_fail "the password is now in a ConfigMap, which is as readable as the Deployment was; it belongs in a Secret"
 fi
 

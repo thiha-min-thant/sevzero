@@ -84,6 +84,11 @@ needs Docker; k8s scenarios also need kind and kubectl.
   PID 1 or a Deployment's generation).
 - Scripts are streamed to `bash -s`: they must never read stdin, and
   background processes are started with `setsid ... </dev/null`.
+- Scripts run under `pipefail`, and a reader that exits at its first match
+  ends a writer that is still writing with SIGPIPE: the pipeline then
+  fails although it matched. Write `cmd | grep PATTERN >/dev/null`, never
+  `cmd | grep -q PATTERN` (`make lint` refuses it), and put `head -n 1`
+  only after a writer that has finished (a variable, `sort`).
 - k8s scripts run on the host: bash 3.2 (macOS), `kubectl` only, no `jq`.
   Chaos Mesh CRDs need `kubectl apply --server-side`; the vendored tree
   under `manifests/chaos-mesh/` is never edited by hand, and its
@@ -109,9 +114,13 @@ needs Docker; k8s scenarios also need kind and kubectl.
   pod lingers for the whole grace period and is still "a pod in the
   namespace" when the check looks.
 - A check that counts failed calls in a caller's log needs a log that is
-  clean to begin with: `setup.sh` rolls the server out before it applies
-  the caller and dies if the caller logged a failure, and a server whose
-  pods get replaced during the task carries `lifecycle.preStop.sleep`.
+  clean to begin with and that stays the caller's: the caller is quiet
+  until its first answer, `setup.sh` rolls the server out before it applies
+  the caller, dies if the caller logged a failure and puts a hash of the
+  caller pod's UID with the nonce on the namespace. `check.sh` reads the
+  whole log of that pod and no other (a replaced pod, or a restarted
+  container, fails), so a missed call is not forgiven with time. A server
+  whose pods get replaced during the task carries `lifecycle.preStop.sleep`.
   A caller of a name that did not exist yet keeps failing for up to thirty
   seconds after the Service appears (CoreDNS caches the negative answer);
   the FAIL line says so and the solution waits.

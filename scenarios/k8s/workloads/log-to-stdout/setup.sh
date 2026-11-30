@@ -36,7 +36,7 @@ kubectl -n "$NS" rollout status deploy/phoenix-api --timeout="$(budget 150)s" >/
 
 for _ in $(seq 1 30); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
-  if kubectl --request-timeout=20s -n "$NS" exec deploy/phoenix-api -c api -- tail -n 1 /var/log/phoenix/access.log 2>/dev/null | grep -q 'seq='; then
+  if kubectl --request-timeout=20s -n "$NS" exec deploy/phoenix-api -c api -- tail -n 1 /var/log/phoenix/access.log 2>/dev/null | grep 'seq=' >/dev/null; then
     mark "phoenix-api is writing its access log to the file"
     exit 0
   fi

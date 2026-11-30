@@ -23,7 +23,7 @@ spec:
 EOF
 
 for _ in $(seq 1 30); do
-  if kubectl --request-timeout=20s -n ledger logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'edge=ok(phoenix-archive-'; then
+  if kubectl --request-timeout=20s -n ledger logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'edge=ok(phoenix-archive-' >/dev/null; then
     exit 0
   fi
   sleep 3

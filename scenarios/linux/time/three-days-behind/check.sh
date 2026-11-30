@@ -63,7 +63,7 @@ script_pids() {
 oldest_marked() {
   local p started age best="" best_age=""
   for p in $1; do
-    environ_of "$p" | grep -qx "LEDGER_INSTANCE=$SEV_NONCE" || continue
+    environ_of "$p" | grep -x "LEDGER_INSTANCE=$SEV_NONCE" >/dev/null || continue
     started=$(start_ticks "$p") || continue
     age=$(( (started - init_start) / tck ))
     if [ -z "$best_age" ] || [ "$age" -lt "$best_age" ]; then
@@ -268,10 +268,10 @@ else
         say_fail "sourcing $ENV_FILE the way signer-run does still yields '$got'; the next restart of the signer would bring QA's clock back"
       fi
     done
-    if ! printf '%s\n' "$yields" | grep -qxF "LEDGER_SIGNING_KEY=$KEY"; then
+    if ! printf '%s\n' "$yields" | grep -xF "LEDGER_SIGNING_KEY=$KEY" >/dev/null; then
       say_fail "sourcing $ENV_FILE no longer yields LEDGER_SIGNING_KEY=$KEY; the signer needs its key"
     fi
-    if ! printf '%s\n' "$yields" | grep -qxF "LEDGER_TOKEN_FILE=$TOKEN"; then
+    if ! printf '%s\n' "$yields" | grep -xF "LEDGER_TOKEN_FILE=$TOKEN" >/dev/null; then
       say_fail "sourcing $ENV_FILE no longer yields LEDGER_TOKEN_FILE=$TOKEN; the signer needs the issuer's token"
     fi
   fi

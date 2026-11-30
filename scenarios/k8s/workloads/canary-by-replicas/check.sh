@@ -90,7 +90,7 @@ fi
 if [ "$fail" -eq 0 ]; then
   seen=0
   for _ in $(seq 1 15); do
-    if k -n "$NS" logs deploy/phoenix-web --tail=60 2>/dev/null | grep -q 'ok: answered by phoenix-api-canary-'; then
+    if k -n "$NS" logs deploy/phoenix-web --tail=60 2>/dev/null | grep 'ok: answered by phoenix-api-canary-' >/dev/null; then
       seen=1
       break
     fi
@@ -99,7 +99,7 @@ if [ "$fail" -eq 0 ]; then
   if [ "$seen" -ne 1 ]; then
     say_fail "phoenix-web has not been answered by a canary pod in its last 60 calls"
   fi
-  if k -n "$NS" logs deploy/phoenix-web --tail=15 2>/dev/null | grep -q 'unreachable'; then
+  if k -n "$NS" logs deploy/phoenix-web --tail=15 2>/dev/null | grep 'unreachable' >/dev/null; then
     say_fail "calls through the Service are failing since the canary joined; does it answer on port 8080 like phoenix-api?"
   fi
 fi

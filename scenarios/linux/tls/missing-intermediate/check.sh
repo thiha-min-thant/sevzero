@@ -30,7 +30,7 @@ tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 rep=""
 for p in $(pgrep -f /usr/local/lib/phoenix-reporter/phoenix-reporter || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "PHOENIX_REPORTER_INSTANCE=$SEV_NONCE"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "PHOENIX_REPORTER_INSTANCE=$SEV_NONCE" >/dev/null; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       rep=$p
@@ -88,7 +88,7 @@ for _ in $(seq 1 5); do
   if [ -f "$STATUS" ]; then
     line=$(cat "$STATUS")
     ts=${line##*ts=}
-    if [ $(( $(date +%s) - ${ts:-0} )) -le 10 ] && printf '%s' "$line" | grep -q '^ok '; then
+    if [ $(( $(date +%s) - ${ts:-0} )) -le 10 ] && printf '%s' "$line" | grep '^ok ' >/dev/null; then
       ok=$((ok + 1))
     fi
   fi

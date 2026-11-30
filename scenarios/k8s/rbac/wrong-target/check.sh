@@ -123,11 +123,11 @@ else
   forbidden=0
   for _ in $(seq 1 5); do
     recent=$(k -n "$GAME_NS" logs "$newest" --since=60s 2>/dev/null)
-    if printf '%s\n' "$recent" | grep 'terminating pod' | grep -Eq ' namespace=gameday( |$)'; then
+    if printf '%s\n' "$recent" | grep 'terminating pod' | grep -E ' namespace=gameday( |$)' >/dev/null; then
       killed=1
       break
     fi
-    if printf '%s\n' "$recent" | grep -q 'forbidden'; then
+    if printf '%s\n' "$recent" | grep 'forbidden' >/dev/null; then
       forbidden=1
     fi
     sleep 5
@@ -234,7 +234,7 @@ fi
 
 # phoenix-web must still get answers through the Service (collateral intact).
 recent=$(k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null)
-if ! printf '%s\n' "$recent" | grep -q ' ok$'; then
+if ! printf '%s\n' "$recent" | grep ' ok$' >/dev/null; then
   say_fail "phoenix-web has not logged an ok call to phoenix-api in its last 5 lines (latest: $(printf '%s\n' "$recent" | tail -n 1))"
 fi
 

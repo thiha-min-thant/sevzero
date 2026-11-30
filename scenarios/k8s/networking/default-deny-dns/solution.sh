@@ -33,7 +33,7 @@ spec:
 EOF
 
 for _ in $(seq 1 40); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'api=ok archive=blocked'; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'api=ok archive=blocked' >/dev/null; then
     exit 0
   fi
   sleep 3
