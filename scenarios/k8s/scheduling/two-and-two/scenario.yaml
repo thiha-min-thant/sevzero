@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/scheduling/two-and-two
+title: Two replicas in each zone
+description: |
+  This cluster has two workers, one in each zone: the nodes carry the
+  label topology.kubernetes.io/zone with the values zone-a and zone-b.
+  After last week's maintenance all four replicas of phoenix-api in
+  namespace ledger ended up in zone-a; if that zone goes, the service
+  goes with it.
+
+  Make the scheduler keep phoenix-api spread over the zones: the numbers
+  of its replicas in any two zones may never differ by more than one,
+  and a replica that cannot be placed within that rule stays Pending
+  rather than joins the larger group. Then roll the Deployment so that
+  the four replicas run two and two.
+
+  The Deployment is edited in place; its image, command and replica
+  count stay. The nodes and their labels are not to be changed, and
+  nothing may pin a replica to a node by name.
+track: k8s
+topic: scheduling
+level: advanced
+time_limit: 15m
+type: task
+hints:
+  - "kubectl explain deployment.spec.template.spec.topologySpreadConstraints lists maxSkew, topologyKey, whenUnsatisfiable and labelSelector. The selector has to match phoenix-api's own Pods, or the constraint counts nothing."
+  - "A constraint is applied when a Pod is scheduled, never afterwards. During a rollout the replicas of the old revision still stand in zone-a and are counted, so the new ones can end up three and one."
+  - "matchLabelKeys: [pod-template-hash] in the constraint makes it count the Pods of each revision by themselves. kubectl -n ledger get pods -l app=phoenix-api -o wide, with kubectl get nodes -L topology.kubernetes.io/zone, shows the result."
+exams:
+  - cka/workloads-and-scheduling
