@@ -25,7 +25,7 @@ questions:
       - On the local disk of every worker node
       - In the memory of kube-controller-manager
     answer: 1
-    explanation: etcd is the consistent, highly-available key value store used as the backing store for all cluster data. The API server is the only component that reads and writes it.
+    explanation: etcd is the consistent and highly-available key value store used as Kubernetes' backing store for all cluster data. That is also why the page asks you to have a back up plan for the data in it.
     reference: https://kubernetes.io/docs/concepts/architecture/
   - id: kcna-fundamentals-static-pods
     domain: kubernetes-fundamentals
@@ -379,7 +379,7 @@ questions:
       - A Role in payments and a ClusterRoleBinding
       - A ServiceAccount and a ClusterRole
     answer: 1
-    explanation: A Role always sets permissions within a particular namespace, and a RoleBinding grants it within that namespace. A ClusterRoleBinding grants access cluster-wide, and it cannot reference a Role.
+    explanation: A Role always sets permissions within a particular namespace, and a RoleBinding grants permissions within a specific namespace. A ClusterRoleBinding grants access cluster-wide; it is what binds a ClusterRole to all the namespaces of a cluster.
     reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
   - id: kcna-orchestration-previous-logs
     domain: container-orchestration
@@ -387,8 +387,8 @@ questions:
     options:
       - kubectl describe pod POD
       - kubectl logs POD --previous
-      - kubectl get events --previous
-      - kubectl logs POD --since=crash
+      - kubectl get events --field-selector involvedObject.name=POD
+      - kubectl logs POD --all-containers
     answer: 2
     explanation: If a container has previously crashed, kubectl logs with --previous prints the log of the previous instance. Without the flag you get the log of the container that is running now.
     reference: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/

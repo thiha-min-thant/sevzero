@@ -312,7 +312,7 @@ questions:
       - enforce
       - audit
       - warn
-      - deny
+      - restricted                     # a level, not a mode: wrong options are real things
     answer: 1                          # the number of the right option, 1-4
     explanation: In enforce mode policy violations cause the Pod to be rejected. ...   # 20-800 characters
     reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/   # https
