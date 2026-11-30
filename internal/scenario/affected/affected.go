@@ -44,13 +44,16 @@ type Plan struct {
 	Reasons []string
 }
 
-// inertDirs and inertFiles are read by people, by the linters or by the quiz
-// command, and never by a scenario that runs or by the code that runs it.
-// Go code is not listed, whatever it is for: it is compiled into the binary
-// that runs every scenario, and saying which of it validation can reach is
-// a proof nobody would keep up to date.
+// inertDirs and inertFiles are read by people, by the linters, by the quiz
+// command or by an author's own tools, and never by a scenario that runs or
+// by the code that runs it. The Go code of this module is not listed,
+// whatever it is for: it is compiled into the binary that runs every
+// scenario, and saying which of it validation can reach is a proof nobody
+// would keep up to date. hack/ is listed although it holds Go: that code is
+// a module of its own, which the binary cannot import without a change to
+// go.mod, and go.mod selects everything.
 var (
-	inertDirs  = []string{"docs/", "quizzes/", "spec/", ".claude/"}
+	inertDirs  = []string{"docs/", "quizzes/", "spec/", ".claude/", "hack/"}
 	inertFiles = map[string]bool{"LICENSE": true, ".gitignore": true, "Makefile": true}
 )
 
@@ -81,7 +84,8 @@ func inert(path string) bool {
 //     rules do not know, and selects the whole track; directly under the
 //     root it selects everything.
 //   - Outside the root, documentation, question banks, the format
-//     specification, the authoring skills and the Makefile select nothing.
+//     specification, the authoring skills, the authors' tools under hack/
+//     and the Makefile select nothing.
 //     Everything else (Go code, go.mod, the workflow, a path these rules
 //     have never seen) selects everything.
 func Select(changed []string, root string, scenarios []Scenario) Plan {

@@ -200,12 +200,13 @@ needs Docker; k8s scenarios also need kind and kubectl.
   scenario whose own files changed, the scenarios whose scripts name a
   changed add-on as `_addons/<name>`, and every scenario when Go code,
   `go.mod`, anything under `.github/` or a path the rules do not know
-  changed. Documentation, `quizzes/`, `spec/`, `.claude/` and the Makefile
-  validate nothing. A file that several scenarios share outside an add-on
-  makes the whole track run, so shared software goes into an add-on. A push
-  to `main` is compared with the commit before it; `gh workflow run ci.yml
-  --ref <branch>` validates everything, and is what to run after a change
-  that the rules cannot see (a new runner image, a registry that moved).
+  changed. Documentation, `quizzes/`, `spec/`, `.claude/`, `hack/` and the
+  Makefile validate nothing. A file that several scenarios share outside
+  an add-on makes the whole track run, so shared software goes into an
+  add-on. A push to `main` is compared with the commit before it; `gh
+  workflow run ci.yml --ref <branch>` validates everything, and is what to
+  run after a change that the rules cannot see (a new runner image, a
+  registry that moved).
 - `sev exam` readiness and a `sev mock` score are statements about
   practice on this repository's material, never a promise about an exam
   result; keep the wording that way in output and docs. Pass marks in

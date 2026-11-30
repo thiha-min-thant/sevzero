@@ -109,6 +109,13 @@ func TestSelect(t *testing.T) {
 			},
 		},
 		{
+			name: "an author's tools select nothing, their Go module included",
+			changed: []string{
+				"hack/offline-checks/bin/kubectl", "hack/offline-checks/tests/test_two_and_two.py",
+				"hack/offline-checks/jp/main.go", "hack/offline-checks/jp/go.mod", "hack/quiz/add.py",
+			},
+		},
+		{
 			name:    "Go code selects everything, whatever it is for",
 			changed: []string{"internal/quiz/quiz.go"},
 			all:     true,
