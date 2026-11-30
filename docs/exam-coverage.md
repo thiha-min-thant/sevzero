@@ -130,7 +130,8 @@ need something the k8s runtime does not offer yet; see the last section.
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver` | NodePort, LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
-| Gateway API, Ingress | | both *(needs a controller)* |
+| Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener` | an Ingress to migrate to a Gateway and HTTPRoute |
+| Ingress | | *(needs an ingress controller)* |
 | **Storage (10%)** | | |
 | PVs and PVCs | `storage/unbound-claim` | reclaim policies, access modes, dynamic provisioning |
 | **Troubleshooting (30%)** | | |
@@ -149,7 +150,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Multi-container patterns | `workloads/log-to-stdout` | an init container that prepares a volume |
 | Container images | | build and modify an image *(runtime: registry)* |
 | **Application Deployment (20%)** | | |
-| Canary and blue/green with primitives | `workloads/canary-by-replicas` | a blue/green switch of a Service |
+| Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight` | a blue/green switch of a Service |
 | Rolling updates | `workloads/stuck-rollout` | a rolling update with its strategy to set |
 | Helm, Kustomize | | each |
 | **Application Observability and Maintenance (15%)** | | |
@@ -164,7 +165,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | CRDs and operators | | a custom resource to create from a CRD |
 | **Services and Networking (20%)** | | |
 | Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress` | a Service to create for an existing Deployment |
-| Ingress | | *(needs a controller)* |
+| Ingress | | *(needs an ingress controller)* |
 
 ### CKS
 
@@ -198,18 +199,19 @@ need something the k8s runtime does not offer yet; see the last section.
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
 | kube-proxy and CNI alternatives | | kube-proxy modes *(runtime: node shell)* |
-| Gateway API | | Gateway and HTTPRoute *(needs a controller)* |
+| Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight` | path and method matches, filters (redirect, header rewrite) |
 | **Advanced Traffic Management (20%)** | | all of it: routing to expose networks, egress gateways, cross-cluster discovery, LLM traffic |
 | **Network Security and Policy (25%)** | | |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | policy tiers (AdminNetworkPolicy) |
-| Encryption, Gateway TLS, pod-level authentication | | each |
+| TLS certificates for the Gateway API | `gateway/https-listener` | a certificate in another namespace (ReferenceGrant), an expired one to replace |
+| Node and pod encryption, pod-level authentication | | each *(add-on: Cilium)* |
 | **Observability (15%)** | | all of it: metrics, tracing, flow logs |
 
 ## What the open items need
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and seven scenarios use
+1. **More build tasks.** The `task` type exists and ten scenarios use
    it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -221,10 +223,15 @@ In the order they unblock the most curriculum weight:
    manifests, AppArmor and seccomp profiles, iptables and tcpdump.
    `cluster.yaml` is already a kind configuration; `sev shell --node`
    and the security position on it are the work.
-3. **Vendored add-ons**, pinned by digest and installed the way Chaos Mesh
-   is today: a Gateway API controller, metrics-server, Cilium with Hubble
-   (CKNE traffic management, encryption and observability; CKS pod-to-pod
-   encryption), Falco, Trivy and kube-bench.
+3. **More vendored add-ons.** The first one is in:
+   `scenarios/k8s/_addons/gateway-api` holds Gateway API v1.7.0 and NGINX
+   Gateway Fabric v2.9.1 once, and the five `gateway` scenarios install it
+   from there ("Add-ons" in `spec/scenario-format.md`). Still to come, in
+   the same form: an ingress controller, metrics-server, Cilium with
+   Hubble (CKNE traffic management, encryption and observability; CKS
+   pod-to-pod encryption), Falco, Trivy and kube-bench. NGINX Gateway
+   Fabric also ships an install with the Gateway API Inference Extension,
+   which is where CKNE's "Optimizing LLM Traffic" would start.
 4. **Larger question banks.** Twenty questions per exam prove the format;
    the real exams draw sixty from a much larger pool.
 5. **A timed mock exam**: a playlist of scenarios drawn by domain weight

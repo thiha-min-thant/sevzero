@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Forty-one scenarios across nineteen topics, each an original incident or
+Forty-six scenarios across twenty topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -59,13 +59,19 @@ rotated), differs in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Seven scenarios are build tasks (`task`). Nothing is broken: the brief
+Ten scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a CronJob, a
-sidecar, a Secret, a hardened pod, a Pod Security policy, a NetworkPolicy),
+sidecar, a Secret, a hardened pod, a Pod Security policy, a NetworkPolicy,
+a Gateway with its routes, a weighted split, an HTTPS listener),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
 leave alone still has to be left alone.
+
+The five `k8s/gateway` scenarios run on a Gateway API controller that
+their setup installs from a shared, vendored add-on: Gateway API v1.7.0
+with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
+([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
 
 | Scenario | Type | Level | Time | The incident |
 |---|---|---|---|---|
@@ -74,6 +80,11 @@ leave alone still has to be left alone.
 | `k8s/config/stale-environment` | ctf | intermediate | 20m | The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
+| `k8s/gateway/backend-not-permitted` | fix | intermediate | 15m | A route in one namespace sends to a Service in another, and every request through the edge fails. The owner of the Service has to grant the reference, for that one Service and no other. |
+| `k8s/gateway/canary-by-weight` | task | intermediate | 12m | Rewrite one HTTPRoute so that requests with a header always reach the canary and all others are split nine to one, without touching Gateway, Services or Deployments. |
+| `k8s/gateway/expose-the-api` | task | intermediate | 12m | Publish a Service through the cluster's Gateway API controller: a Gateway with an HTTP listener and an HTTPRoute for one host. Any other host must get 404. |
+| `k8s/gateway/https-listener` | task | intermediate | 12m | The caller moved to https and nothing listens on 443. Add an HTTPS listener to the existing Gateway that terminates TLS with the issued certificate; the caller verifies it against the CA. |
+| `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
@@ -129,10 +140,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          21         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          20         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  20         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  17         0          5/5      0%         Certified Kubernetes Application Developer
+cka   hands-on         120m  25         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  18         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  7          0          4/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  8          0          3/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  13         0          3/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
@@ -159,7 +170,7 @@ engine (or its VM on macOS) can give a session, not the laptop as a whole.
 |---|---|---|
 | CPU | 1 core for the container, 2 recommended | 2 cores available to Docker, 4 recommended |
 | Memory | 512 MiB for the container (the hard cap, swap disabled), 2 GiB available to Docker | 4 GiB available to Docker, 8 GiB recommended |
-| Disk | about 150 MiB per scenario image, on a shared Debian base | about 5 GiB: the kind node image, Chaos Mesh and the sample workloads |
+| Disk | about 150 MiB per scenario image, on a shared Debian base | about 5 GiB: the kind node image, Chaos Mesh, the Gateway API controller and the sample workloads |
 | Architecture | `amd64` or `arm64` | `amd64` or `arm64` |
 
 Every image is pinned by digest and multi-arch, so Apple silicon and Intel
@@ -183,7 +194,10 @@ resource settings or with `colima start --cpu 4 --memory 8`.
   `kubectl` within one minor version of the pinned Kubernetes 1.37 (so
   1.36 or newer), and `bash` 3.2 or newer on the host, because the
   scenario scripts run on your machine against the session's kubeconfig
-  (the stock macOS bash is enough; `jq` is not needed).
+  (the stock macOS bash is enough; `jq` is not needed). Two scenarios
+  mint certificates on the host and also need `openssl` (LibreSSL as
+  shipped with macOS is enough): `k8s/tls/stale-bundle` and
+  `k8s/gateway/https-listener`.
 - To run the linters locally: nothing beyond Docker. `make lint` falls
   back to pinned images for shellcheck, hadolint and the schema check when
   the binaries are not on your PATH.
@@ -264,8 +278,8 @@ capture-the-flag one. `sev validate` is the gate, locally and in CI.
 
 - Exam coverage, in the order of [docs/exam-coverage.md](docs/exam-coverage.md):
   more build tasks per competency, a node shell and multi-node clusters,
-  vendored add-ons (a Gateway API controller, Cilium
-  with Hubble, Falco, Trivy, kube-bench), larger question banks, a timed
+  more vendored add-ons beside the Gateway API controller (Cilium with
+  Hubble, an ingress controller, Falco, Trivy, kube-bench), larger question banks, a timed
   mock exam.
 - AI agents: a scenario generator, a tutor, a reviewer that reads the
   transcript, and a solver to validate difficulty.

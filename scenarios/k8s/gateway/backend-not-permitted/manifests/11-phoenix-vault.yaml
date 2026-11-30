@@ -1,0 +1,61 @@
+# The archive team's other Service. Nobody outside ledger-db may route to it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-vault
+  namespace: ledger-db
+  labels:
+    app: phoenix-vault
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-vault
+  template:
+    metadata:
+      labels:
+        app: phoenix-vault
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          args: ["netexec", "--http-port=8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenix-vault
+  namespace: ledger-db
+spec:
+  selector:
+    app: phoenix-vault
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
