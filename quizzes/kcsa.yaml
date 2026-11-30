@@ -305,6 +305,28 @@ questions:
     answer: 4
     explanation: Enabling the AlwaysAllow mode bypasses authorization; the documentation warns not to use it on a cluster where you do not trust all potential API clients, including the workloads that you run. Granting permissions to kubelets based on their Pods is what the Node mode does.
     reference: https://kubernetes.io/docs/reference/access-authn-authz/authorization/
+  - id: kcsa-components-kubelet-read-only-port
+    domain: kubernetes-cluster-component-security
+    question: What is the kubelet's readOnlyPort, and what is its default in the kubelet configuration?
+    options:
+      - A port that serves without authentication or authorization; the default is 0, which disables it
+      - The port of the kubelet's authenticated HTTPS API; the default is 10250
+      - A port that serves health checks to the API server only; the default is 10248
+      - A port for the container runtime's streaming API; the default is 10010
+    answer: 1
+    explanation: readOnlyPort is the read-only port for the Kubelet to serve on with no authentication/authorization. Setting this field to 0 disables the read-only service, and the default is 0 (disabled).
+    reference: https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/
+  - id: kcsa-components-node-authorizer-identity
+    domain: kubernetes-cluster-component-security
+    question: Which identity must a kubelet present in order to be authorized by the Node authorizer?
+    options:
+      - The username kubelet in the group system:masters
+      - A username of system:node:<nodeName> in the group system:nodes
+      - The ServiceAccount default of the namespace kube-node-lease
+      - Any client certificate signed by the cluster's certificate authority
+    answer: 2
+    explanation: In order to be authorized by the Node authorizer, kubelets must use a credential that identifies them as being in the system:nodes group, with a username of system:node:<nodeName>.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/node/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -549,6 +571,50 @@ questions:
     answer: 2
     explanation: The first provider in the list is used to encrypt resources written into the storage. When reading from storage, each provider that matches the stored data attempts in order to decrypt it. If identity is the first provider, resources are written as-is, without encryption.
     reference: https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/
+  - id: kcsa-fundamentals-authorizer-sequence
+    domain: kubernetes-security-fundamentals
+    question: The API server is configured with several authorization modes. How is a request decided?
+    options:
+      - Every authorizer has to approve the request
+      - The last authorizer in the list has the final word
+      - Each is checked in sequence; the first to approve or deny decides at once, and if all have no opinion the request is denied
+      - The request is allowed unless one of the authorizers denies it
+    answer: 3
+    explanation: When multiple authorization modules are configured, each is checked in sequence. If any authorizer approves or denies a request, that decision is immediately returned and no other authorizer is consulted. If all modules have no opinion on the request, then the request is denied.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authorization/
+  - id: kcsa-fundamentals-default-deny-egress-dns
+    domain: kubernetes-security-fundamentals
+    question: A namespace gets a NetworkPolicy that selects all Pods and allows no egress. Its workloads stop resolving Service names. Why?
+    options:
+      - Because CoreDNS is restarted whenever a NetworkPolicy changes
+      - Because an egress policy deletes the Pods' DNS configuration
+      - Because NetworkPolicies apply to DNS only
+      - Because a default deny for egress also blocks DNS traffic; a separate policy has to allow egress to the DNS server
+    answer: 4
+    explanation: "A default deny-all egress policy ensures that even Pods that are not selected by any other NetworkPolicy are not allowed egress traffic, and it also blocks DNS traffic: if workloads need DNS resolution, a separate NetworkPolicy has to allow egress to the DNS server."
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - id: kcsa-fundamentals-netpol-and-or
+    domain: kubernetes-security-fundamentals
+    question: An ingress rule's from list has ONE element that contains both a namespaceSelector and a podSelector. Which sources does it allow?
+    options:
+      - Pods that match the podSelector, in namespaces that match the namespaceSelector
+      - All Pods in the matching namespaces, and in addition the matching Pods of the policy's own namespace
+      - All Pods in the matching namespaces only; the podSelector is ignored
+      - "No Pods: the two selectors cannot be combined"
+    answer: 1
+    explanation: A single to/from entry that specifies both namespaceSelector and podSelector selects particular Pods within particular namespaces. Written as two elements of the from array, the same selectors would allow the one or the other, which is why the page warns to use correct YAML syntax.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - id: kcsa-fundamentals-immutable-secret
+    domain: kubernetes-security-fundamentals
+    question: "What does marking a Secret as immutable (immutable: true) give you?"
+    options:
+      - Its data is encrypted in etcd
+      - Protection from accidental or unwanted updates, and less load on kube-apiserver because the kubelet need not watch it
+      - It can be read by the Pods of one node only
+      - It is deleted automatically when the last Pod that uses it is gone
+    answer: 2
+    explanation: "Preventing changes to the data of an existing Secret protects you from accidental (or unwanted) updates that could cause application outages and, in clusters that use Secrets extensively, significantly reduces load on kube-apiserver: the kubelet does not need to maintain a watch on Secrets that are marked as immutable."
+    reference: https://kubernetes.io/docs/concepts/configuration/secret/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -705,6 +771,28 @@ questions:
     answer: 4
     explanation: Control plane isolation ensures that different tenants cannot access or affect each others' Kubernetes API resources. Data plane isolation ensures that pods and workloads for different tenants are sufficiently isolated.
     reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-threat-host-namespaces
+    domain: kubernetes-threat-model
+    question: Which Pod fields does the Baseline Pod Security Standard restrict under the control "Host Namespaces"?
+    options:
+      - spec.nodeName and spec.nodeSelector
+      - spec.serviceAccountName and spec.automountServiceAccountToken
+      - spec.hostNetwork, spec.hostPID and spec.hostIPC
+      - spec.dnsPolicy and spec.hostname
+    answer: 3
+    explanation: Under Host Namespaces the Baseline policy states that sharing the host namespaces must be disallowed, and restricts spec.hostNetwork, spec.hostPID and spec.hostIPC.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - id: kcsa-threat-restricted-capabilities
+    domain: kubernetes-threat-model
+    question: What does the Restricted Pod Security Standard require of a container's Linux capabilities?
+    options:
+      - That no capability is dropped, so that the defaults stay predictable
+      - That NET_ADMIN and SYS_ADMIN are dropped; all others may stay
+      - That capabilities are set by the container runtime only
+      - That it drops ALL capabilities and adds back at most NET_BIND_SERVICE
+    answer: 4
+    explanation: Under the Restricted policy, containers must drop ALL capabilities, and are only permitted to add back the NET_BIND_SERVICE capability.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -839,6 +927,17 @@ questions:
     answer: 2
     explanation: "Audit backends persist audit events to an external storage. Out of the box, the kube-apiserver provides two backends: a log backend, which writes events into the filesystem, and a webhook backend, which sends events to an external HTTP API."
     reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+  - id: kcsa-platform-kms-envelope
+    domain: platform-security
+    question: How does the KMS encryption provider protect data in etcd?
+    options:
+      - "With envelope encryption: data is encrypted with a data encryption key, and that key is encrypted with a key encryption key that is stored and managed in a remote KMS"
+      - By sending every object to the remote KMS, which stores it in place of etcd
+      - By hashing every Secret with a key that the KMS rotates
+      - By encrypting etcd's disk on each control plane node
+    answer: 1
+    explanation: The KMS encryption provider uses an envelope encryption scheme to encrypt data in etcd. The data is encrypted using a data encryption key (DEK). The DEKs are encrypted with a key encryption key (KEK) that is stored and managed in a remote KMS.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks

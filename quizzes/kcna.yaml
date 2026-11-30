@@ -424,6 +424,72 @@ questions:
     answer: 4
     explanation: A PDB limits the number of Pods of a replicated application that are down simultaneously from voluntary disruptions. Tools such as kubectl drain respect it by calling the Eviction API. Involuntary disruptions cannot be prevented by PDBs.
     reference: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
+  - id: kcna-fundamentals-millicpu
+    domain: kubernetes-fundamentals
+    question: "A container requests cpu: 500m. How much is that?"
+    options:
+      - Half of one CPU, on whatever machine the container runs
+      - 500 CPUs
+      - Half of all the CPUs of the node it is scheduled to
+      - 500 millionths of one CPU
+    answer: 1
+    explanation: "For CPU resource units, 0.1 is equivalent to 100m, read as \"one hundred millicpu\", and a request of 0.5 asks for half as much CPU time as 1.0. CPU is always an absolute amount, never a relative one: 500m represents roughly the same computing power on a single-core, dual-core or 48-core machine."
+    reference: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+  - id: kcna-fundamentals-controller-manager
+    domain: kubernetes-fundamentals
+    question: Which control plane component runs the controller processes, compiled into a single binary although each controller is logically a process of its own?
+    options:
+      - kube-scheduler
+      - kube-controller-manager
+      - kube-apiserver
+      - kube-proxy
+    answer: 2
+    explanation: kube-controller-manager is the control plane component that runs controller processes. Logically, each controller is a separate process, but to reduce complexity they are all compiled into a single binary and run in a single process.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-fundamentals-core-group-path
+    domain: kubernetes-fundamentals
+    question: "At which REST path does the API server serve the core group (also called the legacy group), the one written as apiVersion: v1?"
+    options:
+      - /apis/core/v1
+      - /apis/v1
+      - /api/v1
+      - /core/v1
+    answer: 3
+    explanation: "The core (also called legacy) group is found at REST path /api/v1, and it is not specified as part of the apiVersion field: apiVersion: v1. The named groups are at REST path /apis/$GROUP_NAME/$VERSION."
+    reference: https://kubernetes.io/docs/reference/using-api/
+  - id: kcna-fundamentals-kubeconfig-context
+    domain: kubernetes-fundamentals
+    question: Which three parameters does a context in a kubeconfig file group under one name?
+    options:
+      - A cluster, a certificate and a token
+      - A user, a role and a namespace
+      - A server, a port and a certificate authority
+      - A cluster, a namespace and a user
+    answer: 4
+    explanation: "A context element in a kubeconfig file is used to group access parameters under a convenient name. Each context has three parameters: cluster, namespace, and user."
+    reference: https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/
+  - id: kcna-fundamentals-container-states
+    domain: kubernetes-fundamentals
+    question: Which of these is a container state, as opposed to a Pod phase?
+    options:
+      - Waiting
+      - Pending
+      - Succeeded
+      - Unknown
+    answer: 1
+    explanation: "There are three possible container states: Waiting, Running, and Terminated. Pending, Running, Succeeded, Failed and Unknown are the phases of a Pod."
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-fundamentals-grace-period
+    domain: kubernetes-fundamentals
+    question: A Pod is deleted and does not set terminationGracePeriodSeconds. How long is it given to terminate gracefully?
+    options:
+      - 5 seconds
+      - 30 seconds
+      - 60 seconds
+      - As long as its containers need
+    answer: 2
+    explanation: A Pod is granted a term to terminate gracefully, which defaults to 30 seconds.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -712,6 +778,39 @@ questions:
     answer: 1
     explanation: "\"Default\" is not the default DNS policy. If dnsPolicy is not explicitly specified, then \"ClusterFirst\" is used: a query that does not match the cluster domain suffix is forwarded to an upstream nameserver by the DNS server."
     reference: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+  - id: kcna-orchestration-loadbalancer-type
+    domain: container-orchestration
+    question: What does a Service of type LoadBalancer rely on?
+    options:
+      - A load balancing component that is part of every Kubernetes cluster
+      - An Ingress controller in the cluster
+      - A load balancer that you provide yourself or that a cloud provider integration supplies; Kubernetes does not directly offer one
+      - kube-proxy running in IPVS mode on every node
+    answer: 3
+    explanation: The type LoadBalancer exposes the Service externally using an external load balancer. Kubernetes does not directly offer a load balancing component; you must provide one, or you can integrate your Kubernetes cluster with a cloud provider.
+    reference: https://kubernetes.io/docs/concepts/services-networking/service/
+  - id: kcna-orchestration-default-storageclass
+    domain: container-orchestration
+    question: A PersistentVolumeClaim does not request a specific StorageClass. What can a cluster administrator set up so that such claims are still provisioned dynamically?
+    options:
+      - A LimitRange in the claim's namespace
+      - A ResourceQuota for storage
+      - A PersistentVolume with the reclaim policy Recycle
+      - A default StorageClass, which applies to claims that do not request a class
+    answer: 4
+    explanation: As an administrator, you can specify a default StorageClass that applies to any PVCs that do not request a specific class.
+    reference: https://kubernetes.io/docs/concepts/storage/storage-classes/
+  - id: kcna-orchestration-crashloopbackoff
+    domain: container-orchestration
+    question: kubectl get pods shows CrashLoopBackOff for a Pod. What does that indicate?
+    options:
+      - A container keeps failing and restarting, and the delay before its next restart is in effect
+      - The image of a container could not be pulled
+      - The Pod could not be scheduled to any node
+      - The Pod was evicted because its node ran out of memory
+    answer: 1
+    explanation: After an initial crash Kubernetes applies an exponential backoff delay for subsequent restarts. CrashLoopBackOff indicates that the backoff delay mechanism is currently in effect for a container that is in a crash loop, failing and restarting repeatedly.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -890,6 +989,28 @@ questions:
     answer: 3
     explanation: .spec.progressDeadlineSeconds defaults to 600. Kubernetes takes no action on a stalled Deployment other than to report a status condition with reason ProgressDeadlineExceeded, and the Deployment controller keeps retrying; higher level orchestrators can act on the condition, for example by rolling back.
     reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-rollout-pause
+    domain: cloud-native-application-delivery
+    question: You want to make several changes to a Deployment's Pod template and have them rolled out together, once. What lets you do that?
+    options:
+      - Scaling the Deployment to zero before the changes
+      - Pausing the rollout (kubectl rollout pause), making the changes, and resuming it
+      - Setting the strategy to Recreate
+      - Deleting the Deployment's ReplicaSets after each change
+    answer: 2
+    explanation: You can pause rollouts for a Deployment before you trigger one or more updates, and resume them when you are ready to apply those changes. This allows you to apply multiple fixes in between pausing and resuming without triggering unnecessary rollouts.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-recommended-labels
+    domain: cloud-native-application-delivery
+    question: A common set of labels lets tools work with the same objects interoperably. Which prefix do the recommended labels share?
+    options:
+      - kubernetes.io
+      - k8s.io
+      - app.kubernetes.io
+      - helm.sh
+    answer: 3
+    explanation: "A common set of labels allows tools to work interoperably, describing objects in a common manner that all tools can understand. Shared labels and annotations share a common prefix: app.kubernetes.io, as in app.kubernetes.io/name and app.kubernetes.io/instance."
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -1011,4 +1132,15 @@ questions:
       - DaemonSet
     answer: 4
     explanation: A HorizontalPodAutoscaler instructs a workload resource such as a Deployment or StatefulSet to scale. Horizontal pod autoscaling does not apply to objects that cannot be scaled, for example a DaemonSet.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+  - id: kcna-architecture-hpa-interval
+    domain: cloud-native-architecture
+    question: How does Kubernetes run horizontal Pod autoscaling?
+    options:
+      - As a continuous process inside every kubelet
+      - As an admission webhook that changes the replica count of each request
+      - As a job that the metrics server starts whenever a metric changes
+      - As a control loop in kube-controller-manager that runs intermittently, by default every 15 seconds
+    answer: 4
+    explanation: Kubernetes implements horizontal pod autoscaling as a control loop that runs intermittently; it is not a continuous process. The interval is set by the --horizontal-pod-autoscaler-sync-period parameter to the kube-controller-manager, and the default interval is 15 seconds.
     reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
