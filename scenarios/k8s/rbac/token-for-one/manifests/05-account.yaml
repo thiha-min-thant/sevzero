@@ -1,0 +1,33 @@
+# The account the product workloads share, and what it may do. Since last
+# week's hardening it hands out no token by itself: a pod that needs one has
+# to say so.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: phoenix
+  namespace: ledger
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: phoenix-pod-reader
+  namespace: ledger
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: phoenix-reads-pods
+  namespace: ledger
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: phoenix-pod-reader
+subjects:
+  - kind: ServiceAccount
+    name: phoenix
+    namespace: ledger

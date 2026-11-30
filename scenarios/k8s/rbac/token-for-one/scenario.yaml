@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/rbac/token-for-one
+title: A token for one, none for the other
+description: |
+  phoenix-reporter and phoenix-web in namespace ledger share the
+  ServiceAccount phoenix, which may get and list the pods of ledger. The
+  reporter lists them through the API every few seconds; phoenix-web never
+  calls the API.
+
+  Last week's hardening stopped the account from handing a token to every
+  pod that runs under it. Since its restart phoenix-reporter logs "no API
+  token mounted", and the capacity report is empty.
+
+  Repair the reporter and keep what the hardening achieved:
+
+  - phoenix-reporter lists pods again, with a token that the kubelet
+    mounts and renews;
+  - a pod that runs under phoenix and asks for nothing still gets no
+    token, and phoenix-web has none;
+  - nothing in ledger holds a ServiceAccount token that does not expire.
+
+  The account, its Role and RoleBinding, and phoenix-web are not to be
+  changed. phoenix-reporter is edited in place and keeps the account, its
+  image and its command.
+track: k8s
+topic: rbac
+level: intermediate
+time_limit: 12m
+type: fix
+hints:
+  - "kubectl -n ledger logs deploy/phoenix-reporter --tail=3 says what the reporter lacks. kubectl -n ledger get serviceaccount phoenix -o yaml shows the setting that took it away, from every pod that runs under the account."
+  - "Whether a token is mounted can be said in two places: on the ServiceAccount and in the pod spec (kubectl explain pod.spec.automountServiceAccountToken). Where both say something, the pod spec takes precedence."
+  - "automountServiceAccountToken: true in phoenix-reporter's pod template gives its pods the projected, short-lived token back and nobody else's: kubectl -n ledger patch deploy phoenix-reporter --type=merge -p with spec.template.spec. The reporter then logs http 200."
+exams:
+  - cks/cluster-hardening
+  - ckad/application-environment-configuration-and-security

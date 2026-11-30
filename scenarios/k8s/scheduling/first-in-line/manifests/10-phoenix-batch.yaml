@@ -1,0 +1,51 @@
+# Batch work that can wait. Each replica holds one of the node's two report
+# slots; it has no priority class, so its priority is 0.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-batch
+  namespace: ledger
+  labels:
+    app: phoenix-batch
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: phoenix-batch
+  template:
+    metadata:
+      labels:
+        app: phoenix-batch
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: batch
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                echo "$(date -u +%FT%TZ) phoenix-batch: rendering reports"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+              ledger.internal/slot: "1"
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ledger.internal/slot: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
