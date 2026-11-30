@@ -135,12 +135,13 @@ proof that the built thing works.
   so a shell loop without `trap 'exit 0' TERM` keeps its old pod
   Terminating for thirty seconds after a rollout, and the old pod still
   counts wherever the check looks at "the pods of the namespace".
-- **The pod that runs now.** `kubectl logs deploy/NAME` picks one pod, and
-  prefers the one that has been ready longest: right after a rollout that
-  is the pod being removed. A check that reads a log once takes the pod
+- **The pod that runs now.** `kubectl logs deploy/NAME` and `kubectl exec
+  deploy/NAME` pick one pod, and prefer the one that has been ready
+  longest: right after a rollout that is the pod being removed. A check
+  that reads a log once, or looks inside a container, takes the pod
   without a `deletionTimestamp` (`live_pod` in
-  `storage/claim-for-the-journal`); a check that waits for a line may
-  loop instead.
+  `storage/claim-for-the-journal` and `security/runs-as-root`); a check
+  that waits for a line may loop instead.
 - **"The caller must not miss a call."** The check counts `unreachable`
   in the caller's last 150 lines (`workloads/rolling-without-a-dip`,
   `workloads/blue-to-green`). That only holds if the log is clean to begin

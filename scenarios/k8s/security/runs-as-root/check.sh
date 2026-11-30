@@ -52,6 +52,15 @@ $line
 EOT
   [ -n "$want" ] && [ "$updated" = "$want" ] && [ "$available" = "$want" ] && [ "$total" = "$want" ]
 }
+# live_pod APP: the name of the one pod with that app label that is not being
+# deleted; nothing unless there is exactly one.
+live_pod() {
+  local pods
+  pods=$(k -n "$NS" get pods -l "app=$1" -o jsonpath='{range .items[*]}{.metadata.deletionTimestamp}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^|' | cut -d'|' -f2)
+  if [ "$(printf '%s\n' "$pods" | grep -c .)" -eq 1 ]; then
+    printf '%s' "$pods"
+  fi
+}
 # from_manifest FILE JSONPATH: a field of an object as its manifest has it,
 # read with a client-side dry run (nothing is created).
 from_manifest() {
@@ -92,7 +101,14 @@ if ! rolled_out phoenix-reporter "$NS"; then
   say_fail "phoenix-reporter has not finished rolling out (kubectl -n $NS get pods; kubectl -n $NS describe pod -l app=phoenix-reporter)"
 else
   probe='id -u; id -g; grep -E "^(CapEff|CapBnd|NoNewPrivs|Seccomp):" /proc/1/status; grep " / " /proc/mounts | head -n 1'
-  facts=$(k -n "$NS" exec deploy/phoenix-reporter -c reporter -- sh -c "$probe" 2>/dev/null)
+  # The pod that runs now. kubectl exec deploy/NAME may pick the pod the
+  # rollout has just replaced, which is still on its way out and is the old,
+  # unhardened one.
+  pod=$(live_pod phoenix-reporter)
+  facts=""
+  if [ -n "$pod" ]; then
+    facts=$(k -n "$NS" exec "$pod" -c reporter -- sh -c "$probe" 2>/dev/null)
+  fi
   uid=$(printf '%s\n' "$facts" | sed -n 1p)
   gid=$(printf '%s\n' "$facts" | sed -n 2p)
   field() { printf '%s\n' "$facts" | awk -v key="$1:" '$1 == key { print $2 }'; }
@@ -121,7 +137,9 @@ else
   last=""
   ok=0
   for _ in $(seq 1 8); do
-    last=$(k -n "$NS" logs deploy/phoenix-reporter -c reporter --tail=1 2>/dev/null)
+    if [ -n "$pod" ]; then
+      last=$(k -n "$NS" logs "$pod" -c reporter --tail=1 2>/dev/null)
+    fi
     case "$last" in *'heartbeat written as uid 10001'*) ok=1; break ;; esac
     sleep 3
   done
