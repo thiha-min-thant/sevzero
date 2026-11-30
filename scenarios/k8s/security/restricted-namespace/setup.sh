@@ -33,7 +33,7 @@ wait_log() {
   local deploy=$1 pattern=$2 tries=$3 i=0
   while [ "$i" -lt "$tries" ]; do
     if [ "$(date +%s)" -ge "$DEADLINE" ]; then return 1; fi
-    if k -n "$NS" logs "deploy/$deploy" --tail=2 2>/dev/null | grep -Eq "$pattern"; then return 0; fi
+    if k -n "$NS" logs "deploy/$deploy" --tail=2 2>/dev/null | grep -E "$pattern" >/dev/null; then return 0; fi
     sleep 3
     i=$(( i + 1 ))
   done

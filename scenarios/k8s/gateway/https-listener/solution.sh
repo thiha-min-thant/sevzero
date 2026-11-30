@@ -17,7 +17,7 @@ kubectl --request-timeout=60s -n "$NS" patch gateway phoenix-edge --type=json -p
 ]'
 
 for _ in $(seq 1 40); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'https=ok(phoenix-api-.*) http=ok'; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'https=ok(phoenix-api-.*) http=ok' >/dev/null; then
     exit 0
   fi
   sleep 3

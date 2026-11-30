@@ -30,7 +30,7 @@ original() { # original <label> <pgrep pattern> <env var>; sets ORIG to the pid,
   local label=$1 pat=$2 var=$3 p age
   ORIG=""
   for p in $(pgrep -f "$pat" || true); do
-    if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "$var=$SEV_NONCE"; then
+    if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "$var=$SEV_NONCE" >/dev/null; then
       age=$(( ($(start_ticks "$p") - init_start) / tck ))
       if [ "$age" -le "$START_WINDOW" ]; then
         ORIG=$p
@@ -95,7 +95,7 @@ for _ in $(seq 1 5); do
   if [ -f "$STATUS" ]; then
     line=$(cat "$STATUS")
     ts=${line##*ts=}
-    if [ $(( $(date +%s) - ${ts:-0} )) -le 10 ] && printf '%s' "$line" | grep -q '^phoenix-gateway=ok phoenix-archive=ok '; then
+    if [ $(( $(date +%s) - ${ts:-0} )) -le 10 ] && printf '%s' "$line" | grep '^phoenix-gateway=ok phoenix-archive=ok ' >/dev/null; then
       ok=$((ok + 1))
     fi
   fi

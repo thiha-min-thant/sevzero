@@ -34,7 +34,7 @@ wait_log() {
   local deploy=$1 pattern=$2 tries=$3 i=0
   while [ "$i" -lt "$tries" ]; do
     if [ "$(date +%s)" -ge "$DEADLINE" ]; then return 1; fi
-    if k -n "$NS" logs "deploy/$deploy" --tail=2 2>/dev/null | grep -Eq "$pattern"; then return 0; fi
+    if k -n "$NS" logs "deploy/$deploy" --tail=2 2>/dev/null | grep -E "$pattern" >/dev/null; then return 0; fi
     sleep 3
     i=$(( i + 1 ))
   done
@@ -63,7 +63,7 @@ if wait_log phoenix-web 'api=fail\(curl [0-9]+\) archive=blocked' 40; then
   mark "phoenix-web is cut off from phoenix-api"
   exit 0
 fi
-if k -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'archive=open'; then
+if k -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'archive=open' >/dev/null; then
   die "the NetworkPolicies have no effect: this cluster's network plugin does not enforce NetworkPolicy"
 fi
 die "phoenix-web never reported the failure"

@@ -48,7 +48,7 @@ for _ in $(seq 1 30); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
   open=0
   for target in "$NS/phoenix-web" "$NS/phoenix-reporter" "ledger-db/wren-probe"; do
-    if k -n "${target%%/*}" logs "deploy/${target##*/}" --tail=1 2>/dev/null | grep -q 'archive=open'; then
+    if k -n "${target%%/*}" logs "deploy/${target##*/}" --tail=1 2>/dev/null | grep 'archive=open' >/dev/null; then
       open=$(( open + 1 ))
     fi
   done

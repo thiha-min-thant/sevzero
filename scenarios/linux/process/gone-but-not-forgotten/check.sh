@@ -55,7 +55,7 @@ tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 orig=""
 for p in $(pgrep -f /usr/local/lib/phoenix-reconcile/phoenix-reconcile || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "PHOENIX_RECONCILE_INSTANCE=$(instance_of)"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "PHOENIX_RECONCILE_INSTANCE=$(instance_of)" >/dev/null; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       orig=$p

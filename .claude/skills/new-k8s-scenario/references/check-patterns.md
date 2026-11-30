@@ -142,14 +142,26 @@ proof that the built thing works.
   without a `deletionTimestamp` (`live_pod` in
   `storage/claim-for-the-journal` and `security/runs-as-root`); a check
   that waits for a line may loop instead.
-- **"The caller must not miss a call."** The check counts `unreachable`
-  in the caller's last 150 lines (`workloads/rolling-without-a-dip`,
-  `workloads/blue-to-green`). That only holds if the log is clean to begin
-  with: `setup.sh` rolls the server out first, applies the caller after
-  it and dies if the caller has logged one failure. The server carries
-  `lifecycle.preStop.sleep`, or a pod that is being replaced refuses a
-  call the Service still sent it and a correct update fails the check.
-  The FAIL line says how long an old failure stays in the window.
+- **"The caller must not miss a call."** The caller's log is the record,
+  and the check reads all of it (`workloads/rolling-without-a-dip`,
+  `workloads/blue-to-green`): one `unreachable` since the scenario started
+  fails the session, with the times of the first and the last, and the
+  FAIL line says to start again. A window of recent lines would let the
+  trainee wait a failure out. Three things make the record hold:
+  - it starts clean. The caller is quiet until its first answer (its
+    first call can go out before the cluster's DNS or the Service's rules
+    are in place); `setup.sh` rolls the server out first, applies the
+    caller after it and dies, printing the lines, if one failure is there;
+  - it stays the caller's. `setup.sh` puts a hash of the caller pod's UID
+    with the nonce on the namespace, and `caller_pod` in the check accepts
+    only that pod, not being deleted, with no restart: a replaced pod
+    starts a new, clean log;
+  - a correct change adds nothing to it. The server carries
+    `lifecycle.preStop.sleep`, or a pod that is being replaced refuses a
+    call the Service still sent it.
+  The record is read last in the check, after every wait, and also when
+  something else has failed: a missed call cannot be put right, so the
+  trainee hears of it at once.
 - **A Service the trainee edits.** A Service has no generation. Its
   identity is the nonce plus a creation time that is not later than that
   of an untouched object which setup created after it; RFC 3339 times in
@@ -214,6 +226,28 @@ route_is()   { k -n "$2" get httproute "$1" -o jsonpath="{.status.parents[*].con
   `nodeName` set (it needs no scheduler), root, and the directory mounted
   by hostPath. Write the new file next to a watched directory and `mv` it
   in, so the kubelet never reads half a file; `cp -p` first keeps the mode.
+
+## Pipelines: a reader that exits early fails a pipeline that matched
+
+Every script runs under `pipefail`. `grep -q` exits at its first match;
+if the writer is still writing (`kubectl logs` sends a line at a time), it
+is ended by SIGPIPE, the pipeline's status is the writer's 141, and
+
+```bash
+if ! k -n "$NS" logs deploy/phoenix-web --tail=5 | grep -q ' ok$'; then say_fail ...
+```
+
+fails a healthy caller once in a while: the more lines match, the sooner
+grep leaves. It is the likely cause of `rbac/wrong-target` failing once
+in CI on a caller that was being answered. Let grep read to the end:
+
+```bash
+if ! k -n "$NS" logs deploy/phoenix-web --tail=5 2>/dev/null | grep ' ok$' >/dev/null; then
+```
+
+`make lint` refuses `| grep -q`. The same goes for `head -n 1` after a
+command that is still writing; after a variable or `sort` it is safe, and
+under `set -e` the assignment ends in `|| true`.
 
 ## Host scripts on macOS: BSD tools are not GNU tools
 

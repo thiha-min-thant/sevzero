@@ -25,12 +25,12 @@ fi
 ready=""
 for _ in $(seq 1 10); do
   ready=$(kubectl -n "$NS" get pods -l app=phoenix-web -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
-  if printf '%s' "$ready" | grep -q True; then
+  if printf '%s' "$ready" | grep True >/dev/null; then
     break
   fi
   sleep 2
 done
-if ! printf '%s' "$ready" | grep -q True; then
+if ! printf '%s' "$ready" | grep True >/dev/null; then
   say_fail "phoenix-web pods are still not Ready"
 fi
 

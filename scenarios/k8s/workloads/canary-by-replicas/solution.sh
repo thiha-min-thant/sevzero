@@ -62,7 +62,7 @@ EOF
 kubectl -n "$NS" rollout status deploy/phoenix-api-canary --timeout=120s
 
 for _ in $(seq 1 30); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=60 2>/dev/null | grep -q 'ok: answered by phoenix-api-canary-'; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=60 2>/dev/null | grep 'ok: answered by phoenix-api-canary-' >/dev/null; then
     exit 0
   fi
   sleep 2

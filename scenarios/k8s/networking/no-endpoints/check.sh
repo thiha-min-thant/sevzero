@@ -28,7 +28,7 @@ fi
 
 ok=0
 for _ in $(seq 1 10); do
-  if kubectl -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'ok: phoenix-api answered'; then
+  if kubectl -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'ok: phoenix-api answered' >/dev/null; then
     ok=1
     break
   fi

@@ -103,8 +103,8 @@ mark "deployed"
 for _ in $(seq 1 40); do
   if [ "$(date +%s)" -ge "$DEADLINE" ]; then break; fi
   recent=$(k -n "$NS" logs deploy/phoenix-reporter --tail=4 2>/dev/null || true)
-  if printf '%s\n' "$recent" | grep -q 'phoenix-gateway FAIL: .*unable to get local issuer' \
-     && printf '%s\n' "$recent" | grep -q 'phoenix-archive ok'; then
+  if printf '%s\n' "$recent" | grep 'phoenix-gateway FAIL: .*unable to get local issuer' >/dev/null \
+     && printf '%s\n' "$recent" | grep 'phoenix-archive ok' >/dev/null; then
     mark "the reporter fails against the gateway and verifies the archive"
     exit 0
   fi

@@ -15,7 +15,7 @@ say_fail() {
 
 running=0
 for p in $(pgrep -f /usr/local/lib/tickd/tickd); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "TICKD_INSTANCE=$SEV_NONCE"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "TICKD_INSTANCE=$SEV_NONCE" >/dev/null; then
     running=1
   fi
 done
@@ -41,7 +41,7 @@ for _ in $(seq 1 8); do
   if [ -n "$last" ]; then
     ts=$(printf '%s' "$last" | cut -d' ' -f1)
     age=$(( $(date +%s) - $(date -d "$ts" +%s) ))
-    if [ "$age" -le 15 ] && printf '%s' "$last" | grep -q ' exit=0 '; then
+    if [ "$age" -le 15 ] && printf '%s' "$last" | grep ' exit=0 ' >/dev/null; then
       ok=1
       break
     fi
@@ -55,7 +55,7 @@ fi
 fresh=$(find "$SNAPS" -name 'snap-*.txt' -newermt '-30 seconds' 2>/dev/null | head -n1)
 if [ -z "$fresh" ]; then
   say_fail "no snapshot newer than 30 seconds in $SNAPS"
-elif ! head -n1 "$fresh" | grep -q '^phoenix-snapshot v1$'; then
+elif ! head -n1 "$fresh" | grep '^phoenix-snapshot v1$' >/dev/null; then
   say_fail "the newest snapshot was not written by phoenix-snapshot"
 fi
 

@@ -8,7 +8,7 @@ set -euo pipefail
 kubectl --request-timeout=60s label namespace ledger wren.internal/edge=enabled
 
 for _ in $(seq 1 30); do
-  if kubectl --request-timeout=20s -n ledger logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'edge=ok(phoenix-api-'; then
+  if kubectl --request-timeout=20s -n ledger logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'edge=ok(phoenix-api-' >/dev/null; then
     exit 0
   fi
   sleep 3

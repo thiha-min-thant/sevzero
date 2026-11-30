@@ -24,14 +24,14 @@ fi
 ready=""
 for _ in $(seq 1 10); do
   ready=$(kubectl -n "$NS" get pods -l app=phoenix-store -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
-  if printf '%s' "$ready" | grep -q True; then
+  if printf '%s' "$ready" | grep True >/dev/null; then
     break
   fi
   sleep 2
 done
-if ! printf '%s' "$ready" | grep -q True; then
+if ! printf '%s' "$ready" | grep True >/dev/null; then
   say_fail "the phoenix-store pod is still not Ready"
-elif ! kubectl -n "$NS" logs deploy/phoenix-store --tail=3 2>/dev/null | grep -q 'heartbeat written'; then
+elif ! kubectl -n "$NS" logs deploy/phoenix-store --tail=3 2>/dev/null | grep 'heartbeat written' >/dev/null; then
   say_fail "phoenix-store is running but not writing to its volume"
 fi
 

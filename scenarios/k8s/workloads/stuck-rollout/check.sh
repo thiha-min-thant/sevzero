@@ -88,7 +88,7 @@ if [ "$fail" -eq 0 ]; then
   if ! kubectl -n "$NS" rollout status deploy/phoenix-api --timeout=30s >/dev/null 2>&1; then
     say_fail "kubectl rollout status still does not report phoenix-api as rolled out"
   fi
-  if ! k -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'ok: phoenix-api answered'; then
+  if ! k -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'ok: phoenix-api answered' >/dev/null; then
     say_fail "phoenix-web's latest call to phoenix-api failed"
   fi
 fi

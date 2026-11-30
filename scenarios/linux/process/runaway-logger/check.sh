@@ -26,7 +26,7 @@ if [ ! -f "$LOG" ]; then
 else
   if [ ! -s "$LOG" ]; then
     say_fail "$LOG is empty; the log had to keep its contents"
-  elif ! head -n 1 "$LOG" | grep -q "incident-marker $SEV_NONCE"; then
+  elif ! head -n 1 "$LOG" | grep "incident-marker $SEV_NONCE" >/dev/null; then
     say_fail "$LOG no longer starts with its original first line; it was truncated, replaced or recreated"
   fi
 

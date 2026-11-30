@@ -16,10 +16,10 @@ if [ "$addr" != "127.0.0.1" ]; then
 fi
 
 hosts_line=$(grep -E '^hosts:' /etc/nsswitch.conf | head -n1)
-if ! printf '%s' "$hosts_line" | grep -qw files; then
+if ! printf '%s' "$hosts_line" | grep -w files >/dev/null; then
   say_fail "name resolution does not consult /etc/hosts"
 fi
-if ! printf '%s' "$hosts_line" | grep -qw dns; then
+if ! printf '%s' "$hosts_line" | grep -w dns >/dev/null; then
   say_fail "name resolution no longer consults DNS; this host needs both"
 fi
 if ! grep -qE '^[0-9.]+[[:space:]]+ledger-db' /etc/hosts; then

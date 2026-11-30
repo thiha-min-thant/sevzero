@@ -89,7 +89,7 @@ if [ "$line" != "$SEV_NONCE|nginx" ]; then
   say_fail "Gateway phoenix-edge is not the one that was there (recreated or missing); add the listener in place"
 fi
 listeners=$(k -n "$NS" get gateway phoenix-edge -o jsonpath='{range .spec.listeners[*]}{.name}|{.port}|{.protocol}|{.hostname}|{.tls.mode}|{.tls.certificateRefs[*].name}{"\n"}{end}' 2>/dev/null)
-if ! printf '%s\n' "$listeners" | grep -q '^http|80|HTTP|'; then
+if ! printf '%s\n' "$listeners" | grep '^http|80|HTTP|' >/dev/null; then
   say_fail "the listener http (HTTP, port 80) is gone from phoenix-edge; plain HTTP has to keep working"
 fi
 https=$(printf '%s\n' "$listeners" | grep '^https|')

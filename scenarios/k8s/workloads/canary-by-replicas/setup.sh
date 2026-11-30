@@ -32,7 +32,7 @@ wait_log() {
   local deploy=$1 pattern=$2 tries=$3 i=0
   while [ "$i" -lt "$tries" ]; do
     if [ "$(date +%s)" -ge "$DEADLINE" ]; then return 1; fi
-    if k -n "$NS" logs "deploy/$deploy" --tail=2 2>/dev/null | grep -Eq "$pattern"; then return 0; fi
+    if k -n "$NS" logs "deploy/$deploy" --tail=2 2>/dev/null | grep -E "$pattern" >/dev/null; then return 0; fi
     sleep 3
     i=$(( i + 1 ))
   done
@@ -49,4 +49,9 @@ for d in phoenix-api phoenix-web; do
   kubectl -n "$NS" rollout status "deploy/$d" --timeout="$(budget 150)s" >/dev/null || die "$d did not roll out"
 done
 wait_log phoenix-web 'ok: answered by phoenix-api-' 30 || die "phoenix-web never got an answer from phoenix-api"
+# check.sh fails on a failed call among the caller's last fifteen. The caller
+# is quiet until its first answer, so its log holds none from the minute the
+# cluster came up; one that is there now is a real one.
+early=$(k -n "$NS" logs deploy/phoenix-web 2>/dev/null | grep 'unreachable' || true)
+[ -z "$early" ] || die "phoenix-web logged a failed call before the scenario started: $early"
 mark "four stable pods answer phoenix-web"

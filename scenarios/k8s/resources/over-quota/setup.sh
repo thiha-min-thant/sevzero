@@ -10,7 +10,7 @@ cd "$SEV_SCENARIO_DIR"
 kubectl apply -f manifests/
 
 for _ in $(seq 1 30); do
-  if kubectl -n ledger get events --field-selector reason=FailedCreate -o jsonpath='{.items[*].message}' 2>/dev/null | grep -q 'exceeded quota'; then
+  if kubectl -n ledger get events --field-selector reason=FailedCreate -o jsonpath='{.items[*].message}' 2>/dev/null | grep 'exceeded quota' >/dev/null; then
     exit 0
   fi
   sleep 2

@@ -17,7 +17,7 @@ for arg in "$@"; do
   esac
 done
 for v in "$topic" "$name" "$svc"; do
-  printf '%s' "$v" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$' || { echo "'$v' must be lowercase letters, digits and dashes" >&2; exit 2; }
+  printf '%s' "$v" | grep -E '^[a-z0-9]+(-[a-z0-9]+)*$' >/dev/null || { echo "'$v' must be lowercase letters, digits and dashes" >&2; exit 2; }
 done
 
 here=$(cd "$(dirname "$0")" && pwd)

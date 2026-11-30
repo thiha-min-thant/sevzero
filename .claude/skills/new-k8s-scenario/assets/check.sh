@@ -38,7 +38,7 @@ fi
 # 3. The symptom is gone: observe over a bounded window.
 ok=0
 for _ in $(seq 1 10); do
-  if k -n "$NS" logs deploy/__APP__-client --tail=1 2>/dev/null | grep -q 'ok: __APP__ answered'; then
+  if k -n "$NS" logs deploy/__APP__-client --tail=1 2>/dev/null | grep 'ok: __APP__ answered' >/dev/null; then
     ok=1
     break
   fi

@@ -71,7 +71,7 @@ else
     inside && /^\}/ { inside = 0 }')
   if [ -z "$forward" ]; then
     say_fail "the Corefile has no partner.internal block with a forward; the zone has to be handed to wren-dns"
-  elif ! printf '%s\n' "$forward" | grep -Eq "^[[:space:]]*forward[[:space:]]+\.[[:space:]]+${RIGHT_RE}(:53)?[[:space:]]*(\{.*)?$"; then
+  elif ! printf '%s\n' "$forward" | grep -E "^[[:space:]]*forward[[:space:]]+\.[[:space:]]+${RIGHT_RE}(:53)?[[:space:]]*(\{.*)?$" >/dev/null; then
     say_fail "partner.internal must be forwarded to the wren-dns Service ($RIGHT) and nowhere else; the Corefile says: $forward"
   fi
 fi

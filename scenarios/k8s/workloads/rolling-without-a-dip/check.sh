@@ -8,9 +8,8 @@
 #   - the strategy changed and no update made
 #   - recreating the Deployment; scaling it; restarting phoenix-web by
 #     editing it
-#
-# What it cannot tell: an outage older than the caller's last 150 lines
-# (about three minutes). The FAIL line says so.
+#   - deleting phoenix-web's pod to start its log afresh, or waiting for
+#     failed calls to scroll away (the caller's whole log is read)
 set -uo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
@@ -51,8 +50,56 @@ $line
 EOT
   [ -n "$want" ] && [ "$updated" = "$want" ] && [ "$available" = "$want" ] && [ "$total" = "$want" ]
 }
+# sha256_of TEXT: the hex digest, with whichever tool the host has.
+sha256_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s' "$1" | sha256sum)
+  else
+    digest=$(printf '%s' "$1" | shasum -a 256)
+  fi
+  printf '%s' "${digest%% *}"
+}
+# caller_pod: the name of phoenix-web's pod, if it is the one setup recorded
+# (a hash of its UID with the nonce, on the namespace), is not being deleted
+# and its container has never restarted. Only that pod's log is the record
+# of every call since the scenario started; a replacement's log starts
+# clean. Prints nothing otherwise.
+caller_pod() {
+  local lines mark uid deleted restarts name
+  lines=$(k -n "$NS" get pods -l app=phoenix-web -o jsonpath='{range .items[*]}{.metadata.uid}{"|"}{.metadata.deletionTimestamp}{"|"}{.status.containerStatuses[0].restartCount}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null)
+  mark=$(k get namespace "$NS" -o jsonpath='{.metadata.annotations.ledger\.internal/caller}' 2>/dev/null)
+  while IFS='|' read -r uid deleted restarts name; do
+    if [ -n "$uid" ] && [ -n "$mark" ] && [ -z "$deleted" ] && [ "$restarts" = "0" ] \
+      && [ "$(sha256_of "$SEV_NONCE:$uid")" = "$mark" ]; then
+      printf '%s' "$name"
+      return
+    fi
+  done <<EOT
+$lines
+EOT
+}
+# missed_calls POD WHAT: one FAIL line if the pod's log, read whole, holds a
+# failed call. The log starts with the caller's first answer and nothing in
+# it is forgiven with time, so this is every call since the scenario started.
+missed_calls() {
+  local record missed
+  record=$(k -n "$NS" logs "$1" 2>/dev/null)
+  if [ -z "$record" ]; then
+    say_fail "could not read phoenix-web's log (kubectl -n $NS logs $1); run the check again"
+    return
+  fi
+  missed=$(printf '%s\n' "$record" | grep 'unreachable')
+  if [ -n "$missed" ]; then
+    say_fail "phoenix-web logged $(printf '%s\n' "$missed" | grep -c .) failed calls since the scenario started, from $(printf '%s\n' "$missed" | sed -n '1p' | cut -d' ' -f1) to $(printf '%s\n' "$missed" | tail -n 1 | cut -d' ' -f1): $2. Its log is the record and keeps them: stop the scenario and start it again to do it without a gap"
+  fi
+}
 
 untouched phoenix-web "$NS" 1
+CALLER=$(caller_pod)
+if [ -z "$CALLER" ]; then
+  say_fail "phoenix-web's pod is not the one that has been calling since the scenario started (deleted, or its container restarted), so its log no longer covers your change. phoenix-web was not to be touched: stop the scenario and start it again"
+fi
 line=$(k -n "$NS" get deploy phoenix-api -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.spec.replicas}{"|"}{.spec.strategy.type}{"|"}{.spec.strategy.rollingUpdate.maxUnavailable}{"|"}{.spec.strategy.rollingUpdate.maxSurge}{"|"}{.spec.template.spec.containers[*].image}{"|"}{.spec.template.spec.containers[0].env[?(@.name=="RELEASE")].value}' 2>/dev/null)
 IFS='|' read -r nonce replicas strategy unavailable surge image release <<EOT
 $line
@@ -79,18 +126,21 @@ if [ "$release" != "2" ]; then
   say_fail "the container's RELEASE variable is '${release:-unset}'; the update to make is RELEASE=2"
 fi
 
-# It behaved: the update is out and the caller saw nothing of it.
+# It behaved: the update is out and the caller is being answered. Whether a
+# call was missed on the way is the record's verdict, below.
 if [ "$fail" -eq 0 ]; then
   if ! rolled_out phoenix-api "$NS"; then
     say_fail "the rollout of phoenix-api has not finished (kubectl -n $NS rollout status deploy/phoenix-api)"
-  fi
-  recent=$(k -n "$NS" logs deploy/phoenix-web --tail=150 2>/dev/null)
-  failed=$(printf '%s\n' "$recent" | grep -c 'unreachable')
-  if [ "$failed" -gt 0 ]; then
-    say_fail "phoenix-web logged $failed failed calls among its last 150: an update took the service down. Those lines leave the window in about three minutes; an update under a correct strategy adds none"
-  elif ! printf '%s\n' "$recent" | tail -n 1 | grep -q 'ok: answered by phoenix-api-'; then
+  elif ! k -n "$NS" logs "$CALLER" --tail=1 2>/dev/null | grep 'ok: answered by phoenix-api-' >/dev/null; then
     say_fail "phoenix-web's latest call was not answered"
   fi
+fi
+
+# The record, read last so that nothing logged while this check was waiting
+# is passed over, and read even when something above failed: a missed call
+# cannot be put right, so the trainee hears of it at once.
+if [ -n "$CALLER" ]; then
+  missed_calls "$CALLER" "an update took the service down"
 fi
 
 if [ "$fail" -ne 0 ]; then

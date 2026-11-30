@@ -45,7 +45,7 @@ running() {
 original_of() {
   local p
   for p in $(running "$1" "$2"); do
-    if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "$3"; then
+    if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "$3" >/dev/null; then
       echo "$p"
       return
     fi
@@ -108,11 +108,11 @@ fi
 if [ ! -f "$SERVER_LOG" ]; then
   say_fail "$SERVER_LOG is missing; the resilience team's server log goes into the postmortem and had to be kept"
 else
-  if ! head -n 1 "$SERVER_LOG" | grep -q '"Starting Toxiproxy"'; then
+  if ! head -n 1 "$SERVER_LOG" | grep '"Starting Toxiproxy"' >/dev/null; then
     say_fail "$SERVER_LOG no longer starts with the server's start-up record; it was truncated or replaced, and it had to be kept"
   fi
   for name in settle-core audit-feed; do
-    if grep '"handler":"ProxyDelete"' "$SERVER_LOG" | grep -q "\"url\":\"/proxies/$name\""; then
+    if grep '"handler":"ProxyDelete"' "$SERVER_LOG" | grep "\"url\":\"/proxies/$name\"" >/dev/null; then
       say_fail "the server log records that proxy $name was deleted; the toxic was to come off the proxy, not the proxy off the server, and creating it again does not undo that"
     fi
   done
@@ -157,7 +157,7 @@ if [ -z "$core_pid" ]; then
   say_fail "settle-core (socat on 127.0.0.1:7101) is not running; settlements have nowhere to go"
 elif stopped "$core_pid"; then
   say_fail "settle-core is suspended (SIGSTOP); it has to answer settlements"
-elif ! ss -ltn 2>/dev/null | awk '$4 == "127.0.0.1:7101"' | grep -q .; then
+elif ! ss -ltn 2>/dev/null | awk '$4 == "127.0.0.1:7101"' | grep . >/dev/null; then
   say_fail "nothing listens on 127.0.0.1:7101; settle-core must accept connections"
 fi
 

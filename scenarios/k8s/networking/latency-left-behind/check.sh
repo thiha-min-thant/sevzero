@@ -61,7 +61,7 @@ for kind in networkchaos podchaos stresschaos timechaos schedules; do
         *" $NS "*) where="selects pods in namespace $NS" ;;
       esac
     fi
-    if [ -z "$where" ] && printf '%s' "$pods" | grep -q "\"$NS\""; then
+    if [ -z "$where" ] && printf '%s' "$pods" | grep "\"$NS\"" >/dev/null; then
       where="names pods in namespace $NS"
     fi
     if [ -z "$where" ] && [ -z "$namespaces" ] && [ -z "$pods" ]; then
@@ -113,7 +113,7 @@ for _ in 1 2 3; do
 done
 if [ "$listed" -ne 1 ]; then
   say_fail "could not list the queue disciplines inside the phoenix-api pod (kubectl -n $NS exec deploy/phoenix-api -- tc qdisc show failed); the pod must be Running"
-elif printf '%s\n' "$qdisc" | grep -Eq 'netem|tbf'; then
+elif printf '%s\n' "$qdisc" | grep -E 'netem|tbf' >/dev/null; then
   say_fail "packets leaving the phoenix-api pod are still shaped; tc qdisc show inside it says: $(printf '%s\n' "$qdisc" | grep -E 'netem|tbf' | head -n 1 | tr -s ' '); the delay was hidden, not removed"
 fi
 
