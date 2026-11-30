@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-reporter
+  namespace: ledger
+  labels:
+    app: phoenix-reporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-reporter
+  template:
+    metadata:
+      labels:
+        app: phoenix-reporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reporter
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              sa=/var/run/secrets/kubernetes.io/serviceaccount
+              url="https://kubernetes.default.svc.cluster.local/api/v1/namespaces/ledger/pods?limit=5"
+              while true; do
+                if [ -r "$sa/token" ]; then
+                  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" "$url")
+                  echo "$(date -u +%FT%TZ) list pods in ledger: http $code"
+                else
+                  echo "$(date -u +%FT%TZ) list pods in ledger: no API token mounted"
+                fi
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

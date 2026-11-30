@@ -1,0 +1,31 @@
+spec_version: 1
+id: k8s/workloads/blue-to-green
+title: Blue to green
+description: |
+  phoenix-api in namespace ledger is served by the Deployment
+  phoenix-api-blue (two pods, labels app=phoenix-api and version=blue)
+  behind the Service phoenix-api. phoenix-web calls the Service once a
+  second and logs which pod answered.
+
+  Bring up the next release beside it and switch over:
+
+  - a Deployment phoenix-api-green in ledger with two replicas, pod labels
+    app=phoenix-api and version=green, its own selector, and the same
+    container as blue (image, arguments, port and readiness probe);
+  - once green's pods are ready, the Service phoenix-api sends to green
+    only;
+  - blue stays exactly as it is, running, for a way back.
+
+  phoenix-web must not log a failed call. The Service is changed in
+  place, not recreated, and phoenix-web is not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger get deploy phoenix-api-blue -o yaml is most of green's manifest: a new name, version=green in the selector and in the pod labels, and none of the status or server-set metadata."
+  - "The Service decides who answers: kubectl -n ledger get svc phoenix-api -o jsonpath='{.spec.selector}'. Wait for kubectl -n ledger rollout status deploy/phoenix-api-green before touching it."
+  - "kubectl -n ledger patch svc phoenix-api -p '{\"spec\":{\"selector\":{\"version\":\"green\"}}}' switches in one step; kubectl -n ledger logs -f deploy/phoenix-web shows the answers change colour."
+exams:
+  - ckad/application-deployment

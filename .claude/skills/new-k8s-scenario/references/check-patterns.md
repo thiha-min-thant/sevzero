@@ -135,6 +135,29 @@ proof that the built thing works.
   so a shell loop without `trap 'exit 0' TERM` keeps its old pod
   Terminating for thirty seconds after a rollout, and the old pod still
   counts wherever the check looks at "the pods of the namespace".
+- **"The caller must not miss a call."** The check counts `unreachable`
+  in the caller's last 150 lines (`workloads/rolling-without-a-dip`,
+  `workloads/blue-to-green`). That only holds if the log is clean to begin
+  with: `setup.sh` rolls the server out first, applies the caller after
+  it and dies if the caller has logged one failure. The server carries
+  `lifecycle.preStop.sleep`, or a pod that is being replaced refuses a
+  call the Service still sent it and a correct update fails the check.
+  The FAIL line says how long an old failure stays in the window.
+- **A Service the trainee edits.** A Service has no generation. Its
+  identity is the nonce plus a creation time that is not later than that
+  of an untouched object which setup created after it; RFC 3339 times in
+  UTC compare as strings.
+- **One mount among several.** `mount_at "$json" /path` splits the printed
+  `volumeMounts` on `{` and greps the one entry, so that `readOnly` or
+  `name` is read from that mount and not from a neighbour.
+- **A restart as proof.** For probes, the proof is a pod with one restart
+  whose previous run (`kubectl logs --previous`) had reached the failure
+  the probe is for (`probes/restart-when-stuck`); a probe that kills a
+  healthy or a loading container leaves a previous run without it.
+- **A name that did not exist.** CoreDNS caches a negative answer for up to
+  thirty seconds. A caller that was failing on a missing Service keeps
+  failing that long after the Service is created; the FAIL line says so
+  and `solution.sh` waits for it (`networking/service-for-the-api`).
 
 ## Gateway API: status says what the controller decided, the caller says whether it works
 

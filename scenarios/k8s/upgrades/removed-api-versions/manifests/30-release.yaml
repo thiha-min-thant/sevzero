@@ -1,0 +1,60 @@
+# What the release pipeline last applied, on Kubernetes 1.21. None of the
+# three API versions below is served any more: batch/v1beta1 and
+# policy/v1beta1 went in 1.25, networking.k8s.io/v1beta1 in 1.22.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: phoenix-release
+  namespace: ledger
+data:
+  release.yaml: |
+    apiVersion: batch/v1beta1
+    kind: CronJob
+    metadata:
+      name: phoenix-report
+      namespace: ledger
+    spec:
+      schedule: "*/15 * * * *"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 1
+      jobTemplate:
+        spec:
+          template:
+            spec:
+              restartPolicy: Never
+              containers:
+                - name: report
+                  image: quay.io/curl/curl:8.22.0
+                  command:
+                    - sh
+                    - -c
+                    - curl -fsS --max-time 5 http://phoenix-api.ledger.svc.cluster.local:8080/hostname
+    ---
+    apiVersion: policy/v1beta1
+    kind: PodDisruptionBudget
+    metadata:
+      name: phoenix-api
+      namespace: ledger
+    spec:
+      minAvailable: 1
+      selector:
+        matchLabels:
+          app: phoenix-api
+    ---
+    apiVersion: networking.k8s.io/v1beta1
+    kind: Ingress
+    metadata:
+      name: phoenix-api
+      namespace: ledger
+      annotations:
+        kubernetes.io/ingress.class: nginx
+    spec:
+      rules:
+        - host: phoenix.ledger.example
+          http:
+            paths:
+              - path: /api
+                pathType: Prefix
+                backend:
+                  serviceName: phoenix-api
+                  servicePort: 8080

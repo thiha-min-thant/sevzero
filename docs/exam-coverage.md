@@ -117,23 +117,24 @@ need something the k8s runtime does not offer yet; see the last section.
 | Competency | Covered by | Open |
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
-| Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target` | |
+| Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
 | Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | | all of it *(runtime: multi-node, node shell)* |
 | Helm and Kustomize | | install a component from a chart; an overlay |
 | Extension interfaces, CRDs and operators | | a CRD with a controller that is not reconciling |
 | **Workloads and Scheduling (15%)** | | |
-| ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec` | |
-| Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas` | a rolling update with maxSurge and maxUnavailable to set |
+| ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec`, `config/key-as-a-file` | |
+| Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
+| Robust, self-healing deployments | `probes/restart-when-stuck` | |
 | Autoscaling | | an HPA that never scales *(needs metrics-server)* |
 | Admission and scheduling | `resources/over-quota` | taints, affinity, a Pending pod *(runtime: multi-node)* |
 | **Servicing and Networking (20%)** | | |
-| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver` | NodePort, LoadBalancer |
+| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api` | NodePort, LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener` | an Ingress to migrate to a Gateway and HTTPRoute |
 | Ingress | | *(needs an ingress controller)* |
 | **Storage (10%)** | | |
-| PVs and PVCs | `storage/unbound-claim` | reclaim policies, access modes, dynamic provisioning |
+| PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal` | reclaim policies, access modes, a volume provisioned by hand |
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready` | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout` | |
@@ -145,26 +146,26 @@ need something the k8s runtime does not offer yet; see the last section.
 | Competency | Covered by | Open |
 |---|---|---|
 | **Application Design and Build (20%)** | | |
-| Volumes | `tls/stale-bundle`, `workloads/log-to-stdout` | a PersistentVolumeClaim to add |
-| Workload resources | `workloads/audit-every-minute` | a Job with completions and parallelism, a DaemonSet |
-| Multi-container patterns | `workloads/log-to-stdout` | an init container that prepares a volume |
+| Volumes | `tls/stale-bundle`, `workloads/log-to-stdout`, `storage/claim-for-the-journal` | |
+| Workload resources | `workloads/audit-every-minute`, `workloads/reindex-in-parallel` | a DaemonSet |
+| Multi-container patterns | `workloads/log-to-stdout`, `workloads/settings-before-start` | |
 | Container images | | build and modify an image *(runtime: registry)* |
 | **Application Deployment (20%)** | | |
-| Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight` | a blue/green switch of a Service |
-| Rolling updates | `workloads/stuck-rollout` | a rolling update with its strategy to set |
+| Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight`, `workloads/blue-to-green` | |
+| Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip` | |
 | Helm, Kustomize | | each |
 | **Application Observability and Maintenance (15%)** | | |
-| Probes | `probes/healthy-but-not-ready` | a liveness and a startup probe to write |
+| Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck` | |
 | Container logs | `workloads/log-to-stdout` | |
-| API deprecations, debugging | | a manifest on a removed API version; `kubectl debug` |
+| API deprecations, debugging | `upgrades/removed-api-versions` | `kubectl debug` |
 | **Application Environment, Configuration and Security (25%)** | | |
-| ConfigMaps, quotas, ServiceAccounts and RBAC | `config/missing-key`, `config/stale-environment`, `resources/over-quota`, `rbac/forbidden-settings` | |
-| Secrets | `config/password-in-the-spec` | a Secret mounted as a file |
+| ConfigMaps, quotas, ServiceAccounts and RBAC | `config/missing-key`, `config/stale-environment`, `resources/over-quota`, `rbac/forbidden-settings`, `rbac/account-for-the-reporter` | |
+| Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | |
 | SecurityContexts, capabilities | `security/runs-as-root` | |
 | Admission control | `security/restricted-namespace` | |
 | CRDs and operators | | a custom resource to create from a CRD |
 | **Services and Networking (20%)** | | |
-| Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress` | a Service to create for an existing Deployment |
+| Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress`, `networking/service-for-the-api` | |
 | Ingress | | *(needs an ingress controller)* |
 
 ### CKS
@@ -175,13 +176,13 @@ need something the k8s runtime does not offer yet; see the last section.
 | Network policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CIS benchmark, Ingress TLS, node metadata, binary verification | | each *(kube-bench and an ingress controller; runtime: node shell)* |
 | **Cluster Hardening (15%)** | | |
-| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target` | automounted tokens |
+| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used) | |
 | API access, upgrades | | *(runtime: node shell)* |
 | **System Hardening (10%)** | | |
 | seccomp (the runtime's default profile) | `security/runs-as-root` | a custom seccomp profile, AppArmor, host footprint *(runtime: node shell)* |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
-| Secrets | `config/password-in-the-spec` | encryption at rest *(runtime: node shell)* |
+| Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
 | Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
 | **Supply Chain Security (20%)** | | all of it: image scanning, signatures, SBOM, static analysis, admission of registries |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
@@ -197,7 +198,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | CNI plugins, IPAM and pod CIDRs, multi-interface pods | | each *(runtime: cluster without the default CNI)* |
 | iptables, ip, tcpdump | | *(runtime: node shell)* |
 | **Service Networking and DNS (25%)** | | |
-| L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind` | traffic policies, session affinity |
+| L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity) | traffic policies |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
 | kube-proxy and CNI alternatives | | kube-proxy modes *(runtime: node shell)* |
@@ -215,13 +216,13 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and ten scenarios use
-   it. The target is two exercises per competency, one repair and one
+1. **More build tasks.** The `task` type exists and twenty-one scenarios
+   use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
-   but the current runtime (a rolling update strategy, a blue/green
-   switch, a Job, an init container, a PersistentVolumeClaim, a Service, a
-   Secret as a file, probes).
+   but the current runtime (a DaemonSet, a NodePort Service, traffic
+   policies, a custom resource from a CRD, Helm and Kustomize, more
+   Gateway API matches and filters).
 2. **A node shell and multi-node clusters** for the k8s track: kubeadm
    upgrades, etcd restore, a kubelet that will not start, static pod
    manifests, AppArmor and seccomp profiles, iptables and tcpdump.

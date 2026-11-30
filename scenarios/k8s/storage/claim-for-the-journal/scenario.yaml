@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/storage/claim-for-the-journal
+title: A claim for the journal
+description: |
+  phoenix-archive in namespace ledger appends to
+  /var/lib/ledger/archive/journal.log. That directory is an emptyDir, so
+  the journal is gone whenever the pod is replaced: at every start the
+  container logs how many lines it found from before, and it is always 0.
+
+  Create a PersistentVolumeClaim named ledger-archive in ledger: 1Gi,
+  ReadWriteOnce, StorageClass standard (the cluster's default, which
+  provisions the volume). Mount it in phoenix-archive at
+  /var/lib/ledger/archive in place of the emptyDir.
+
+  Then show that it holds: replace the pod once more after the claim is
+  mounted (kubectl rollout restart will do). The grader looks for a
+  running pod that found lines from before its start.
+
+  The Deployment is edited in place; its image and command stay as they
+  are.
+track: k8s
+topic: storage
+level: beginner
+time_limit: 10m
+type: task
+hints:
+  - "kubectl get storageclass shows the default class and its binding mode: WaitForFirstConsumer means the claim stays Pending until a pod uses it. kubectl explain pvc.spec lists the fields."
+  - "A claim with accessModes [ReadWriteOnce], resources.requests.storage 1Gi and storageClassName standard. In the Deployment, the volume named archive becomes persistentVolumeClaim with claimName ledger-archive."
+  - "kubectl -n ledger edit deploy phoenix-archive, then rollout status, then rollout restart, then kubectl -n ledger logs deploy/phoenix-archive: the count of lines from before must no longer be 0."
+exams:
+  - ckad/application-design-and-build
+  - cka/storage

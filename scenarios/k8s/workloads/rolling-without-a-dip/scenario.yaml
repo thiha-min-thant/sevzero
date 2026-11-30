@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/workloads/rolling-without-a-dip
+title: An update with no dip
+description: |
+  phoenix-api in namespace ledger runs four replicas, and its Deployment
+  replaces all of them at once on every update: until the new pods are
+  ready, nobody answers. phoenix-web calls it once a second and logs every
+  call.
+
+  Change the Deployment's update strategy so that an update never leaves
+  fewer than four pods available and never runs more than five pods at
+  once. Then make the first update under the new strategy: set the
+  environment variable RELEASE to 2 on its container, and let the rollout
+  finish. phoenix-web must not log a single failed call.
+
+  The Deployment is edited in place; its image, replica count and Service
+  stay as they are, and phoenix-web is not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger get deploy phoenix-api -o yaml shows spec.strategy. kubectl explain deployment.spec.strategy.rollingUpdate describes the two numbers that bound a rolling update."
+  - "Never fewer than four of four available is maxUnavailable 0; never more than five at once is maxSurge 1; the type has to be RollingUpdate. Change the strategy first: changing it is not itself a rollout."
+  - "Then kubectl -n ledger set env deploy/phoenix-api RELEASE=2 and kubectl -n ledger rollout status deploy/phoenix-api, with kubectl -n ledger logs -f deploy/phoenix-web alongside."
+exams:
+  - ckad/application-deployment
+  - cka/workloads-and-scheduling

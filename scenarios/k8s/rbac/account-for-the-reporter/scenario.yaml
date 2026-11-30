@@ -1,0 +1,34 @@
+spec_version: 1
+id: k8s/rbac/account-for-the-reporter
+title: An account for the reporter, none for the web
+description: |
+  Two workloads in namespace ledger run under the namespace's default
+  ServiceAccount. phoenix-reporter lists the pods of ledger through the
+  API every few seconds and is refused (403). phoenix-web never calls the
+  API, and still has a token for it mounted in every pod.
+
+  Give each what it needs and no more:
+
+  - a ServiceAccount named phoenix-reporter in ledger, which
+    phoenix-reporter runs under;
+  - that account may get and list pods in ledger: no other verb, no other
+    resource, no other namespace;
+  - the default ServiceAccount gains nothing;
+  - phoenix-web's pods have no API token mounted at all.
+
+  The names of the Role and its binding are yours to choose. Both
+  Deployments are edited in place; their images and commands stay as they
+  are.
+track: k8s
+topic: rbac
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger create role and create rolebinding take --verb, --resource and --serviceaccount=ledger:NAME. kubectl auth can-i list pods -n ledger --as=system:serviceaccount:ledger:phoenix-reporter asks the API server what the account may do."
+  - "kubectl -n ledger set serviceaccount deploy/phoenix-reporter phoenix-reporter changes who the pod runs as. Whether a token is mounted is a field of the pod spec (and of the ServiceAccount): automountServiceAccountToken."
+  - "A Role with verbs get,list on pods; a RoleBinding to the ServiceAccount; automountServiceAccountToken: false in phoenix-web's pod template. The reporter then logs http 200, and phoenix-web: api token absent."
+exams:
+  - cks/cluster-hardening
+  - ckad/application-environment-configuration-and-security
+  - cka/cluster-architecture-installation-and-configuration

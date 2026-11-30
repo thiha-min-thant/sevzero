@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/networking/service-for-the-api
+title: A Service for the api
+description: |
+  phoenix-api in namespace ledger (three pods, labels app=phoenix and
+  role=api) has no Service. phoenix-web calls
+  http://phoenix-api.ledger.svc.cluster.local/hostname once a second and
+  cannot even resolve the name. The pods of phoenix-worker carry
+  app=phoenix too and listen on the same port, but these calls are not
+  for them.
+
+  Create a Service named phoenix-api in ledger:
+
+  - type ClusterIP, port 80;
+  - sending to the container port that the api pods name http, referred
+    to by that name and not by its number;
+  - selecting the three api pods and no worker;
+  - keeping a client on the pod that first answered it: session affinity
+    by client IP, with a timeout of 600 seconds.
+
+  The three Deployments are not to be changed. The grader reads
+  phoenix-web's log: its last eight calls must all be answered, by one
+  and the same api pod.
+track: k8s
+topic: networking
+level: beginner
+time_limit: 10m
+type: task
+hints:
+  - "kubectl -n ledger get pods --show-labels shows what tells an api pod from a worker; kubectl -n ledger get deploy phoenix-api -o jsonpath='{.spec.template.spec.containers[0].ports}' shows the port's name."
+  - "kubectl -n ledger expose deploy phoenix-api --port=80 --target-port=http --dry-run=client -o yaml writes most of it, with the Deployment's selector. kubectl explain service.spec.sessionAffinityConfig has the rest."
+  - "sessionAffinity: ClientIP with sessionAffinityConfig.clientIP.timeoutSeconds: 600. The cluster's DNS remembers for up to half a minute that the name did not exist; kubectl -n ledger get endpointslices shows at once who is behind the Service."
+exams:
+  - ckad/services-and-networking
+  - cka/servicing-and-networking
+  - ckne/service-networking-and-dns

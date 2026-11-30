@@ -107,6 +107,13 @@ needs Docker; k8s scenarios also need kind and kubectl.
   of a pod the trainee will replace carry `trap 'exit 0' TERM`, or the old
   pod lingers for the whole grace period and is still "a pod in the
   namespace" when the check looks.
+- A check that counts failed calls in a caller's log needs a log that is
+  clean to begin with: `setup.sh` rolls the server out before it applies
+  the caller and dies if the caller logged a failure, and a server whose
+  pods get replaced during the task carries `lifecycle.preStop.sleep`.
+  A caller of a name that did not exist yet keeps failing for up to thirty
+  seconds after the Service appears (CoreDNS caches the negative answer);
+  the FAIL line says so and the solution waits.
 - Software a scenario needs in the cluster but is not about (a Gateway API
   controller) lives once under `scenarios/k8s/_addons/<name>/` and is
   installed by sourcing its `install.sh` from `setup.sh` ("Add-ons" in the
