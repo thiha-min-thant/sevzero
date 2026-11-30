@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
-# scaffold.sh <topic> <name> <app> <namespace> ["Title"] [--chaos-mesh] [--ctf]
+# scaffold.sh <topic> <name> <app> <namespace> ["Title"] [--chaos-mesh] [--ctf] [--task]
 # Creates scenarios/k8s/<topic>/<name>/ from the templates in ../assets with
 # the placeholders filled in: cluster.yaml copied from an existing scenario
 # (so the node image stays pinned by digest), manifests/, and the three
 # scripts. --chaos-mesh also copies the vendored Chaos Mesh install from an
 # existing chaos scenario into manifests/chaos-mesh/. --ctf uses the
 # capture-the-flag templates (type: ctf, a flag derived from the nonce,
-# SEV_FLAG graded by check.sh). Refuses to overwrite.
+# SEV_FLAG graded by check.sh). --task marks the scenario as a build task
+# (type: task) and leaves the fix templates to be rewritten around a healthy
+# starting state. Refuses to overwrite.
 set -euo pipefail
 
-usage() { echo "usage: $0 <topic> <name> <app> <namespace> [\"Title\"] [--chaos-mesh] [--ctf]" >&2; exit 2; }
+usage() { echo "usage: $0 <topic> <name> <app> <namespace> [\"Title\"] [--chaos-mesh] [--ctf] [--task]" >&2; exit 2; }
 [ $# -ge 4 ] || usage
 topic=$1 name=$2 app=$3 ns=$4; shift 4
-title="TODO title (3-80 characters)"; chaos=0; ctf=0
+title="TODO title (3-80 characters)"; chaos=0; ctf=0; task=0
 for arg in "$@"; do
   case "$arg" in
     --chaos-mesh) chaos=1 ;;
     --ctf) ctf=1 ;;
+    --task) task=1 ;;
     *) title=$arg ;;
   esac
 done
+[ "$ctf" -eq 0 ] || [ "$task" -eq 0 ] || { echo "--ctf and --task exclude each other" >&2; exit 2; }
 for v in "$topic" "$name" "$app" "$ns"; do
   printf '%s' "$v" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$' || { echo "'$v' must be lowercase letters, digits and dashes" >&2; exit 2; }
 done
@@ -52,6 +56,11 @@ else
   fill setup.sh setup.sh
   fill check.sh check.sh
   fill solution.sh solution.sh
+fi
+if [ "$task" -eq 1 ]; then
+  sed -i.bak -e 's/^type: fix$/type: task/' -e 's/^time_limit: 20m$/time_limit: 12m/' "$dir/scenario.yaml" && rm -f "$dir/scenario.yaml.bak"
+  echo "type: task: rewrite the brief as a result to build, make setup.sh wait for the"
+  echo "  healthy starting state, and grade behaviour (spec/scenario-format.md, 'Tasks')."
 fi
 sed -e "1,2s|^# .*|# Single-node kind cluster for $id.|" "$cluster_src" > "$dir/cluster.yaml"
 chmod 0755 "$dir/setup.sh" "$dir/check.sh" "$dir/solution.sh"

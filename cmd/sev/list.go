@@ -49,9 +49,9 @@ func newListCmd(a *app) *cobra.Command {
 				fmt.Fprintf(a.out, "No scenarios found under %s (use --scenarios or SEV_SCENARIOS).\n", a.opts.scenariosDir)
 			} else {
 				tw := tabwriter.NewWriter(a.out, 2, 4, 2, ' ', 0)
-				fmt.Fprintln(tw, "ID\tLEVEL\tTIME\tTITLE")
+				fmt.Fprintln(tw, "ID\tTYPE\tLEVEL\tTIME\tTITLE")
 				for _, s := range specs {
-					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.ID, s.Level, s.TimeLimit, s.Title)
+					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", s.ID, s.Type, s.Level, s.TimeLimit, s.Title)
 				}
 				tw.Flush()
 			}

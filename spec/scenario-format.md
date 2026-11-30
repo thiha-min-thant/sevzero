@@ -37,7 +37,7 @@ track: linux                           # linux | k8s
 topic: process                         # lowercase, digits, dashes
 level: intermediate                    # beginner | intermediate | advanced
 time_limit: 20m                        # Go duration, whole minutes or hours, 5m-4h
-type: fix                              # fix | ctf | guided (guided is not implemented)
+type: fix                              # fix | ctf | task | guided (guided is not implemented)
 hints:                                 # 1-10 entries, revealed one at a time
   - First nudge.
   - Second nudge.
@@ -90,7 +90,36 @@ without a flag and the last one is given the flag `solution.sh` printed.
 |---|---|---|
 | `fix` | Repairs the environment. | The symptom is gone, the cause is removed rather than hidden, the collateral is intact. |
 | `ctf` | Finds a flag hidden where an investigation leads and submits it with `sev check --flag`. | The flag is right, and whatever the brief said to leave alone (a process, a pod, the evidence) is still there. |
+| `task` | Builds or changes what the brief asks for, in an environment where nothing is broken. | The result behaves as asked, meets every constraint the brief names, and what the brief said to leave alone is unchanged. |
 | `guided` | Reserved. | Not implemented; `sev` refuses the scenario. |
+
+### Tasks
+
+The hands-on exams mostly say "create" and "configure", not "repair". A
+`task` scenario is the same files and the same loop as a `fix`: `setup.sh`
+prepares a healthy starting state and waits for it, `check.sh` fails on
+that state (nothing has been built yet), `solution.sh` builds the thing,
+and `check.sh` then passes. `sev validate` runs exactly that. What differs
+is how the brief and the check are written:
+
+- The brief states the result, not the method, and gives every name and
+  number the check will look for (the object's name, a label, a port, a
+  limit). A requirement that is not in the brief is not graded.
+- The check grades behaviour first: what a caller's log shows, what the
+  kernel reports inside the container (`/proc/1/status`, `/proc/mounts`),
+  what the API server admits on a server-side dry run, whether a run
+  completed. A field is read from the spec only where nothing observable
+  distinguishes right from wrong (a history limit, a concurrency policy).
+- Where the trainee edits an existing object, its identity is graded (the
+  nonce annotation) and not its generation; what must stay the same (image,
+  command) is compared with the manifest, read with a client-side dry run.
+  Objects the brief says to leave alone are graded as in a `fix`: nonce
+  and generation.
+- A task can depend on time (a CronJob's first run). The check then says
+  what to wait for instead of failing silently, and `solution.sh` waits
+  inside its three minutes.
+- The time limit follows the exam's pace, not an incident's: ten to
+  fifteen minutes.
 
 ### Flags
 
@@ -187,6 +216,13 @@ fail on shortcuts that make the symptom go away by weakening security or
 destroying evidence, for example `chmod 777`, world-writable files,
 disabling a service that should keep running, deleting the data the task
 said to keep, or granting `cluster-admin` and wildcard RBAC verbs.
+
+A `task` check holds the same line for what gets built: an object that
+has the right name and does not do its job fails, and so does one that
+does its job by loosening what the brief constrained (a NetworkPolicy
+whose selectors let in more than was asked, a hardened pod that still has
+its capabilities, a Secret next to the clear-text value instead of in
+place of it).
 
 A `ctf` check holds the same line on the way to the flag: the process or
 pod that carried it must be the original one, not a restart, and the

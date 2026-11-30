@@ -19,9 +19,10 @@ func newCheckCmd(a *app) *cobra.Command {
 		Use:   "check [scenario] [--flag sev{...}]",
 		Short: "Grade the current fix, or the flag you found (exit 0 pass, 1 fail, 2 error)",
 		Long: `check runs the scenario's check.sh and reports pass or fail. A fix scenario
-is graded on the state of the environment. A ctf scenario is graded on the
-flag you submit with --flag; without one, check still reports whether the
-evidence you were told to keep is intact.`,
+is graded on the state of the environment, and so is a task scenario, on
+what you built. A ctf scenario is graded on the flag you submit with
+--flag; without one, check still reports whether the evidence you were told
+to keep is intact.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := signalContext()
@@ -66,9 +67,12 @@ evidence you were told to keep is intact.`,
 				fmt.Fprintf(a.out, "\nPASSED  %s, hints used %d. Run `sev stop` to tear the environment down.\n", clock, sess.HintsUsed)
 				return nil
 			}
-			if spec.Type == scenario.TypeCTF {
+			switch spec.Type {
+			case scenario.TypeCTF:
 				fmt.Fprintf(a.out, "\nNOT YET  %s. Submit the flag with `sev check --flag sev{...}`.\n", clock)
-			} else {
+			case scenario.TypeTask:
+				fmt.Fprintf(a.out, "\nNOT YET  %s. Finish what the FAIL lines above name and run `sev check` again.\n", clock)
+			default:
 				fmt.Fprintf(a.out, "\nNOT YET  %s. Fix the FAIL lines above and run `sev check` again.\n", clock)
 			}
 			return &exitError{code: exitCodeFail}

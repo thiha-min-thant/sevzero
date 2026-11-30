@@ -91,6 +91,51 @@ EOF2
 
 (`pip install pyyaml jsonschema` once.)
 
+## Build tasks: grade what it does, then what it is
+
+A `task` check has nothing broken to see repaired, so it needs its own
+proof that the built thing works.
+
+- **What had to stay, compared with the manifest.** The trainee edits the
+  Deployment, so its generation says nothing. Read the field that must not
+  change from the manifest itself, with a client-side dry run, and compare:
+
+  ```bash
+  from_manifest() { kubectl create --dry-run=client -f "$1" -o jsonpath="$2" 2>/dev/null; }
+  live=$(k -n "$NS" get deploy phoenix-api -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].command[2]}')
+  reference=$(from_manifest manifests/10-phoenix-api.yaml '{.spec.template.spec.containers[0].command[2]}')
+  ```
+
+  Keep such a manifest to one document; `check.sh` must `cd
+  "$SEV_SCENARIO_DIR"` first.
+- **The container as the kernel sees it.** A securityContext is graded
+  from inside: `id -u`, and from `/proc/1/status` the lines `CapEff` and
+  `CapBnd` (all zeros once every capability is dropped; a non-root user
+  alone empties `CapEff` and leaves `CapBnd` full), `NoNewPrivs` (1 with
+  `allowPrivilegeEscalation: false`) and `Seccomp` (2 with a filter); the
+  mount options of `/` in `/proc/mounts` for a read-only root. Reading
+  `/proc` changes nothing; never probe by writing a file.
+- **What admission accepts.** `kubectl run ... --dry-run=server` and
+  `kubectl apply --dry-run=server -f probes/<pod>.yaml` ask the API server
+  without storing anything. Pod Security only judges pods as they are
+  created; to have the running pods judged, dry-run the namespace's
+  `pod-security.kubernetes.io/enforce-version` label to another version
+  (`v1.25`, or `latest` if that is what is set): a changed policy makes
+  the API server list the violators in a warning. The same label value
+  again is a no-op and lists nothing.
+- **A sub-object as JSON.** `-o jsonpath` prints a map with its keys
+  sorted, so `"name":"logs","readOnly":true` or `"drop":["ALL"]` can be
+  matched with `case` on the printed `volumeMounts` or `securityContext`
+  of one container.
+- **Things that take time.** A CronJob's first run starts at the next
+  full minute. The check says so in its FAIL line; `solution.sh` waits
+  for a Job with `.status.succeeded` inside its three minutes. Count only
+  Jobs whose owner is the CronJob.
+- **A replaced pod lingers.** PID 1 ignores SIGTERM unless it handles it,
+  so a shell loop without `trap 'exit 0' TERM` keeps its old pod
+  Terminating for thirty seconds after a rollout, and the old pod still
+  counts wherever the check looks at "the pods of the namespace".
+
 ## Host scripts on macOS: BSD tools are not GNU tools
 
 k8s scripts run on the host, so a check that passes on the Ubuntu CI

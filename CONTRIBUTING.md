@@ -80,7 +80,10 @@ and scaffold a conforming directory: `/new-linux-scenario` and
    derived from the session nonce, `check.sh` grades the flag it gets in
    `SEV_FLAG` together with the collateral, and `solution.sh` finds the
    flag the trainee's way and prints it last (the "Flags" section of the
-   spec).
+   spec). A build task (`type: task`) also follows the same files: `setup.sh`
+   prepares a healthy starting state, `check.sh` fails on it because
+   nothing is built yet and afterwards grades what was built by how it
+   behaves, and `solution.sh` builds it (the "Tasks" section of the spec).
    If the fault is injected by a chaos engineering tool (stress-ng,
    toxiproxy, libfaketime, libfiu, Chaos Mesh, chaoskube, ...), follow
    [docs/chaos-engineering.md](docs/chaos-engineering.md): only tools in its

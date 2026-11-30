@@ -54,8 +54,8 @@
       "description": "Suggested time budget as a Go duration in whole minutes or hours, e.g. 20m. Between 5m and 4h."
     },
     "type": {
-      "enum": ["fix", "ctf", "guided"],
-      "description": "fix: the trainee repairs the environment and check.sh grades the state. ctf: the trainee finds a flag derived from the session nonce and submits it with sev check --flag; check.sh receives it as SEV_FLAG. guided is reserved and fails validation with a clear message."
+      "enum": ["fix", "ctf", "task", "guided"],
+      "description": "fix: the trainee repairs the environment and check.sh grades the state. ctf: the trainee finds a flag derived from the session nonce and submits it with sev check --flag; check.sh receives it as SEV_FLAG. task: nothing is broken; the trainee builds what the brief asks for and check.sh grades it by how it behaves. guided is reserved and fails validation with a clear message."
     },
     "hints": {
       "type": "array",

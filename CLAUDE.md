@@ -8,7 +8,8 @@ sevzero is a local-first chaos engineering lab for Linux and Kubernetes
 that doubles as interview and exam practice. `sev` (Go, `cmd/sev`) starts
 a deliberately broken environment, gives the trainee a shell, and grades
 the fix with the scenario's `check.sh`, which only accepts fixes a code
-reviewer would sign off on. Linux scenarios run in a hardened container
+reviewer would sign off on. A `task` scenario starts a healthy environment
+instead and grades what the trainee builds in it. Linux scenarios run in a hardened container
 (non-root, all capabilities dropped, no network); Kubernetes scenarios run
 in a throwaway kind cluster with a session-private kubeconfig.
 
@@ -96,6 +97,19 @@ needs Docker; k8s scenarios also need kind and kubectl.
   A quiz question has exactly one right option and an `explanation` that
   the `reference` page supports in its own words; check the page before
   writing the question, not after. Questions are original, like scenarios.
+- A `task` scenario (build, not repair) follows "Tasks" in the spec: the
+  brief names everything that is graded, the check grades behaviour before
+  fields (a caller's log, `/proc` inside the container, a server-side dry
+  run), an object the trainee edits is graded on identity (nonce) and on
+  what had to stay (image and command, compared with the manifest through
+  a client-side dry run), never on generation. Shell loops that are PID 1
+  of a pod the trainee will replace carry `trap 'exit 0' TERM`, or the old
+  pod lingers for the whole grace period and is still "a pod in the
+  namespace" when the check looks.
+- `kubectl rollout undo` replaces a Deployment's annotations with those of
+  the ReplicaSet it returns to. A setup that marks a Deployment and then
+  starts a release waits until the controller has copied the marks to the
+  current ReplicaSet (`k8s/workloads/stuck-rollout`).
 - `sev exam` readiness is a statement about practice on this repository's
   material, never a promise about an exam result; keep the wording that
   way in output and docs.

@@ -66,10 +66,14 @@ privileges the scenario requests are printed first.`,
 				return err
 			}
 			fmt.Fprintf(a.out, "Session %s is ready. Time limit %s.\n", sess.ID, spec.TimeLimit)
-			if spec.Type == scenario.TypeCTF {
+			switch spec.Type {
+			case scenario.TypeCTF:
 				fmt.Fprintln(a.out, "  sev check --flag sev{...}   submit the flag   sev hint   get a nudge")
 				fmt.Fprintln(a.out, "  sev shell   return to the shell              sev stop   tear it down")
-			} else {
+			case scenario.TypeTask:
+				fmt.Fprintln(a.out, "  sev check   grade what you built   sev hint   get a nudge")
+				fmt.Fprintln(a.out, "  sev shell   return to the shell    sev stop   tear it down")
+			default:
 				fmt.Fprintln(a.out, "  sev check   grade your fix        sev hint   get a nudge")
 				fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")
 			}

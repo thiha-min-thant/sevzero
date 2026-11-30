@@ -33,8 +33,11 @@ edited, nothing paused or deleted that had to stay. Work in this order.
   chaoskube's `--client-namespace-scope`). Those rules are binding.
 - **Level and time**: beginner 15m, intermediate 20-25m (25m when Chaos
   Mesh is installed), advanced 30m.
-- **Type**: `fix` (repair, graded on the state) or `ctf` (a flag found
-  where the investigation leads and submitted with `sev check --flag`).
+- **Type**: `fix` (repair, graded on the state), `task` (nothing is
+  broken; the trainee builds what the brief asks for and the check grades
+  how it behaves, the form most hands-on exam questions take) or `ctf` (a
+  flag found where the investigation leads and submitted with
+  `sev check --flag`).
   A ctf still teaches one mechanism (a value a container snapshotted at
   start, a terminated pod's log, an object hidden behind a label); the
   flag is the proof the trainee got there. Still filed by failure domain.
@@ -46,7 +49,7 @@ the kind runtime discards a timed-out setup's output.
 ## 2. Scaffold
 
 ```bash
-.claude/skills/new-k8s-scenario/scripts/scaffold.sh <topic> <name> <app> <namespace> "Title" [--chaos-mesh] [--ctf]
+.claude/skills/new-k8s-scenario/scripts/scaffold.sh <topic> <name> <app> <namespace> "Title" [--chaos-mesh] [--ctf] [--task]
 ```
 
 It creates the directory from the templates in `assets/`: `cluster.yaml`
@@ -90,6 +93,19 @@ are digest-pinned.
   pointer for custom resources.
 - bash 3.2: no `mapfile`, no `${var,,}`, no associative arrays; parse
   `-o jsonpath` with `IFS='|' read`, `awk` and `grep`, never `jq`.
+- For a **task** (`--task`): read "Tasks" in the spec first. The brief
+  states the result with every name and number the check looks for, and
+  says what must stay untouched; never the method. `setup.sh` waits for
+  the healthy starting state. `check.sh` fails on that state, then grades
+  behaviour before fields: a caller's log line, `/proc/1/status` and
+  `/proc/mounts` read with `kubectl exec`, a server-side dry run for what
+  admission accepts, a Job that completed. An object the trainee edits is
+  graded on its nonce and on what had to stay (image, command: compare
+  with the manifest through `kubectl create --dry-run=client`), not on
+  its generation. Level and time follow the exam's pace: 10-15m. Hints go
+  concept (which object, which field owns this), tool (`kubectl explain`,
+  `kubectl create ... --dry-run=client -o yaml`), then the values.
+  Patterns in `references/check-patterns.md`, "Build tasks".
 - For a **ctf** (`--ctf` templates): `setup.sh` and `check.sh` both carry
   the `flag_of` function from the spec (sha256 of `nonce:scenario id`,
   sixteen hex digits inside `sev{}`; `shasum -a 256` on macOS,

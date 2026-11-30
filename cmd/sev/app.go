@@ -98,6 +98,12 @@ func (a *app) printBrief(spec *scenario.Spec) {
 		fmt.Fprintln(w, "`sev check --flag sev{...}`. The brief says what must stay intact.")
 		fmt.Fprintln(w)
 	}
+	if spec.Type == scenario.TypeTask {
+		fmt.Fprintln(w, "This is a build task: nothing is broken. Create or change what the brief")
+		fmt.Fprintln(w, "asks for, with the names it gives; `sev check` grades the result by how it")
+		fmt.Fprintln(w, "behaves, and what the brief says to leave alone has to stay as it is.")
+		fmt.Fprintln(w)
+	}
 	switch spec.Track {
 	case scenario.TrackLinux:
 		fmt.Fprintln(w, "Sandbox baseline:")
@@ -157,9 +163,12 @@ func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.S
 	if err := rt.Shell(ctx, sess, transcript); err != nil {
 		return err
 	}
-	if spec.Type == scenario.TypeCTF {
+	switch spec.Type {
+	case scenario.TypeCTF:
 		fmt.Fprintf(a.err, "\nDetached from %s. `sev check --flag sev{...}` submits the flag, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
-	} else {
+	case scenario.TypeTask:
+		fmt.Fprintf(a.err, "\nDetached from %s. `sev check` grades what you built, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
+	default:
 		fmt.Fprintf(a.err, "\nDetached from %s. `sev check` grades it, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
 	}
 	return nil
