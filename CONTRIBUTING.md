@@ -38,6 +38,10 @@ internal/runtime/kind/    Kubernetes scenarios in a kind cluster
 internal/scenario/        scenario.yaml loader and validation; validate/ runs the loop
 internal/policy/          the security baseline; changes here need tests
 internal/session/         sessions, timer, transcript, run records
+internal/exam/            the six Kubestronaut exams: domains and weights
+internal/quiz/            question banks and the ask loop
+internal/scorecard/       readiness per exam from the run records
+quizzes/<exam>.yaml       multiple-choice questions
 scenarios/<track>/<topic>/<name>/
 spec/                     scenario.yaml JSON Schema and the format document
 ```
@@ -96,6 +100,28 @@ and scaffold a conforming directory: `/new-linux-scenario` and
 Declare any extra privilege (`network`, `root`) in `scenario.yaml` and
 explain in the pull request why the scenario cannot work without it.
 
+If the scenario rehearses a competency of one of the six Kubestronaut
+exams, tag it (`exams:` in `scenario.yaml`, see "Exam tags" in the spec)
+and move that competency from "Open" to "Covered by" in
+[docs/exam-coverage.md](docs/exam-coverage.md).
+
+## Adding quiz questions
+
+KCNA and KCSA are multiple-choice exams; their material is in
+`quizzes/<exam>.yaml` (format: "Question banks" in
+[spec/scenario-format.md](spec/scenario-format.md)). The originality rule
+applies in full: write your own question about a fact, never reproduce or
+paraphrase one from an exam, a course or a question collection. For every
+question:
+
+1. Open the page of the official documentation that settles the answer
+   first, and write the question from it. That page is the `reference`.
+2. Exactly one option is right. If a second option could be defended in a
+   review, change the question until it cannot.
+3. The `explanation` says why the right option is right in words the
+   reference supports, and where it helps, why the tempting one is wrong.
+4. `go test ./internal/quiz/` passes.
+
 ## Pull request checklist
 
 - [ ] The scenario is original and the names are fictional.
@@ -103,6 +129,8 @@ explain in the pull request why the scenario cannot work without it.
 - [ ] `sev validate <id>` passes on your machine, and the output is in the PR.
 - [ ] `check.sh` fails on at least two insecure or destructive shortcuts, and
       you list which ones you tried.
+- [ ] Quiz questions: the reference page was read and supports the answer
+      and the explanation; no second option is defensible.
 - [ ] No new dependencies, or an issue agreeing to one.
 - [ ] Security-relevant changes (policy, runtimes, script handling) are
       called out in the description and covered by tests.

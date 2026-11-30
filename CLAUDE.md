@@ -20,6 +20,8 @@ Read these before touching scenarios:
   compatibility matrix against the sandbox, the authoring pattern, the
   coverage table by failure domain.
 - `CONTRIBUTING.md`: the originality rule and the pull request checklist.
+- `docs/exam-coverage.md`: how material maps to the six Kubestronaut
+  exams, what readiness means, and the competency-by-competency gap table.
 
 ## Layout
 
@@ -28,7 +30,11 @@ cmd/sev/                 one file per command
 internal/policy/         the security baseline; every default has a test
 internal/runtime/        docker (linux) and kind (k8s) runtimes
 internal/scenario/       scenario.yaml loader; validate/ runs the loop
+internal/exam/           the six exams: domains, weights, competencies
+internal/quiz/           question bank loader and the ask loop
+internal/scorecard/      readiness per exam from runs.jsonl
 scenarios/<track>/<topic>/<name>/   one scenario per directory
+quizzes/<exam>.yaml      multiple-choice questions (kcna, kcsa)
 spec/                    JSON Schema and the format document
 docs/                    design records
 .claude/skills/          new-linux-scenario, new-k8s-scenario (scaffold + workflow)
@@ -84,13 +90,23 @@ needs Docker; k8s scenarios also need kind and kubectl.
   process the trainee did not start (`strace -p` fails under Yama).
 - Before declaring a scenario done, start a session and try the
   shortcuts in the skills' `references/shortcuts.md`; each must FAIL.
+- Exam tags (`exams:` in `scenario.yaml`) and quiz questions follow the
+  curricula in `internal/exam`, which are transcribed from
+  github.com/cncf/curriculum; never tag from memory of an older syllabus.
+  A quiz question has exactly one right option and an `explanation` that
+  the `reference` page supports in its own words; check the page before
+  writing the question, not after. Questions are original, like scenarios.
+- `sev exam` readiness is a statement about practice on this repository's
+  material, never a promise about an exam result; keep the wording that
+  way in output and docs.
 
 ## Adding a scenario
 
 Use `/new-linux-scenario` or `/new-k8s-scenario`. They scaffold a
 conforming directory and walk through the loop above. Add the README row
-and bump the counts; put the `sev validate` output and the tried
-shortcuts in the pull request.
+and bump the counts; tag the exam domains it rehearses and update the
+table in `docs/exam-coverage.md`; put the `sev validate` output and the
+tried shortcuts in the pull request.
 
 ## Git
 
