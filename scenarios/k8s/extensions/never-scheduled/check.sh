@@ -40,7 +40,9 @@ EOT
 }
 AS="system:serviceaccount:$NS:wren-operator"
 # can_i VERB RESOURCE [FLAGS]: yes or no for the operator's account, with the
-# groups every ServiceAccount token carries. It never fails the script.
+# groups every ServiceAccount token carries. It never fails the script. A
+# subresource is asked for with --subresource: "reportschedules/status" would
+# be the ReportSchedule that is named status.
 can_i() {
   local out
   out=$(k auth can-i "$@" --as="$AS" --as-group=system:serviceaccounts \
@@ -81,7 +83,7 @@ fi
 
 # 2. Repaired at the cause: the account may write the status, in its
 #    namespace, and got nothing beyond that.
-if [ "$(can_i patch reportschedules.ledger.internal/status -n "$NS")" != "yes" ]; then
+if [ "$(can_i patch reportschedules.ledger.internal --subresource=status -n "$NS")" != "yes" ]; then
   say_fail "$AS may not patch reportschedules/status in $NS: the operator is still refused, whatever a status says that was written by hand"
 fi
 too_much() {
@@ -91,7 +93,7 @@ too_much() {
     say_fail "the operator's account now $what; it needs to read ReportSchedules, write their status and keep CronJobs in $NS, and nothing else"
   fi
 }
-too_much "may patch reportschedules/status in every namespace (a cluster-wide grant)" patch reportschedules.ledger.internal/status --all-namespaces
+too_much "may patch reportschedules/status in every namespace (a cluster-wide grant)" patch reportschedules.ledger.internal --subresource=status --all-namespaces
 too_much "may delete ReportSchedules" delete reportschedules.ledger.internal -n "$NS"
 too_much "may change the spec of ReportSchedules" patch reportschedules.ledger.internal -n "$NS"
 too_much "may read Secrets in $NS" get secrets -n "$NS"
