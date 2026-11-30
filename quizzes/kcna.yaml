@@ -336,6 +336,94 @@ questions:
     answer: 1
     explanation: Many objects link to each other through owner references, which tell the control plane which objects are dependent on others. The garbage collector uses them for cascading deletion.
     reference: https://kubernetes.io/docs/concepts/architecture/garbage-collection/
+  - id: kcna-fundamentals-preemption
+    domain: kubernetes-fundamentals
+    question: A Pod with a high priority cannot be scheduled because no node has room for it. What does the scheduler try?
+    options:
+      - To preempt (evict) Pods of lower priority so that the pending Pod can be scheduled
+      - To scale the Deployment that owns the pending Pod down by one replica
+      - To mark the Pod Failed so that its controller creates a new one
+      - To bind the Pod to the node with the most free memory whether it fits or not
+    answer: 1
+    explanation: Priority indicates the importance of a Pod relative to other Pods. If a Pod cannot be scheduled, the scheduler tries to preempt (evict) lower priority Pods to make scheduling of the pending Pod possible.
+    reference: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+  - id: kcna-fundamentals-topology-spread
+    domain: kubernetes-fundamentals
+    question: A topology spread constraint does not set whenUnsatisfiable. What happens to a Pod that cannot satisfy the constraint?
+    options:
+      - It is scheduled anyway, on a node that minimizes the skew
+      - The scheduler does not schedule it
+      - It is scheduled, and Pods that already run are moved to even out the spread
+      - The API server refuses to create the Pod
+    answer: 2
+    explanation: whenUnsatisfiable indicates how to deal with a Pod that does not satisfy the spread constraint. DoNotSchedule is the default and tells the scheduler not to schedule it; ScheduleAnyway tells the scheduler to still schedule it while prioritizing nodes that minimize the skew.
+    reference: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  - id: kcna-fundamentals-restart-policy
+    domain: kubernetes-fundamentals
+    question: The spec of a Pod does not set restartPolicy. Which value applies?
+    options:
+      - OnFailure
+      - Never
+      - Always
+      - Recreate
+    answer: 3
+    explanation: The spec of a Pod has a restartPolicy field with the possible values Always, OnFailure and Never. The default value is Always.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-fundamentals-startup-probe
+    domain: kubernetes-fundamentals
+    question: A container has a startup probe, a liveness probe and a readiness probe. What holds for as long as the startup probe has not succeeded?
+    options:
+      - The liveness probe is executed and the readiness probe is not
+      - All three are executed, and failures of the liveness probe are ignored
+      - The container counts as ready, so that it can receive traffic while it starts
+      - Neither the liveness probe nor the readiness probe is executed
+    answer: 4
+    explanation: Startup probes verify whether the application within a container is started. If a startup probe is configured, Kubernetes does not execute liveness or readiness probes until the startup probe succeeds, allowing the application time to finish its initialization.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-fundamentals-finalizers
+    domain: kubernetes-fundamentals
+    question: You delete an object that lists a finalizer in metadata.finalizers. What does the API server do with it?
+    options:
+      - It sets metadata.deletionTimestamp and keeps the object until its finalizers field is empty
+      - It removes the object at once, and the controller that owns the finalizer cleans up afterwards
+      - It refuses the request until somebody removes the finalizer by hand
+      - It deletes the object as soon as its dependents are gone, whatever the finalizer says
+    answer: 1
+    explanation: The API server adds a metadata.deletionTimestamp field with the time the deletion started and prevents the object from being removed until all items are removed from its metadata.finalizers field. The controller managing a finalizer removes its key once its requirements are satisfied; when the field is emptied, the object is automatically deleted.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/
+  - id: kcna-fundamentals-cordon
+    domain: kubernetes-fundamentals
+    question: What does kubectl cordon do to a node?
+    options:
+      - It evicts every Pod that runs on the node
+      - "It marks the node unschedulable: no new Pods are placed on it, and the Pods on it are not affected"
+      - It deletes the Node object from the API
+      - It stops the kubelet on the node
+    answer: 2
+    explanation: kubectl cordon marks a Node unschedulable. Marking a node as unschedulable prevents the scheduler from placing new pods onto that Node but does not affect existing Pods on the Node, which is useful as a preparatory step before a reboot or other maintenance.
+    reference: https://kubernetes.io/docs/concepts/architecture/nodes/
+  - id: kcna-fundamentals-ttl-after-finished
+    domain: kubernetes-fundamentals
+    question: Finished Jobs pile up in a namespace. Which field of a Job has it cleaned up automatically some time after it has finished?
+    options:
+      - .spec.activeDeadlineSeconds
+      - .spec.backoffLimit
+      - .spec.ttlSecondsAfterFinished
+      - .spec.completions
+    answer: 3
+    explanation: The TTL-after-finished controller provides a TTL (time to live) mechanism to limit the lifetime of Job objects that have finished execution. You use it by setting the .spec.ttlSecondsAfterFinished field of a Job.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/
+  - id: kcna-fundamentals-pdb
+    domain: kubernetes-fundamentals
+    question: A PodDisruptionBudget limits how many Pods of a replicated application are down at the same time. From which disruptions?
+    options:
+      - Involuntary disruptions, such as a hardware failure of a node
+      - Both voluntary and involuntary disruptions
+      - Disruptions caused by the application crashing
+      - Voluntary disruptions, such as a node drain that evicts Pods through the Eviction API
+    answer: 4
+    explanation: A PDB limits the number of Pods of a replicated application that are down simultaneously from voluntary disruptions. Tools such as kubectl drain respect it by calling the Eviction API. Involuntary disruptions cannot be prevented by PDBs.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -569,6 +657,61 @@ questions:
     answer: 3
     explanation: Dynamic volume provisioning allows storage volumes to be created on demand. Without it, administrators have to make manual calls to their storage provider to create volumes and then create PersistentVolume objects to represent them.
     reference: https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/
+  - id: kcna-orchestration-cni
+    domain: container-orchestration
+    question: What does a cluster need on its nodes to implement the Kubernetes network model?
+    options:
+      - A Container Network Interface (CNI) plugin
+      - A Container Storage Interface (CSI) driver
+      - An Ingress controller
+      - A Gateway API controller
+    answer: 1
+    explanation: Kubernetes lets you use Container Network Interface (CNI) plugins for cluster networking, and a CNI plugin is required to implement the Kubernetes network model.
+    reference: https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/
+  - id: kcna-orchestration-csi
+    domain: container-orchestration
+    question: What is the Container Storage Interface (CSI)?
+    options:
+      - The interface between the kubelet and the container runtime
+      - A standard interface through which container orchestration systems such as Kubernetes expose arbitrary storage systems to their container workloads
+      - The specification that plugins for Pod networking follow
+      - The API through which a StorageClass is bound to a namespace
+    answer: 2
+    explanation: Container Storage Interface (CSI) defines a standard interface for container orchestration systems (like Kubernetes) to expose arbitrary storage systems to their container workloads.
+    reference: https://kubernetes.io/docs/concepts/storage/volumes/
+  - id: kcna-orchestration-endpointslice-size
+    domain: container-orchestration
+    question: By default, how many endpoints at most does the control plane put into one EndpointSlice?
+    options:
+      - "10"
+      - "110"
+      - "100"
+      - "1000"
+    answer: 3
+    explanation: By default, the control plane creates and manages EndpointSlices to have no more than 100 endpoints each. The --max-endpoints-per-slice flag of kube-controller-manager changes that, up to a maximum of 1000.
+    reference: https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/
+  - id: kcna-orchestration-imagepullbackoff
+    domain: container-orchestration
+    question: A container is in the Waiting state with the reason ImagePullBackOff. What does that say?
+    options:
+      - The image was pulled, and the container exits shortly after every start
+      - The kubelet has given up on the image and tries again only when the Pod is recreated
+      - The container was killed because it used more memory than its limit
+      - Kubernetes could not pull the image and keeps trying, with a growing delay between attempts
+    answer: 4
+    explanation: ImagePullBackOff means that a container could not start because Kubernetes could not pull a container image, for reasons such as an invalid image name or pulling from a private registry without an imagePullSecret. The BackOff part indicates that Kubernetes will keep trying to pull the image, with an increasing back-off delay.
+    reference: https://kubernetes.io/docs/concepts/containers/images/
+  - id: kcna-orchestration-dns-policy
+    domain: container-orchestration
+    question: A Pod does not set dnsPolicy. Which policy applies to it?
+    options:
+      - ClusterFirst
+      - Default
+      - ClusterFirstWithHostNet
+      - None
+    answer: 1
+    explanation: "\"Default\" is not the default DNS policy. If dnsPolicy is not explicitly specified, then \"ClusterFirst\" is used: a query that does not match the cluster domain suffix is forwarded to an upstream nameserver by the DNS server."
+    reference: https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -725,6 +868,28 @@ questions:
     answer: 2
     explanation: kubectl rollout status follows the rollout of a Deployment. It returns a zero exit code if the rollout completed successfully and a non-zero one if the Deployment has exceeded its progression deadline.
     reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-revision-history
+    domain: cloud-native-application-delivery
+    question: A Deployment does not set .spec.revisionHistoryLimit. How many old ReplicaSets does it retain for rollbacks?
+    options:
+      - "1"
+      - "10"
+      - "0"
+      - "3"
+    answer: 2
+    explanation: .spec.revisionHistoryLimit specifies how many old ReplicaSets of a Deployment are retained; the rest are garbage-collected in the background. By default, it is 10. Setting it to 0 cleans up all the history, so that the Deployment cannot be rolled back.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-progress-deadline
+    domain: cloud-native-application-delivery
+    question: A rollout stalls. By default, when does the Deployment report it with the reason ProgressDeadlineExceeded, and what does Kubernetes do about it?
+    options:
+      - After 30 seconds; the rollout is paused
+      - After 600 seconds; the Deployment is rolled back to its previous revision
+      - After 600 seconds; nothing but report the condition, and the controller keeps retrying
+      - After 600 seconds; the Deployment is scaled to zero
+    answer: 3
+    explanation: .spec.progressDeadlineSeconds defaults to 600. Kubernetes takes no action on a stalled Deployment other than to report a status condition with reason ProgressDeadlineExceeded, and the Deployment controller keeps retrying; higher level orchestrators can act on the condition, for example by rolling back.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -836,3 +1001,14 @@ questions:
     answer: 2
     explanation: The easiest and most adopted logging method for containerized applications is writing to the standard output and standard error streams, which the container runtime captures and the kubelet makes available to kubectl logs.
     reference: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+  - id: kcna-architecture-hpa-daemonset
+    domain: cloud-native-architecture
+    question: To which of these workload resources does horizontal Pod autoscaling not apply?
+    options:
+      - Deployment
+      - StatefulSet
+      - ReplicaSet
+      - DaemonSet
+    answer: 4
+    explanation: A HorizontalPodAutoscaler instructs a workload resource such as a Deployment or StatefulSet to scale. Horizontal pod autoscaling does not apply to objects that cannot be scaled, for example a DaemonSet.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/

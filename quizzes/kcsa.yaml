@@ -105,6 +105,28 @@ questions:
     answer: 2
     explanation: "A Namespace isolates groups of API resources in two dimensions: object names within a namespace can overlap with names in other namespaces, and many Kubernetes security policies are scoped to namespaces, for example RBAC Roles and Network Policies."
     reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-overview-runtime-areas
+    domain: overview-of-cloud-native-security
+    question: The Kubernetes documentation organises cloud native security by lifecycle phases. Which three critical areas does its Runtime phase comprise?
+    options:
+      - Access, compute and storage
+      - Develop, distribute and deploy
+      - Confidentiality, integrity and availability
+      - Authentication, authorization and admission control
+    answer: 1
+    explanation: "The Runtime phase comprises three critical areas: access, compute, and storage. Develop, Distribute and Deploy are the three phases that come before it."
+    reference: https://kubernetes.io/docs/concepts/security/cloud-native-security/
+  - id: kcsa-overview-node-isolation
+    domain: overview-of-cloud-native-security
+    question: What does node isolation mean as a technique for isolating tenants in one cluster?
+    options:
+      - Every Pod runs in a virtual machine of its own
+      - A set of nodes is dedicated to running the Pods of one tenant, and Pods of different tenants are not mixed on a node
+      - NetworkPolicies forbid traffic between nodes
+      - Every tenant gets a ResourceQuota per node
+    answer: 2
+    explanation: With node isolation, a set of nodes is dedicated to running pods from a particular tenant and co-mingling of tenant pods is prohibited. An attacker that manages to escape from a container then only has access to the containers and volumes mounted to that node.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -261,6 +283,28 @@ questions:
     answer: 3
     explanation: "Pods that wish to connect to the API server can do so securely by leveraging a service account: Kubernetes automatically injects the public root certificate and a valid bearer token into the Pod when it is instantiated."
     reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
+  - id: kcsa-components-scheduler-port
+    domain: kubernetes-cluster-component-security
+    question: According to the ports and protocols reference, on which TCP port does kube-scheduler listen on a control plane node, and who uses that port?
+    options:
+      - 10250, used by the control plane and the kubelet itself
+      - 2379, used by kube-apiserver and etcd
+      - 10259, used by kube-scheduler itself
+      - 6443, used by all clients
+    answer: 3
+    explanation: The control plane table lists TCP 10259 inbound for kube-scheduler, used by "Self", and 10257 for kube-controller-manager, likewise. 10250 is the Kubelet API, 2379-2380 the etcd server client API and 6443 the Kubernetes API server.
+    reference: https://kubernetes.io/docs/reference/networking/ports-and-protocols/
+  - id: kcsa-components-always-allow
+    domain: kubernetes-cluster-component-security
+    question: What does the authorization mode AlwaysAllow do, and what does the documentation say about it?
+    options:
+      - It grants permissions to kubelets based on the Pods that are scheduled to them
+      - It allows read requests and leaves writes to RBAC
+      - It allows every request of the group system:masters and of nobody else
+      - It bypasses authorization; do not use it on a cluster where you do not trust all potential API clients, including the workloads you run
+    answer: 4
+    explanation: Enabling the AlwaysAllow mode bypasses authorization; the documentation warns not to use it on a cluster where you do not trust all potential API clients, including the workloads that you run. Granting permissions to kubelets based on their Pods is what the Node mode does.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authorization/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -439,6 +483,72 @@ questions:
     answer: 2
     explanation: When an event is processed, it is compared against the list of rules in order, and the first matching rule sets the audit level of the event.
     reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+  - id: kcsa-fundamentals-oidc-id-token
+    domain: kubernetes-security-fundamentals
+    question: With OpenID Connect authentication, which of the tokens issued by the identity provider does the API server use to identify the user?
+    options:
+      - The id_token, presented as a bearer token
+      - The access_token
+      - The refresh_token
+      - The authorization code
+    answer: 1
+    explanation: To identify the user, the authenticator uses the id_token (not the access_token) from the OAuth2 token response as a bearer token.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-rbac-additive
+    domain: kubernetes-security-fundamentals
+    question: A Role allows get on all Secrets of a namespace. An administrator wants to add a rule that denies get on one of them. What does RBAC offer for that?
+    options:
+      - A rule that names the Secret under resourceNames with an empty list of verbs
+      - "Nothing: RBAC permissions are purely additive, and there are no deny rules"
+      - An aggregated ClusterRole that takes the rule away again
+      - A RoleBinding of the Role to the group system:unauthenticated
+    answer: 2
+    explanation: An RBAC Role or ClusterRole contains rules that represent a set of permissions. Permissions are purely additive (there are no "deny" rules).
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-fundamentals-default-deny-ingress
+    domain: kubernetes-security-fundamentals
+    question: Which NetworkPolicy gives a namespace a "default deny" for ingress?
+    options:
+      - One whose podSelector matches no Pod at all
+      - One that selects all Pods and has a single, empty ingress rule
+      - One that selects all Pods of the namespace and does not allow any ingress traffic to them
+      - "None is needed: Pods accept no ingress traffic until a policy allows some"
+    answer: 3
+    explanation: You can create a "default" ingress isolation policy for a namespace by creating a NetworkPolicy that selects all pods but does not allow any ingress traffic to those pods. A policy that selects all Pods and explicitly allows all incoming connections does the opposite.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - id: kcsa-fundamentals-automount-precedence
+    domain: kubernetes-security-fundamentals
+    question: A ServiceAccount sets automountServiceAccountToken to false. A Pod that uses it sets automountServiceAccountToken to true in its spec. Does the Pod get the API credentials mounted?
+    options:
+      - "No: the value on the ServiceAccount takes precedence"
+      - "No: false wins wherever it is set"
+      - The API server refuses to create the Pod because the two values disagree
+      - "Yes: when both specify a value, the Pod spec takes precedence"
+    answer: 4
+    explanation: You can opt out of automounting API credentials on the ServiceAccount or for a particular Pod. If both the ServiceAccount and the Pod's .spec specify a value for automountServiceAccountToken, the Pod spec takes precedence.
+    reference: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
+  - id: kcsa-fundamentals-projected-token
+    domain: kubernetes-security-fundamentals
+    question: The kubelet can add a ServiceAccount token to a Pod as a projected volume. How does such a token differ from one that is stored in a Secret and mounted?
+    options:
+      - The projected token expires automatically and the kubelet rotates it before it does; a token in a Secret does not expire and does not rotate
+      - The projected token never expires; a token in a Secret is rotated by the kubelet
+      - Both expire, and only the token in a Secret is rotated
+      - "They do not differ: a projected volume is another way of mounting the same Secret"
+    answer: 1
+    explanation: Projected tokens expire automatically, and the kubelet rotates the token before it expires. Service account tokens mounted as Secrets do not expire and do not rotate, which is why that method is not recommended any more.
+    reference: https://kubernetes.io/docs/concepts/security/service-accounts/
+  - id: kcsa-fundamentals-encryption-first-provider
+    domain: kubernetes-security-fundamentals
+    question: An EncryptionConfiguration lists several providers for Secrets. Which of them encrypts a Secret when it is written to storage?
+    options:
+      - The last provider in the list
+      - The first provider in the list
+      - Every provider in turn, so that the data is encrypted several times
+      - The identity provider, whatever its position
+    answer: 2
+    explanation: The first provider in the list is used to encrypt resources written into the storage. When reading from storage, each provider that matches the stored data attempts in order to decrypt it. If identity is the first provider, resources are written as-is, without encryption.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -573,6 +683,28 @@ questions:
     answer: 3
     explanation: "allowPrivilegeEscalation controls whether a process can gain more privileges than its parent process, for example by executing a setuid binary: it controls the no_new_privs flag of the container process. If it is not defined in a container's securityContext, it defaults to true."
     reference: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  - id: kcsa-threat-privileged-container
+    domain: kubernetes-threat-model
+    question: Why must privileged containers be disallowed under the Baseline Pod Security Standard?
+    options:
+      - Because a privileged container cannot be given resource limits
+      - Because a privileged container bypasses RBAC when it calls the API server
+      - Because privileged Pods disable most security mechanisms
+      - Because a privileged container cannot mount Secrets
+    answer: 3
+    explanation: The Baseline policy lists privileged containers among its controls with the reason that privileged Pods disable most security mechanisms and must be disallowed. The restricted fields are securityContext.privileged of containers, init containers and ephemeral containers.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - id: kcsa-threat-control-plane-isolation
+    domain: kubernetes-threat-model
+    question: The multi-tenancy documentation separates control plane isolation from data plane isolation. What does control plane isolation ensure?
+    options:
+      - That Pods and workloads of different tenants are sufficiently isolated from each other
+      - That control plane nodes run no workloads of tenants
+      - That every tenant has an etcd cluster of its own
+      - That different tenants cannot access or affect each other's Kubernetes API resources
+    answer: 4
+    explanation: Control plane isolation ensures that different tenants cannot access or affect each others' Kubernetes API resources. Data plane isolation ensures that pods and workloads for different tenants are sufficiently isolated.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -685,6 +817,28 @@ questions:
     answer: 3
     explanation: Direct access to etcd is not subject to Kubernetes admission control and is not logged by Kubernetes audit logging. An attacker with read access to the API server's etcd client certificate private key can gain cluster admin rights by accessing cluster secrets or modifying access rules.
     reference: https://kubernetes.io/docs/concepts/security/api-server-bypass-risks/
+  - id: kcsa-platform-image-policy-webhook
+    domain: platform-security
+    question: Which admission controller, disabled by default, hands the admission decision to a backend webhook that is sent an ImageReview object?
+    options:
+      - ImagePolicyWebhook
+      - AlwaysPullImages
+      - NodeRestriction
+      - LimitRanger
+    answer: 1
+    explanation: The ImagePolicyWebhook admission controller allows a backend webhook to make admission decisions. It is disabled by default, takes its options from a configuration file, and sends the backend an imagepolicy.k8s.io/v1alpha1 ImageReview object describing the action.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+  - id: kcsa-platform-audit-backends
+    domain: platform-security
+    question: Which two audit backends does kube-apiserver provide out of the box?
+    options:
+      - A log backend and an etcd backend
+      - A log backend, which writes events into the filesystem, and a webhook backend, which sends events to an external HTTP API
+      - A webhook backend and an Events backend, which stores audit events as Event objects
+      - A syslog backend and a metrics backend
+    answer: 2
+    explanation: "Audit backends persist audit events to an external storage. Out of the box, the kube-apiserver provides two backends: a log backend, which writes events into the filesystem, and a webhook backend, which sends events to an external HTTP API."
+    reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks
