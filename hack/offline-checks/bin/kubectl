@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""A kubectl stand-in that answers `get` from JSON fixtures and evaluates
+jsonpath with the library kubectl itself uses (jp/jp, built by build-jp.sh).
+
+State:   $FAKE_STATE/<namespace or _>/<plural>/<name>.json   one object each
+Logs:    $FAKE_STATE/<namespace>/_logs/<target with / as _>.log
+Table:   $STUB_TABLE, lines 'glob<TAB>output' (first match wins; '\\n' is a
+         newline, '!1' exits 1), asked first, so a case can override a read
+         or answer verbs this stand-in does not know (exec, auth can-i).
+"""
+import fnmatch
+import glob
+import json
+import os
+import subprocess
+import sys
+
+STATE = os.environ["FAKE_STATE"]
+JP = os.environ.get("FAKE_JP") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "jp", "jp")
+ALIASES = {
+    "deploy": "deployments", "deployment": "deployments", "deployments.apps": "deployments",
+    "rs": "replicasets", "replicaset": "replicasets", "po": "pods", "pod": "pods",
+    "svc": "services", "service": "services", "ep": "endpoints", "endpointslice": "endpointslices",
+    "cm": "configmaps", "configmap": "configmaps", "secret": "secrets", "ns": "namespaces",
+    "namespace": "namespaces", "no": "nodes", "node": "nodes", "sa": "serviceaccounts",
+    "serviceaccount": "serviceaccounts", "gateway": "gateways", "httproute": "httproutes",
+    "referencegrant": "referencegrants", "gatewayclass": "gatewayclasses", "ds": "daemonsets",
+    "daemonset": "daemonsets", "sts": "statefulsets", "statefulset": "statefulsets",
+    "pdb": "poddisruptionbudgets", "poddisruptionbudget": "poddisruptionbudgets",
+    "pv": "persistentvolumes", "persistentvolume": "persistentvolumes",
+    "pvc": "persistentvolumeclaims", "persistentvolumeclaim": "persistentvolumeclaims",
+    "sc": "storageclasses", "storageclass": "storageclasses", "crd": "customresourcedefinitions",
+    "role": "roles", "rolebinding": "rolebindings", "clusterrole": "clusterroles",
+    "clusterrolebinding": "clusterrolebindings", "job": "jobs", "cj": "cronjobs", "cronjob": "cronjobs",
+    "netpol": "networkpolicies", "networkpolicy": "networkpolicies", "reportschedule": "reportschedules",
+    "event": "events", "priorityclass": "priorityclasses", "pc": "priorityclasses",
+}
+CLUSTER = {"namespaces", "nodes", "gatewayclasses", "persistentvolumes", "storageclasses",
+           "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses"}
+
+
+def plural(kind):
+    kind = kind.lower().split(".")[0] if kind.lower() not in ALIASES else kind.lower()
+    return ALIASES.get(kind, kind)
+
+
+def table(args):
+    path = os.environ.get("STUB_TABLE")
+    if not path or not os.path.exists(path):
+        return False
+    text = " ".join(args)
+    for line in open(path):
+        line = line.rstrip("\n")
+        if not line or line.startswith("#"):
+            continue
+        pattern, _, out = line.partition("\t")
+        if fnmatch.fnmatchcase(text, "*" + pattern.lstrip("*")):
+            if out == "!1":
+                sys.exit(1)
+            sys.stdout.write(out.replace("\\n", "\n"))
+            sys.exit(0)
+    return False
+
+
+def matches(obj, selector):
+    labels = obj.get("metadata", {}).get("labels") or {}
+    for term in [t for t in selector.split(",") if t]:
+        if "!=" in term:
+            key, value = term.split("!=", 1)
+            if labels.get(key) == value:
+                return False
+        elif "=" in term:
+            key, value = term.split("=", 1)
+            if labels.get(key) != value.lstrip("="):
+                return False
+        elif term.startswith("!"):
+            if term[1:] in labels:
+                return False
+        elif term not in labels:
+            return False
+    return True
+
+
+GROUPS = {"deployments": "apps", "daemonsets": "apps", "statefulsets": "apps", "replicasets": "apps",
+          "cronjobs": "batch", "jobs": "batch", "roles": "rbac.authorization.k8s.io",
+          "rolebindings": "rbac.authorization.k8s.io", "clusterroles": "rbac.authorization.k8s.io",
+          "clusterrolebindings": "rbac.authorization.k8s.io", "networkpolicies": "networking.k8s.io",
+          "reportschedules": "ledger.internal"}
+
+
+def load(ns, kind):
+    return [json.load(open(p)) for p in sorted(glob.glob(os.path.join(STATE, ns, kind, "*.json")))]
+
+
+def can_i(args):
+    """kubectl auth can-i, decided by the RBAC objects among the fixtures the
+    way the API server decides: TYPE/NAME is a resource name, a subresource
+    comes with --subresource, and --all-namespaces asks about no namespace."""
+    user, groups, sub, ns, pos = "", [], "", "default", []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--as="):
+            user = a[5:]
+        elif a.startswith("--as-group="):
+            groups.append(a[11:])
+        elif a.startswith("--subresource="):
+            sub = a.split("=", 1)[1]
+        elif a in ("-n", "--namespace"):
+            i += 1
+            ns = args[i]
+        elif a in ("-A", "--all-namespaces"):
+            ns = ""
+        elif not a.startswith("-"):
+            pos.append(a)
+        i += 1
+    verb, target, name = pos[2], pos[3], ""
+    if "/" in target:
+        target, name = target.split("/", 1)
+    if target == "*":
+        resource, group = "*", "*"
+    else:
+        parts = target.split(".", 1)
+        resource = plural(parts[0])
+        group = parts[1] if len(parts) > 1 else GROUPS.get(resource, "")
+    full = resource + ("/" + sub if sub else "")
+
+    def subject(s, binding_ns):
+        if s.get("kind") == "ServiceAccount":
+            return user == "system:serviceaccount:%s:%s" % (s.get("namespace", binding_ns), s["name"])
+        if s.get("kind") == "Group":
+            return s["name"] in groups
+        return s.get("kind") == "User" and s["name"] == user
+
+    def role(kind, role_ns, role_name):
+        path = os.path.join(STATE, "_" if kind == "ClusterRole" else role_ns,
+                            "clusterroles" if kind == "ClusterRole" else "roles", role_name + ".json")
+        return json.load(open(path)).get("rules") or [] if os.path.exists(path) else []
+
+    rules = []
+    for b in load("_", "clusterrolebindings"):
+        if any(subject(s, "") for s in b.get("subjects") or []):
+            rules += role("ClusterRole", "", b["roleRef"]["name"])
+    if ns:
+        for b in load(ns, "rolebindings"):
+            if any(subject(s, ns) for s in b.get("subjects") or []):
+                rules += role(b["roleRef"]["kind"], ns, b["roleRef"]["name"])
+    for r in rules:
+        verbs, groups_, res, names = r.get("verbs") or [], r.get("apiGroups") or [], r.get("resources") or [], r.get("resourceNames") or []
+        if "*" not in verbs and verb not in verbs:
+            continue
+        if "*" not in groups_ and group not in groups_:
+            continue
+        if not ("*" in res or full in res or (sub and "*/" + sub in res)):
+            continue
+        if names and name not in names:
+            continue
+        print("yes")
+        sys.exit(0)
+    print("no")
+    sys.exit(1)
+
+
+def main():
+    args = sys.argv[1:]
+    table(args)
+    if "auth" in args and "can-i" in args:
+        can_i(args)
+    ns, out, selector, tail, rest = "default", "", "", None, []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--request-timeout") or a in ("--ignore-not-found", "--no-headers", "--overwrite"):
+            pass
+        elif a in ("-n", "--namespace"):
+            i += 1
+            ns = args[i]
+        elif a.startswith("--namespace="):
+            ns = a.split("=", 1)[1]
+        elif a in ("-o", "--output"):
+            i += 1
+            out = args[i]
+        elif a.startswith("-o=") or a.startswith("--output="):
+            out = a.split("=", 1)[1]
+        elif a.startswith("-o") and len(a) > 2:
+            out = a[2:]
+        elif a in ("-l", "--selector"):
+            i += 1
+            selector = args[i]
+        elif a.startswith("--selector=") or a.startswith("-l="):
+            selector = a.split("=", 1)[1]
+        elif a.startswith("--tail="):
+            tail = int(a.split("=", 1)[1])
+        elif a in ("-c", "--container"):
+            i += 1
+        elif a.startswith("--"):
+            pass
+        else:
+            rest.append(a)
+        i += 1
+    if not rest:
+        sys.exit(64)
+    verb = rest[0]
+    if verb == "logs":
+        target = rest[1] if rest[1] != "pod" else rest[2]
+        path = os.path.join(STATE, ns, "_logs", target.replace("/", "_") + ".log")
+        if not os.path.exists(path):
+            sys.stderr.write("Error from server (NotFound): %s not found\n" % target)
+            sys.exit(1)
+        lines = open(path).read().splitlines(True)
+        sys.stdout.write("".join(lines[-tail:] if tail is not None else lines))
+        return
+    if verb == "rollout":
+        return
+    if verb == "create" and "--dry-run=server" in args:
+        import yaml
+        doc = yaml.safe_load(sys.stdin.read())
+        pod_ns = doc.get("metadata", {}).get("namespace", ns)
+        spec = doc["spec"]
+        sa_path = os.path.join(STATE, pod_ns, "serviceaccounts", spec.get("serviceAccountName", "default") + ".json")
+        if not os.path.exists(sa_path):
+            sys.stderr.write("Error from server (Forbidden): error looking up service account\n")
+            sys.exit(1)
+        automount = spec.get("automountServiceAccountToken")
+        if automount is None:
+            automount = json.load(open(sa_path)).get("automountServiceAccountToken", True)
+        if automount:
+            spec.setdefault("volumes", []).append({"name": "kube-api-access-x", "projected": {"sources": [{"serviceAccountToken": {"expirationSeconds": 3607, "path": "token"}}]}})
+            for c in spec["containers"]:
+                c.setdefault("volumeMounts", []).append({"name": "kube-api-access-x", "readOnly": True, "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount"})
+        if out.startswith("jsonpath="):
+            run = subprocess.run([JP, out[len("jsonpath="):]], input=json.dumps(doc).encode())
+            sys.exit(run.returncode)
+        print("pod/%s created (server dry run)" % doc["metadata"]["name"])
+        return
+    if verb == "create" and "--dry-run=client" in args:
+        import yaml
+        path = args[args.index("-f") + 1]
+        code = 0
+        for doc in yaml.safe_load_all(open(path)):
+            if doc is None:
+                continue
+            if out.startswith("jsonpath="):
+                sys.stdout.flush()
+                run = subprocess.run([JP, out[len("jsonpath="):]], input=json.dumps(doc).encode())
+                code = code or run.returncode
+        sys.exit(code)
+    if verb != "get":
+        sys.stderr.write("fake kubectl: unexpected: " + " ".join(args) + "\n")
+        sys.exit(64)
+    kinds, names = rest[1], rest[2:]
+    if "/" in kinds:
+        kinds, name = kinds.split("/", 1)
+        names = [name]
+    kind = plural(kinds)
+    base = os.path.join(STATE, "_" if kind in CLUSTER else ns, kind)
+    if names:
+        objs = []
+        for name in names:
+            path = os.path.join(base, name + ".json")
+            if not os.path.exists(path):
+                sys.stderr.write('Error from server (NotFound): %s "%s" not found\n' % (kind, name))
+                sys.exit(1)
+            objs.append(json.load(open(path)))
+        doc = objs[0] if len(objs) == 1 else {"kind": "List", "items": objs}
+    else:
+        objs = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(base, "*.json")))]
+        if selector:
+            objs = [o for o in objs if matches(o, selector)]
+        doc = {"kind": "List", "items": objs}
+    if out.startswith("jsonpath="):
+        run = subprocess.run([JP, out[len("jsonpath="):]], input=json.dumps(doc).encode())
+        sys.exit(run.returncode)
+    if out == "name":
+        for o in (doc["items"] if "items" in doc else [doc]):
+            print("%s/%s" % (kind[:-1], o["metadata"]["name"]))
+        return
+    if out in ("json", "yaml"):
+        print(json.dumps(doc, indent=1))
+        return
+    for o in (doc["items"] if "items" in doc else [doc]):
+        print(o["metadata"]["name"])
+
+
+main()
