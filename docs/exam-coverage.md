@@ -108,20 +108,20 @@ need something the k8s runtime does not offer yet; see the last section.
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Kubernetes Fundamentals | 44% | 54 | the OCI specifications and what a container runtime does |
-| Container Orchestration | 28% | 38 | service mesh basics, more troubleshooting from symptoms |
-| Cloud Native Application Delivery | 16% | 21 | the stages of a CI/CD pipeline, Argo CD and Flux by name |
-| Cloud Native Architecture | 12% | 16 | serverless, cost management, roles and personas, open standards |
+| Kubernetes Fundamentals | 44% | 68 | the OCI specifications and what a container runtime does |
+| Container Orchestration | 28% | 44 | service mesh basics, more troubleshooting from symptoms |
+| Cloud Native Application Delivery | 16% | 24 | the stages of a CI/CD pipeline, Argo CD and Flux by name |
+| Cloud Native Architecture | 12% | 19 | serverless, cost management, roles and personas, open standards |
 
 ### KCSA
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Overview of Cloud Native Security | 14% | 13 | the 4Cs by name, controls and frameworks |
-| Kubernetes Cluster Component Security | 22% | 23 | kube-proxy, container networking |
-| Kubernetes Security Fundamentals | 22% | 34 | bootstrap tokens, an authenticating proxy |
-| Kubernetes Threat Model | 16% | 21 | data flow, persistence |
-| Platform Security | 16% | 15 | image scanning, signature verification, observability tooling |
+| Overview of Cloud Native Security | 14% | 16 | the 4Cs by name, controls and frameworks |
+| Kubernetes Cluster Component Security | 22% | 27 | kube-proxy, container networking |
+| Kubernetes Security Fundamentals | 22% | 38 | aggregated ClusterRoles, the user-facing roles (admin, edit, view) side by side |
+| Kubernetes Threat Model | 16% | 23 | data flow, persistence |
+| Platform Security | 16% | 18 | image scanning, signature verification, observability tooling |
 | Compliance and Security Frameworks | 10% | 8 | compliance frameworks by name (NIST, PCI DSS), MITRE ATT&CK |
 
 ### CKA
@@ -261,9 +261,9 @@ In the order they unblock the most curriculum weight:
    kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
    which is where CKNE's "Optimizing LLM Traffic" would start.
-4. **Larger question banks.** The banks hold 129 (KCNA) and 114 (KCSA)
-   questions, about two papers of sixty each, so a third mock paper
-   repeats most of what the first two asked. The real exams draw from a
+4. **Larger question banks.** The banks hold 155 (KCNA) and 130 (KCSA)
+   questions, a little over two papers of sixty each, so a third mock
+   paper repeats much of what the first two asked. The real exams draw from a
    much larger pool; three papers' worth per exam is the next mark. What
    is left to write leans on pages outside the Kubernetes documentation
    (the OCI specifications, service meshes, Argo CD and Flux, NIST, PCI

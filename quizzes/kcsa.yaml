@@ -149,6 +149,39 @@ questions:
     answer: 2
     explanation: To use seccomp profile defaulting, you must run the kubelet with the --seccomp-default command line flag enabled for each node where you want to use it. If enabled, the kubelet will use the RuntimeDefault seccomp profile by default, which is defined by the container runtime, instead of using the Unconfined (seccomp disabled) mode.
     reference: https://kubernetes.io/docs/tutorials/security/seccomp/
+  - id: kcsa-overview-deploy-phase
+    domain: overview-of-cloud-native-security
+    question: The Kubernetes documentation organises cloud native security by lifecycle phase. To which phase belongs ensuring appropriate restrictions on what can be deployed, who can deploy it, and where it can be deployed?
+    options:
+      - Deploy
+      - Distribute
+      - Develop
+      - Runtime
+    answer: 1
+    explanation: "The Deploy lifecycle phase: ensure appropriate restrictions on what can be deployed, who can deploy it, and where it can be deployed. Measures from the Distribute phase, such as verifying the cryptographic identity of container image artifacts, can be enforced here."
+    reference: https://kubernetes.io/docs/concepts/security/cloud-native-security/
+  - id: kcsa-overview-selinux-labels
+    domain: overview-of-cloud-native-security
+    question: How do SELinux and AppArmor differ in the way they are configured, according to the page on Linux kernel security constraints?
+    options:
+      - AppArmor filters system calls; SELinux drops Linux capabilities
+      - AppArmor uses profiles to define access to resources and defines resources by file paths; SELinux uses policies that apply to specific labels
+      - AppArmor applies to nodes only; SELinux applies to containers only
+      - AppArmor is configured in the Pod; SELinux cannot be set from a Pod manifest
+    answer: 2
+    explanation: AppArmor uses profiles to define access to resources, and in AppArmor you define resources using file paths. SELinux uses policies that apply to specific labels; in Kubernetes you can set an SELinux label in the securityContext field of your manifest, and the host OS kernel enforces the policies that affect those labels.
+    reference: https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/
+  - id: kcsa-overview-network-isolation-first
+    domain: overview-of-cloud-native-security
+    question: What does the page on Linux kernel security constraints recommend considering before kernel-level security capabilities are configured?
+    options:
+      - Encrypting the nodes' disks
+      - Replacing the container runtime
+      - Implementing network-level isolation
+      - Disabling the kubelet's API
+    answer: 3
+    explanation: "Among its recommendations and best practices: before configuring kernel-level security capabilities, you should consider implementing network-level isolation. The same list says to run Linux workloads as non-root unless necessary, by setting specific user and group IDs and by specifying runAsNonRoot: true."
+    reference: https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -404,6 +437,50 @@ questions:
     answer: 1
     explanation: Controlling the behavior of the Kubernetes API server in an overload situation is a key task for cluster administrators. API Priority and Fairness classifies and isolates requests in a more fine-grained way than the max-inflight limits, introduces a limited amount of queuing, and dispatches requests from queues using a fair queuing technique so that, for example, a poorly-behaved controller need not starve others.
     reference: https://kubernetes.io/docs/concepts/cluster-administration/flow-control/
+  - id: kcsa-components-apiserver-proxy-plain-http
+    domain: kubernetes-cluster-component-security
+    question: The API server connects to a node, a Pod or a Service through its proxy functionality. What is true of these connections by default?
+    options:
+      - They use mutual TLS with the cluster's certificate authority
+      - They are encrypted, and the server's certificate is verified
+      - They go through the kubelet's read-only port
+      - They default to plain HTTP and are therefore neither authenticated nor encrypted
+    answer: 4
+    explanation: "The connections from the API server to a node, pod, or service default to plain HTTP connections and are therefore neither authenticated nor encrypted. They can be run over HTTPS by prefixing https: to the node, pod, or service name in the API URL, but the certificate provided by the endpoint is not validated and no client credentials are provided; these connections are not currently safe to run over untrusted or public networks."
+    reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
+  - id: kcsa-components-konnectivity
+    domain: kubernetes-cluster-component-security
+    question: What is the Konnectivity service?
+    options:
+      - "A TCP level proxy for the control plane to cluster communication, the replacement for the deprecated SSH tunnels: agents in the nodes network initiate and maintain connections to a server in the control plane network"
+      - The component that renews the kubelets' certificates
+      - A service mesh that encrypts the traffic between Pods
+      - The admission controller that limits what a kubelet may modify
+    answer: 1
+    explanation: As a replacement to the SSH tunnels, the Konnectivity service provides TCP level proxy for the control plane to cluster communication. It consists of the Konnectivity server in the control plane network and the Konnectivity agents in the nodes network; the agents initiate connections to the server and maintain them. After enabling it, all control plane to nodes traffic goes through these connections.
+    reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
+  - id: kcsa-components-kubelet-client-ca
+    domain: kubernetes-cluster-component-security
+    question: X509 client certificate authentication is to be enabled for the kubelet's HTTPS endpoint. What does the kubelet have to be started with?
+    options:
+      - "--anonymous-auth=true"
+      - "--client-ca-file, a CA bundle to verify client certificates with"
+      - "--read-only-port=10255"
+      - "--rotate-certificates"
+    answer: 2
+    explanation: To enable X509 client certificate authentication to the kubelet's HTTPS endpoint, start the kubelet with the --client-ca-file flag, providing a CA bundle to verify client certificates with, and start the API server with the --kubelet-client-certificate and --kubelet-client-key flags.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/
+  - id: kcsa-components-untrusted-kubeconfig
+    domain: kubernetes-cluster-component-security
+    question: Somebody sends you a kubeconfig file from a source you do not trust. What does the documentation warn about?
+    options:
+      - "Nothing: a kubeconfig file holds only addresses and can do no harm"
+      - It overwrites the cluster's RBAC rules when it is loaded
+      - Using a specially-crafted kubeconfig file could result in malicious code execution or file exposure; inspect it carefully first, much as you would a shell script
+      - It can only be used after the API server has signed it
+    answer: 3
+    explanation: Only use kubeconfig files from trusted sources. Using a specially-crafted kubeconfig file could result in malicious code execution or file exposure. If you must use an untrusted kubeconfig file, inspect it carefully first, much as you would a shell script.
+    reference: https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -780,6 +857,50 @@ questions:
     answer: 2
     explanation: "It is often not enough to make sure that new objects get encrypted: you also want that encryption to apply to the objects that are already stored. Performing a replace operation for each Secret will encrypt that content at rest, where the objects are unchanged; the page does this across all Secrets with kubectl get secrets --all-namespaces -o json | kubectl replace -f -."
     reference: https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/
+  - id: kcsa-fundamentals-bootstrap-tokens
+    domain: kubernetes-security-fundamentals
+    question: How are bootstrap tokens stored, and what removes the expired ones?
+    options:
+      - As lines in the file given to --token-auth-file; they are removed when the API server restarts
+      - As ServiceAccount tokens in the default namespace; the kubelet removes them
+      - As ConfigMaps in kube-public; they do not expire
+      - As Secrets of the type bootstrap.kubernetes.io/token in the kube-system namespace; the TokenCleaner controller in the controller manager removes expired tokens
+    answer: 4
+    explanation: Bootstrap Tokens are defined with a specific type (bootstrap.kubernetes.io/token) of secrets that lives in the kube-system namespace. These Secrets are then read by the Bootstrap Authenticator in the API server. Expired tokens are removed with the TokenCleaner controller in the controller manager.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/bootstrap-tokens/
+  - id: kcsa-fundamentals-authenticating-proxy
+    domain: kubernetes-security-fundamentals
+    question: The API server is configured to identify users from request header values such as X-Remote-User, set by an authenticating proxy. How does that differ from user impersonation?
+    options:
+      - With an authenticating proxy, the API server trusts its direct client to provide information about the identity of the principal making the original request; with impersonation, one user asks the API server to treat the request as if a different user had made it
+      - "There is no difference: both are names for the same request headers"
+      - An authenticating proxy works for ServiceAccounts only, impersonation for human users only
+      - An authenticating proxy needs no trust between the proxy and the API server
+    answer: 1
+    explanation: The API server can be configured to identify users from request header values, such as X-Remote-User; it is designed for use in combination with an authenticating proxy that sets these headers. With user impersonation, one user requests the API server to treat the request as if it were being made by a different user. With an authenticating reverse proxy, the API server trusts its direct client to provide information about the identity of the principal making the original request.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-serviceaccount-username
+    domain: kubernetes-security-fundamentals
+    question: A workload authenticates to the API server as the ServiceAccount builder in the namespace ci. Which username and groups does it have?
+    options:
+      - Username builder, group ci
+      - Username system:serviceaccount:ci:builder, groups system:serviceaccounts and system:serviceaccounts:ci
+      - Username system:node:builder, group system:nodes
+      - Username ci/builder, group system:masters
+    answer: 2
+    explanation: Service accounts authenticate with the username system:serviceaccount:(NAMESPACE):(SERVICEACCOUNT), and are assigned to the groups system:serviceaccounts and system:serviceaccounts:(NAMESPACE).
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-client-certificates-not-revocable
+    domain: kubernetes-security-fundamentals
+    question: The hardening guide says X.509 client certificates might not be suitable for authenticating users in production. Which restriction does it name first?
+    options:
+      - They can only be issued for ServiceAccounts
+      - They are sent to the API server unencrypted
+      - "Client certificates cannot be individually revoked: once compromised, a certificate can be used by an attacker until it expires"
+      - They expire after one hour and cannot be renewed
+    answer: 3
+    explanation: Client certificates cannot be individually revoked. Once compromised, a certificate can be used by an attacker until it expires; to mitigate this risk, it is recommended to configure short lifetimes for user authentication credentials created using client certificates. If a certificate needs to be invalidated, the certificate authority must be re-keyed.
+    reference: https://kubernetes.io/docs/concepts/security/hardening-guide/authentication-mechanisms/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -1013,6 +1134,28 @@ questions:
     answer: 4
     explanation: By default, all pods in a Kubernetes cluster are allowed to communicate with each other, and all network traffic is unencrypted. This can lead to security vulnerabilities where traffic is accidentally or maliciously sent to an unintended destination, or is intercepted by a workload on a compromised node. Pod-to-pod communication can be controlled using Network Policies.
     reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-threat-dns-across-namespaces
+    domain: kubernetes-threat-model
+    question: A tenant's Pod asks the cluster DNS service for the name of a Service in another tenant's namespace. What happens by default?
+    options:
+      - The lookup is answered with the address of the API server
+      - "The lookup is refused: DNS answers only for the Pod's own namespace"
+      - The lookup is answered only if a NetworkPolicy names the other namespace
+      - "The lookup is answered: by default, the Kubernetes DNS service allows lookups across all namespaces in the cluster"
+    answer: 4
+    explanation: By default, the Kubernetes DNS service allows lookups across all namespaces in the cluster. In multi-tenant environments where stronger isolation is required, it may be necessary to prevent pods from looking up services in other namespaces; cross-namespace DNS lookups can be restricted by configuring security rules for the DNS service.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-threat-shared-storageclass-delete
+    domain: kubernetes-threat-model
+    question: Tenants share one StorageClass. What does the multi-tenancy guide say to set, and against what?
+    options:
+      - A reclaim policy of Delete, to ensure that a PersistentVolume cannot be reused across different namespaces
+      - A reclaim policy of Retain, so that a tenant's data survives the tenant
+      - volumeBindingMode Immediate, so that volumes are bound before Pods exist
+      - allowVolumeExpansion false, so that no tenant can grow a volume
+    answer: 1
+    explanation: A PersistentVolume is a cluster-wide resource and has a lifecycle independent of workloads and namespaces. If a StorageClass is shared, you should set a reclaim policy of Delete to ensure that a PersistentVolume cannot be reused across different namespaces.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -1179,6 +1322,39 @@ questions:
       - kube-controller-manager reissues every certificate thirty days before it expires
     answer: 3
     explanation: "kubeadm renews all the certificates during control plane upgrade. The feature is designed for the simplest use cases: if you perform Kubernetes version upgrades regularly (less than 1 year in between each upgrade), kubeadm will take care of keeping your cluster up to date and reasonably secure. Certificates can also be renewed manually at any time with kubeadm certs renew."
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+  - id: kcsa-platform-kubelet-credential-provider
+    domain: platform-security
+    question: What does a kubelet image credential provider do for pulls from a private registry?
+    options:
+      - It stores one long-lived registry password on every node's disk
+      - It lets the kubelet retrieve credentials for a container registry dynamically through exec plugins, as opposed to storing static credentials on disk
+      - It verifies the signature of every image before it is pulled
+      - It copies imagePullSecrets from one namespace to all others
+    answer: 2
+    explanation: The kubelet can dynamically retrieve credentials for a container image registry using exec plugins. These plugins allow the kubelet to request credentials for a container registry dynamically as opposed to storing static credentials on disk; the plugin may, for example, talk to a local metadata server to retrieve short-lived credentials for an image that is being pulled.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubelet-credential-provider/
+  - id: kcsa-platform-vap-validation-actions
+    domain: platform-security
+    question: "A ValidatingAdmissionPolicyBinding sets validationActions: [Warn, Audit]. What happens to a request that fails the policy's validations?"
+    options:
+      - The request is denied
+      - The request is held until an administrator approves it
+      - "The request is not denied: the failure is reported to the client as a warning and is included in the audit event for the request"
+      - The request is admitted, and nothing is recorded
+    answer: 3
+    explanation: "The supported validationActions are Deny (validation failure results in a denied request), Warn (validation failure is reported to the request client as a warning) and Audit (validation failure is included in the audit event for the API request). To both warn clients about a validation failure and to audit the validation failures, use validationActions: [Warn, Audit]."
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+  - id: kcsa-platform-kubeadm-check-expiration
+    domain: platform-security
+    question: Which command shows when the certificates that kubeadm manages expire?
+    options:
+      - kubeadm certs renew all
+      - kubeadm token list
+      - kubectl get certificatesigningrequests
+      - kubeadm certs check-expiration
+    answer: 4
+    explanation: "You can use the check-expiration subcommand to check when certificates expire: kubeadm certs check-expiration."
     reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
