@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/control-plane/pending-forever
+title: Pending, and nobody says why
+description: |
+  A release of phoenix-api went out in namespace ledger and its two pods
+  have been Pending ever since. kubectl describe shows no events for them
+  at all: nothing has even tried to place them, and the node has room.
+
+  Find out why nothing places pods in this cluster and repair it, so that
+  the release comes up.
+
+  The component at fault runs from a file on the node. The node is a
+  container on your machine: docker exec -it <node name> bash gets you on
+  it (the node's name is what kubectl get nodes shows). kubectl debug
+  node/<node name> is the way that needs no access to the machine.
+
+  Repair what is broken, where it is broken. A second scheduler, pods
+  placed by hand and a changed Deployment are not repairs; phoenix-api's
+  Deployment is not to be touched.
+track: k8s
+topic: control-plane
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "A Pending pod with no events has never been looked at by a scheduler. kubectl -n kube-system get pods lists the control plane's own pods, and kubectl -n kube-system logs on the one that is not Running says why it stops."
+  - "The control plane's pods are static pods: the kubelet runs them from /etc/kubernetes/manifests on the node and restarts one when its file changes. Compare the scheduler's flags with the files that exist in /etc/kubernetes."
+  - "In /etc/kubernetes/manifests/kube-scheduler.yaml the flag --kubeconfig names scheduler.config. The file is scheduler.conf, as the two flags above it say. Correct it, save, and give the kubelet half a minute."
+exams:
+  - cka/troubleshooting
