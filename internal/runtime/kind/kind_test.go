@@ -176,6 +176,31 @@ func TestStartCreatesPrivateClusterAndRunsSetup(t *testing.T) {
 	}
 }
 
+func TestClusterWithoutDefaultCNIIsNotWaitedFor(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	tests := map[string]struct{ yaml, want string }{
+		"default CNI":      {"kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\n", "120s"},
+		"explicitly false": {"kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnetworking:\n  disableDefaultCNI: false\n", "120s"},
+		"own CNI":          {"kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnetworking:\n  disableDefaultCNI: true\nnodes:\n  - role: control-plane\n", "0s"},
+		"not yaml":         {"\t: [", "120s"},
+	}
+	for name, tc := range tests {
+		if got := waitFor(write(strings.ReplaceAll(name, " ", "-")+".yaml", tc.yaml)); got != tc.want {
+			t.Errorf("%s: --wait %s, want %s", name, got, tc.want)
+		}
+	}
+	if got := waitFor(filepath.Join(dir, "missing.yaml")); got != "120s" {
+		t.Errorf("missing file: --wait %s, want 120s", got)
+	}
+}
+
 func TestStartCleansUpOnFailure(t *testing.T) {
 	spec := fixture(t)
 	store := session.NewStore(t.TempDir())

@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/thiha-min-thant/sevzero/internal/runtime"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
@@ -32,10 +34,36 @@ const (
 )
 
 const (
-	clusterPrefix      = "sev-"
+	clusterPrefix = "sev-"
+	// createWait is how long kind waits for the control plane node to be
+	// Ready. A node is never Ready without a CNI, so a cluster whose
+	// cluster.yaml disables kind's own (the scenario's setup.sh installs
+	// another) is not waited for: kind would sit out the whole two minutes
+	// and then carry on anyway.
 	createWait         = "120s"
+	createNoWait       = "0s"
 	defaultExecTimeout = 2 * time.Minute
 )
+
+// waitFor picks the --wait value for a cluster configuration file.
+func waitFor(clusterFile string) string {
+	data, err := os.ReadFile(clusterFile)
+	if err != nil {
+		return createWait // kind will report the unreadable file itself
+	}
+	var cfg struct {
+		Networking struct {
+			DisableDefaultCNI bool `yaml:"disableDefaultCNI"`
+		} `yaml:"networking"`
+	}
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return createWait
+	}
+	if cfg.Networking.DisableDefaultCNI {
+		return createNoWait
+	}
+	return createWait
+}
 
 // command is one external process to run.
 type command struct {
@@ -165,7 +193,7 @@ func (r *Runtime) Start(ctx context.Context, spec *scenario.Spec, sess *session.
 	fmt.Fprintf(r.out, "creating kind cluster %s (this takes a minute)\n", name)
 	res, err := r.run(ctx, command{
 		name: r.kind,
-		args: []string{"create", "cluster", "--name", name, "--config", spec.Path(scenario.FileCluster), "--kubeconfig", kubeconfig, "--wait", createWait},
+		args: []string{"create", "cluster", "--name", name, "--config", spec.Path(scenario.FileCluster), "--kubeconfig", kubeconfig, "--wait", waitFor(spec.Path(scenario.FileCluster))},
 		env:  r.scriptEnv(kubeconfig, spec.Dir, nil),
 	}, r.out)
 	if err != nil {

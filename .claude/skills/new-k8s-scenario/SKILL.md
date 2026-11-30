@@ -36,7 +36,11 @@ edited, nothing paused or deleted that had to stay. Work in this order.
   README has the three lines for `setup.sh`, and what the scenario gets:
   GatewayClass `nginx`, a Service `<gateway>-nginx` per Gateway). Copy the
   setup and check of an existing `k8s/gateway/*` scenario rather than
-  inventing the waits. Never copy an add-on into `manifests/`.
+  inventing the waits. Never copy an add-on into `manifests/`. A scenario
+  about CiliumNetworkPolicy or Hubble flows uses
+  `scenarios/k8s/_addons/cilium` the same way, with
+  `networking.disableDefaultCNI: true` in its `cluster.yaml`; start from
+  `k8s/observability/one-of-five` or `k8s/networking/get-hostname-only`.
 - **Level and time**: beginner 15m, intermediate 20-25m (25m when Chaos
   Mesh is installed), advanced 30m.
 - **Type**: `fix` (repair, graded on the state), `task` (nothing is

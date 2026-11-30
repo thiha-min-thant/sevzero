@@ -1,0 +1,34 @@
+# Helm values for the Cilium add-on: the smallest install that gives a
+# single-node kind cluster Cilium as its CNI, CiliumNetworkPolicy with HTTP
+# rules, and Hubble flows. render.sh turns the released chart and this file
+# into 10-cilium.yaml; nothing reads this file at run time.
+
+# kind gives every node a PodCIDR; let Cilium allocate from it instead of
+# running its own pool (the Cilium documentation's values for kind).
+ipam:
+  mode: kubernetes
+image:
+  pullPolicy: IfNotPresent
+
+# One node, one operator.
+operator:
+  replicas: 1
+
+# kind runs kube-proxy and the scenarios leave it in charge of Services.
+kubeProxyReplacement: "false"
+
+# Hubble is on in the agent and is read through the agent's own socket:
+#   kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe
+# There is one node, so there is no relay and no UI, and with nobody
+# connecting over the network there is no TLS: the chart would otherwise
+# generate a CA and certificates at render time, which would make the
+# rendered manifest different on every run and put private keys in the
+# repository.
+hubble:
+  enabled: true
+  tls:
+    enabled: false
+  relay:
+    enabled: false
+  ui:
+    enabled: false

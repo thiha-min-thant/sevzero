@@ -1,0 +1,33 @@
+spec_version: 1
+id: k8s/observability/one-of-five
+title: One of five still calls the old port
+description: |
+  phoenix-archive in namespace ledger-db serves on port 8080. Its old
+  export port, 9090, was retired last month, and the NetworkPolicy
+  archive-ports has dropped connections to it ever since. The archive
+  team's drop counter is still climbing: something in namespace ledger
+  keeps calling 9090.
+
+  The only workload in ledger is wren-agent: five identical pods from one
+  Deployment, all reporting normally. Four of them are in the middle of
+  long inventory runs and must not be restarted.
+
+  This cluster's network is Cilium, and Hubble records every connection
+  with its verdict. Its CLI is in the agent pod:
+  kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe
+
+  Find the one pod that calls the retired port and delete that pod, and
+  only that pod; the Deployment starts a clean one. The Deployment, the
+  NetworkPolicy and the archive are not to be changed.
+track: k8s
+topic: observability
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "kubectl logs will not tell the five apart. Ask the network instead: kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --help lists the filters, among them --verdict, --to-port, --from-namespace and --last."
+  - "hubble observe --verdict DROPPED --to-port 9090 --last 20 prints one line per dropped connection; the name before the first arrow is the pod that opened it."
+  - "kubectl -n ledger delete pod <that name>. Deleting or restarting the others fails the review: kubectl rollout restart replaces all five."
+exams:
+  - ckne/observability
+  - cks/monitoring-logging-and-runtime-security

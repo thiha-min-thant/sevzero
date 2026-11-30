@@ -184,7 +184,9 @@ need something the k8s runtime does not offer yet; see the last section.
 | Secrets | `config/password-in-the-spec` | encryption at rest *(runtime: node shell)* |
 | Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
 | **Supply Chain Security (20%)** | | all of it: image scanning, signatures, SBOM, static analysis, admission of registries |
-| **Monitoring, Logging and Runtime Security (20%)** | | all of it: Falco, audit policy, immutable containers |
+| **Monitoring, Logging and Runtime Security (20%)** | | |
+| Detecting threats in the network | `observability/one-of-five` | |
+| Behavioural analytics, audit logs, immutable containers | | Falco *(add-on)*; an audit policy *(runtime: node shell)*; a read-only container to enforce |
 
 ### CKNE
 
@@ -202,10 +204,12 @@ need something the k8s runtime does not offer yet; see the last section.
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight` | path and method matches, filters (redirect, header rewrite) |
 | **Advanced Traffic Management (20%)** | | all of it: routing to expose networks, egress gateways, cross-cluster discovery, LLM traffic |
 | **Network Security and Policy (25%)** | | |
-| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | policy tiers (AdminNetworkPolicy) |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules) | policy tiers (AdminNetworkPolicy), DNS-aware egress |
 | TLS certificates for the Gateway API | `gateway/https-listener` | a certificate in another namespace (ReferenceGrant), an expired one to replace |
-| Node and pod encryption, pod-level authentication | | each *(add-on: Cilium)* |
-| **Observability (15%)** | | all of it: metrics, tracing, flow logs |
+| Node and pod encryption, pod-level authentication | | WireGuard between nodes *(multi-node)*, mutual authentication *(SPIRE)* |
+| **Observability (15%)** | | |
+| Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts) | HTTP-level flows, exporting flows |
+| Metrics, tracing | | Hubble metrics for Prometheus; tracing end to end |
 
 ## What the open items need
 
@@ -226,10 +230,14 @@ In the order they unblock the most curriculum weight:
 3. **More vendored add-ons.** The first one is in:
    `scenarios/k8s/_addons/gateway-api` holds Gateway API v1.7.0 and NGINX
    Gateway Fabric v2.9.1 once, and the five `gateway` scenarios install it
-   from there ("Add-ons" in `spec/scenario-format.md`). Still to come, in
-   the same form: an ingress controller, metrics-server, Cilium with
-   Hubble (CKNE traffic management, encryption and observability; CKS
-   pod-to-pod encryption), Falco, Trivy and kube-bench. NGINX Gateway
+   from there ("Add-ons" in `spec/scenario-format.md`). The second is
+   `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
+   from the released chart by a script that CI re-runs and compares. Two
+   scenarios use it so far; CKNE's traffic-management competencies that
+   Cilium serves (egress gateways, routing to expose networks) and
+   node-to-node encryption need more than one node. Still to come, in the
+   same form: an ingress controller, metrics-server, Falco, Trivy and
+   kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
    which is where CKNE's "Optimizing LLM Traffic" would start.
 4. **Larger question banks.** Twenty questions per exam prove the format;

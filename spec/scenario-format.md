@@ -241,6 +241,7 @@ security agent. Such software is vendored once, under
 | numbered manifests | Upstream files, verbatim below a provenance header, in apply order. Never edited by hand. |
 | `install.sh` | A bash file that `setup.sh` sources. It defines one function, `install_<name>`, which applies the manifests in order and waits for each stage, using the caller's `k`, `budget`, `mark` and `die`. It has a bash shebang so that the linters read it; it is not run on its own. |
 | `README.md` | Versions, origin and checksum of every file, what a scenario gets, and how to move to a new upstream release. |
+| `values.yaml`, `render.sh` | Only where upstream publishes a chart and no manifest: the values, and the script that renders the manifest from the pinned chart. The rendered file is committed; CI runs `render.sh --check` so that it can never drift from the chart and the values. A render must be reproducible, so the values switch off anything the chart would generate at random (certificates). |
 
 A scenario's directory is always `<root>/k8s/<topic>/<name>`, so its
 `setup.sh` reaches an add-on at `$SEV_SCENARIO_DIR/../../_addons/<name>`
@@ -249,6 +250,11 @@ and dies with a clear message if it is not there. The directory has no
 it from ever being a topic. An add-on's install comes out of the five
 minutes `setup.sh` has, so it states how long it takes. In `check.sh` the
 add-on is collateral: uninstalling or stopping it fails the check.
+
+An add-on that is the cluster's CNI (`cilium`) needs the scenario's
+`cluster.yaml` to set `networking.disableDefaultCNI: true`. The node of
+such a cluster is NotReady until `setup.sh` has installed the add-on, so
+`sev` creates it without waiting for readiness.
 
 Chaos Mesh predates this and is still copied into each scenario that
 uses it (`manifests/chaos-mesh/`).
