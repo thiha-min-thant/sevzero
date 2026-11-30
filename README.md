@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Seventy-four scenarios across twenty-six topics, each an original incident or
+Seventy-five scenarios across twenty-six topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -101,6 +101,7 @@ minutes to start.
 | `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a snapshot of the cluster's etcd with etcd's own tools, from inside its Pod, with the endpoint and certificates its command line names. Graded by etcd's status tool: a real snapshot, at a revision that includes a ConfigMap written a moment ago. |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
+| `k8s/extensions/never-scheduled` | fix | intermediate | 15m | An operator keeps a CronJob for every object of its kind and is refused when it records that in the object's status: its Role has no rule for the status subresource. Repaired in RBAC, with no more rights than that; a status written by hand does not pass. |
 | `k8s/extensions/schedule-a-report` | task | beginner | 8m | The cluster has a kind of its own, ReportSchedule, defined by a CustomResourceDefinition. Find out from the API what it is made of and create a second object of it, with a cron schedule, a format, an owner and a retention the definition accepts. |
 | `k8s/gateway/backend-not-permitted` | fix | intermediate | 15m | A route in one namespace sends to a Service in another, and every request through the edge fails. The owner of the Service has to grant the reference, for that one Service and no other. |
 | `k8s/gateway/canary-by-weight` | task | intermediate | 12m | Rewrite one HTTPRoute so that requests with a header always reach the canary and all others are split nine to one, without touching Gateway, Services or Deployments. |
@@ -186,7 +187,7 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          75         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          67         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  44         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  45         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  31         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  12         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  21         0          4/5      0%         Certified Kubernetes Network Engineer

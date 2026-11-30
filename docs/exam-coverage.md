@@ -132,7 +132,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
 | Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools) | kubeadm installs and upgrades, restoring etcd from a snapshot, an HA control plane *(runtime: node shell)* |
 | Helm and Kustomize | | install a component from a chart; an overlay |
-| Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition) | a CRD with a controller that is not reconciling |
+| Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition), `extensions/never-scheduled` (an operator that is refused the status subresource of its own kind) | an operator to install from its manifests |
 | **Workloads and Scheduling (15%)** | | |
 | ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec`, `config/key-as-a-file` | |
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |

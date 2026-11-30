@@ -1,0 +1,34 @@
+# The operator's own account, since last week. It may read ReportSchedules
+# and keep their CronJobs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: wren-operator
+  namespace: ledger
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: wren-operator
+  namespace: ledger
+rules:
+  - apiGroups: ["ledger.internal"]
+    resources: ["reportschedules"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: wren-operator
+  namespace: ledger
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: wren-operator
+subjects:
+  - kind: ServiceAccount
+    name: wren-operator
+    namespace: ledger

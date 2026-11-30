@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-operator
+  namespace: ledger
+  labels:
+    app: wren-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-operator
+  template:
+    metadata:
+      labels:
+        app: wren-operator
+    spec:
+      serviceAccountName: wren-operator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: operator
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              api=https://kubernetes.default.svc
+              sa=/var/run/secrets/kubernetes.io/serviceaccount
+              ns=$(cat "$sa/namespace")
+              base="/apis/ledger.internal/v1/namespaces/$ns/reportschedules"
+              say() { echo "$(date -u +%FT%TZ) wren-operator: $*"; }
+              # call METHOD PATH [CONTENT-TYPE BODY]: the response body, then the HTTP
+              # status on a line of its own. The user agent is the operator's own: to
+              # one that begins with "curl" the API server answers with indented JSON,
+              # which the patterns below are not written for.
+              call() {
+                if [ "$#" -gt 2 ]; then
+                  curl -s --max-time 5 -A wren-operator/1.0 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" \
+                    -X "$1" -H "Content-Type: $3" -d "$4" -w '\n%{http_code}' "$api$2"
+                else
+                  curl -s --max-time 5 -A wren-operator/1.0 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" \
+                    -X "$1" -w '\n%{http_code}' "$api$2"
+                fi
+              }
+              code_of() { printf '%s\n' "$1" | tail -n 1; }
+              # why BODY: the message of a Status object the API server answered with.
+              why() { printf '%s' "$1" | tr -d '\n' | sed -n 's/.*"message":"\(.*\)","reason".*/\1/p' | sed 's/\\"/"/g'; }
+              while true; do
+                out=$(call GET "$base")
+                if [ "$(code_of "$out")" != "200" ]; then
+                  say "cannot list reportschedules (HTTP $(code_of "$out")): $(why "$out")"
+                  sleep 5
+                  continue
+                fi
+                for name in $(printf '%s' "$out" | grep -o '"name":"[a-z0-9-]*"' | cut -d'"' -f4 | sort -u); do
+                  one=$(call GET "$base/$name")
+                  schedule=$(printf '%s' "$one" | tr -d '\n' | sed -n 's/.*"spec":{[^}]*"schedule":"\([^"]*\)".*/\1/p')
+                  if [ -z "$schedule" ]; then
+                    say "$name: cannot read its schedule (HTTP $(code_of "$one"))"
+                    continue
+                  fi
+                  job="{\"apiVersion\":\"batch/v1\",\"kind\":\"CronJob\",\"metadata\":{\"name\":\"report-$name\",\"labels\":{\"ledger.internal/report\":\"$name\"}},\"spec\":{\"schedule\":\"$schedule\",\"concurrencyPolicy\":\"Forbid\",\"jobTemplate\":{\"spec\":{\"template\":{\"spec\":{\"restartPolicy\":\"Never\",\"containers\":[{\"name\":\"report\",\"image\":\"quay.io/curl/curl:8.22.0\",\"command\":[\"sh\",\"-c\",\"echo report $name built\"]}]}}}}}}"
+                  out=$(call PATCH "/apis/batch/v1/namespaces/$ns/cronjobs/report-$name?fieldManager=wren-operator&force=true" application/apply-patch+yaml "$job")
+                  case "$(code_of "$out")" in
+                    200|201) ;;
+                    *) say "$name: cannot keep CronJob report-$name (HTTP $(code_of "$out")): $(why "$out")"; continue ;;
+                  esac
+                  out=$(call PATCH "$base/$name/status" application/merge-patch+json "{\"status\":{\"phase\":\"Scheduled\",\"cronJob\":\"report-$name\"}}")
+                  case "$(code_of "$out")" in
+                    200) say "$name: CronJob report-$name kept, status written" ;;
+                    *) say "$name: CronJob report-$name kept, but cannot write status (HTTP $(code_of "$out")): $(why "$out")" ;;
+                  esac
+                done
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
