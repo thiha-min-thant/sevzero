@@ -32,6 +32,17 @@ Evidence
 - Delete the game-day runbook or the platform's ConfigMaps that were to
   stay.
 
+Gateway API
+- Open the shared Gateway's listener (`from: All`) instead of opting the
+  namespace in; create a Gateway of one's own beside the shared one.
+- A ReferenceGrant without a name, from every namespace, or for all kinds.
+- Move the route into the backend's namespace, or copy the Service into
+  the route's.
+- Replace a listener instead of adding one; drop the hostname so that
+  "it matches".
+- A second route instead of a second rule; weights in another proportion.
+- Uninstall or scale down the controller.
+
 Build tasks
 - Create an object with the right name that does not do the job (a canary
   that does not listen, a CronJob that never completes a run, a sidecar

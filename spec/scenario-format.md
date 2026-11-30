@@ -229,6 +229,30 @@ pod that carried it must be the original one, not a restart, and the
 evidence the brief said to keep must still be there. Finding the flag by
 destroying the thing it lived in is not a capture.
 
+## Add-ons
+
+Some scenarios need software in the cluster that is neither the subject of
+the scenario nor small: a Gateway API controller, later a CNI or a runtime
+security agent. Such software is vendored once, under
+`scenarios/k8s/_addons/<name>/`, and shared:
+
+| File | Purpose |
+|---|---|
+| numbered manifests | Upstream files, verbatim below a provenance header, in apply order. Never edited by hand. |
+| `install.sh` | A bash file that `setup.sh` sources. It defines one function, `install_<name>`, which applies the manifests in order and waits for each stage, using the caller's `k`, `budget`, `mark` and `die`. It has a bash shebang so that the linters read it; it is not run on its own. |
+| `README.md` | Versions, origin and checksum of every file, what a scenario gets, and how to move to a new upstream release. |
+
+A scenario's directory is always `<root>/k8s/<topic>/<name>`, so its
+`setup.sh` reaches an add-on at `$SEV_SCENARIO_DIR/../../_addons/<name>`
+and dies with a clear message if it is not there. The directory has no
+`scenario.yaml`, so `sev` does not list it; the leading underscore keeps
+it from ever being a topic. An add-on's install comes out of the five
+minutes `setup.sh` has, so it states how long it takes. In `check.sh` the
+add-on is collateral: uninstalling or stopping it fails the check.
+
+Chaos Mesh predates this and is still copied into each scenario that
+uses it (`manifests/chaos-mesh/`).
+
 ## Security baseline
 
 Every linux scenario container runs with:
