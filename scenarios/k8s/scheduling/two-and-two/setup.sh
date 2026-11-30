@@ -57,7 +57,7 @@ k label node "$WORKER2" topology.kubernetes.io/zone=zone-b --overwrite >/dev/nul
 # second worker is closed to new Pods while they are placed, then opened.
 k cordon "$WORKER2" >/dev/null || die "could not cordon $WORKER2"
 k apply -f manifests/00-namespace.yaml >/dev/null || die "could not create the namespace"
-k apply -f manifests/10-phoenix-api.yaml >/dev/null || die "could not apply phoenix-api"
+k apply -f manifests/10-phoenix-api.yaml -f manifests/20-phoenix-api-service.yaml >/dev/null || die "could not apply phoenix-api"
 kubectl -n "$NS" rollout status deploy/phoenix-api --timeout="$(budget 150)s" >/dev/null || die "phoenix-api did not roll out"
 k uncordon "$WORKER2" >/dev/null || die "could not uncordon $WORKER2"
 # The Deployment is the trainee's to edit, so only its identity is graded.
