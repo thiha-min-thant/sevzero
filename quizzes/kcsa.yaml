@@ -182,6 +182,39 @@ questions:
     answer: 3
     explanation: "Among its recommendations and best practices: before configuring kernel-level security capabilities, you should consider implementing network-level isolation. The same list says to run Linux workloads as non-root unless necessary, by setting specific user and group IDs and by specifying runAsNonRoot: true."
     reference: https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/
+  - id: kcsa-overview-minimal-images
+    domain: overview-of-cloud-native-security
+    question: The security checklist asks to minimize unnecessary content in container images. What should an image used in production not contain, and what is there for troubleshooting instead?
+    options:
+      - Shells or debugging utilities; an ephemeral debug container can be used for troubleshooting
+      - A USER instruction; kubectl exec as root can be used for troubleshooting
+      - The program's dependencies; they are mounted from the node when needed
+      - A fixed entrypoint; the command is chosen when troubleshooting starts
+    answer: 1
+    explanation: A container image should contain the bare minimum to run the program it packages, preferably only the program and its dependencies. In particular, an image used in production should not contain shells or debugging utilities, as an ephemeral debug container can be used for troubleshooting.
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-overview-images-unprivileged-user
+    domain: overview-of-cloud-native-security
+    question: How does the security checklist say images should be built so that containers run as an unprivileged user?
+    options:
+      - With a base image that has no /etc/passwd
+      - To directly start with an unprivileged user, by using the USER instruction in the Dockerfile
+      - With the setuid bit on the program, so that it can drop its rights itself
+      - As root, because the security context always replaces the user
+    answer: 2
+    explanation: Build images to directly start with an unprivileged user by using the USER instruction in the Dockerfile. The security context allows a container image to be started with a specific user and group with runAsUser and runAsGroup, even if not specified in the image manifest, but the file permissions in the image layers might make that impossible without modifying the image.
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-overview-pod-placement-by-sensitivity
+    domain: overview-of-cloud-native-security
+    question: An application pod and the Kubernetes API server are on different tiers of sensitivity. What does the security checklist say about where such pods run, and why?
+    options:
+      - On the same nodes, so that the same kernel protections apply to both
+      - In the same namespace, so that one NetworkPolicy covers both
+      - "On separate nodes: node isolation keeps an application container breakout from directly giving access to applications with a higher level of sensitivity"
+      - "On whichever node has room: placement has no bearing on security"
+    answer: 3
+    explanation: Pods that are on different tiers of sensitivity, for example an application pod and the Kubernetes API server, should be deployed onto separate nodes. The purpose of node isolation is to prevent an application container breakout from directly providing access to applications with a higher level of sensitivity and so an easy pivot within the cluster.
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -481,6 +514,61 @@ questions:
     answer: 3
     explanation: Only use kubeconfig files from trusted sources. Using a specially-crafted kubeconfig file could result in malicious code execution or file exposure. If you must use an untrusted kubeconfig file, inspect it carefully first, much as you would a shell script.
     reference: https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/
+  - id: kcsa-components-apiserver-transport
+    domain: kubernetes-cluster-component-security
+    question: How does the Kubernetes API server listen by default?
+    options:
+      - On port 8080 on every interface, without TLS
+      - On port 443 on localhost only, protected by TLS
+      - On port 10250 on every interface, protected by TLS
+      - On port 6443 on the first non-localhost network interface, protected by TLS
+    answer: 4
+    explanation: By default, the Kubernetes API server listens on port 6443 on the first non-localhost network interface, protected by TLS. In a typical production cluster the API serves on port 443; the port can be changed with --secure-port, and the listening IP address with --bind-address.
+    reference: https://kubernetes.io/docs/concepts/security/controlling-access/
+  - id: kcsa-components-serviceaccount-token-keys
+    domain: kubernetes-cluster-component-security
+    question: kube-controller-manager is given --service-account-private-key-file and kube-apiserver --service-account-key-file. What is each key used for?
+    options:
+      - The private key signs generated service account tokens; the API server uses the corresponding public key to verify the tokens during authentication
+      - The private key encrypts Secrets at rest; the public key decrypts them for the kubelets
+      - The private key signs kubelet certificates; the public key is the cluster CA
+      - Both hold the same key, which the two components use to talk to each other
+    answer: 1
+    explanation: You must pass a service account private key file to the token controller in the kube-controller-manager using the --service-account-private-key-file flag; the private key is used to sign generated service account tokens. Similarly, you must pass the corresponding public key to the kube-apiserver using the --service-account-key-file flag; the public key will be used to verify the tokens during authentication.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/
+  - id: kcsa-components-share-process-namespace
+    domain: kubernetes-cluster-component-security
+    question: A Pod shares one process namespace between its containers. What does that mean for secrets that one container holds?
+    options:
+      - "Nothing: the containers still see only their own processes and files"
+      - Its processes are visible to the other containers, including what is in /proc, such as passwords passed as arguments or environment variables, and its filesystem is visible through /proc/$pid/root; only regular Unix and filesystem permissions protect them
+      - They are copied into the other containers' environment variables
+      - They are encrypted by the kubelet before the other containers can read them
+    answer: 2
+    explanation: With a shared process namespace, processes are visible to other containers in the pod. This includes all information visible in /proc, such as passwords that were passed as arguments or environment variables; these are protected only by regular Unix permissions. Container filesystems are visible to other containers in the pod through the /proc/$pid/root link, so filesystem secrets are protected only by filesystem permissions.
+    reference: https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/
+  - id: kcsa-components-hostnetwork-networkpolicy
+    domain: kubernetes-cluster-component-security
+    question: A NetworkPolicy selects Pods by label, and one of the Pods that carry the label runs with hostNetwork. What does the documentation say happens in the most common implementation?
+    options:
+      - The policy is applied to the Pod like to any other
+      - The Pod is rejected, because hostNetwork Pods may not be selected
+      - The network plugin ignores hostNetwork Pods when matching podSelector and namespaceSelector; traffic to and from them is treated like all other traffic to and from the node IP
+      - The policy is applied to the whole node
+    answer: 3
+    explanation: NetworkPolicy behaviour for hostNetwork pods is undefined, but it should be limited to two possibilities. In the most common implementation, the network plugin cannot properly distinguish hostNetwork pod traffic, and so it ignores hostNetwork pods when matching podSelector and namespaceSelector; traffic to and from hostNetwork pods is treated the same as all other traffic to and from the node IP.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - id: kcsa-components-etcd-retired-storage
+    domain: kubernetes-cluster-component-security
+    question: An etcd member is taken out of service. What do the good practices for Secrets say about the durable storage it used?
+    options:
+      - It can be handed to another team as it is, because etcd encrypts everything it writes
+      - It has to be kept for seven years
+      - It should be mounted read-only into the API server
+      - Consider wiping or shredding the durable storage used by etcd once it is no longer in use
+    answer: 4
+    explanation: "Under improving etcd management policies, the page says: consider wiping or shredding the durable storage used by etcd once it is no longer in use. If there are multiple etcd instances, configure encrypted SSL/TLS communication between the instances to protect the Secret data in transit."
+    reference: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -901,6 +989,17 @@ questions:
     answer: 3
     explanation: Client certificates cannot be individually revoked. Once compromised, a certificate can be used by an attacker until it expires; to mitigate this risk, it is recommended to configure short lifetimes for user authentication credentials created using client certificates. If a certificate needs to be invalidated, the certificate authority must be re-keyed.
     reference: https://kubernetes.io/docs/concepts/security/hardening-guide/authentication-mechanisms/
+  - id: kcsa-fundamentals-secrets-detect-exposure
+    domain: kubernetes-security-fundamentals
+    question: A user who may create Pods that use a Secret can expose it. Which audit rule do the good practices for Secrets suggest for detecting or limiting such exposure?
+    options:
+      - One that alerts on specific events, such as concurrent reading of multiple Secrets by a single user
+      - One that records the value of every Secret that is read
+      - One that alerts whenever a ConfigMap is listed
+      - One that drops all events about Secrets to keep the log small
+    answer: 1
+    explanation: You can detect or limit the impact caused by Secret data being exposed, either intentionally or unintentionally, by a user with this access. The recommendations include using short-lived Secrets and implementing audit rules that alert on specific events, such as concurrent reading of multiple Secrets by a single user.
+    reference: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -1156,6 +1255,17 @@ questions:
     answer: 1
     explanation: A PersistentVolume is a cluster-wide resource and has a lifecycle independent of workloads and namespaces. If a StorageClass is shared, you should set a reclaim policy of Delete to ensure that a PersistentVolume cannot be reused across different namespaces.
     reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-threat-highest-priority-pods
+    domain: kubernetes-threat-model
+    question: Not all users of a cluster are trusted. What could a malicious user do with Pod priorities, and how can an administrator prevent it?
+    options:
+      - Lower the priority of the control plane's Pods; a NetworkPolicy prevents it
+      - Create Pods at the highest possible priorities, causing other Pods to be evicted or not get scheduled; a ResourceQuota can prevent users from creating Pods at high priorities
+      - Delete the PriorityClasses of other namespaces; a LimitRange prevents it
+      - "Nothing: priorities only order the output of kubectl"
+    answer: 2
+    explanation: In a cluster where not all users are trusted, a malicious user could create Pods at the highest possible priorities, causing other Pods to be evicted or not get scheduled. An administrator can use ResourceQuota to prevent users from creating pods at high priorities.
+    reference: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -1356,6 +1466,61 @@ questions:
     answer: 4
     explanation: "You can use the check-expiration subcommand to check when certificates expire: kubeadm certs check-expiration."
     reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+  - id: kcsa-platform-deny-service-external-ips
+    domain: platform-security
+    question: What does the admission controller DenyServiceExternalIPs do, and why does the documentation call the field powerful?
+    options:
+      - It removes the external IP addresses of all existing Services; the field slows kube-proxy down
+      - It rejects Services of type LoadBalancer; the type costs money
+      - It rejects all net-new usage of the Service field externalIPs; the feature allows network traffic interception and is not well controlled by policy
+      - It rejects Pods that use hostNetwork; they bypass NetworkPolicies
+    answer: 3
+    explanation: DenyServiceExternalIPs rejects all net-new usage of the Service field externalIPs. This feature is very powerful (it allows network traffic interception) and not well controlled by policy. When the controller is enabled, users may not create new Services which use externalIPs and may not add new values to externalIPs on existing Services; existing uses are not affected.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+  - id: kcsa-platform-event-rate-limit
+    domain: platform-security
+    question: Which problem does the EventRateLimit admission controller mitigate?
+    options:
+      - Containers that write too many log lines
+      - Users who create too many Pods in a namespace
+      - Webhooks that answer too slowly
+      - An API server that gets flooded by requests to store new Events
+    answer: 4
+    explanation: The EventRateLimit admission controller mitigates the problem where the API server gets flooded by requests to store new Events. The cluster admin specifies event rate limits by enabling the controller and referencing an EventRateLimit configuration file.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+  - id: kcsa-platform-mutating-webhook-idempotent
+    domain: platform-security
+    question: Which property must every mutating admission webhook have, and for which webhooks does the documentation call it essential?
+    options:
+      - It must be idempotent, able to successfully process an object it has already admitted and potentially modified; this is essential for webhooks that opt into reinvocation
+      - It must reject objects that it has seen before; this is essential for webhooks that fail open
+      - It must run inside the cluster; this is essential for webhooks that match Pods
+      - It must answer within one second; this is essential for webhooks that match Secrets
+    answer: 1
+    explanation: Mutating webhooks must be idempotent, able to successfully process an object they have already admitted and potentially modified. This is true for all mutating admission webhooks, since any change they can make in an object could already exist in the user-provided object, but it is essential for webhooks that opt into reinvocation.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+  - id: kcsa-platform-kubeadm-external-ca
+    domain: platform-security
+    question: A control plane node has ca.crt but no ca.key in its PKI directory, and all other certificates and kubeconfig files are in place. What does kubeadm do?
+    options:
+      - It refuses to continue until the CA key is restored
+      - It recognizes the condition, activates the External CA mode and proceeds without the CA key on disk
+      - It generates a new certificate authority and reissues every certificate
+      - It continues, and the kubelets sign their own certificates
+    answer: 2
+    explanation: It is possible to provide only the ca.crt file and not the ca.key file (this is only available for the root CA file). If all other certificates and kubeconfig files are in place, kubeadm recognizes this condition and activates the External CA mode; kubeadm will proceed without the CA key on disk.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+  - id: kcsa-platform-kubelet-serving-csr-approval
+    domain: platform-security
+    question: "serverTLSBootstrap: true makes the kubelets request their serving certificates from the certificates.k8s.io API. Which known limitation does the kubeadm documentation name?"
+    options:
+      - The certificates are valid for one hour only
+      - The kubelets can no longer rotate their client certificates
+      - The CSRs for these certificates cannot be automatically approved by the default signer in kube-controller-manager; a user or a third party controller has to act
+      - The API server stops verifying the kubelets' certificates
+    answer: 3
+    explanation: "The field serverTLSBootstrap: true enables the bootstrap of kubelet serving certificates by requesting them from the certificates.k8s.io API. One known limitation is that the CSRs for these certificates cannot be automatically approved by the default signer in the kube-controller-manager (kubernetes.io/kubelet-serving); this requires action from the user or a third party controller."
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks
@@ -1445,3 +1610,47 @@ questions:
     answer: 1
     explanation: To make a report, submit your vulnerability to the Kubernetes bug bounty program; you can also email the private security@kubernetes.io list with the security details. A public disclosure date is negotiated by the Kubernetes Security Response Committee and the bug submitter.
     reference: https://kubernetes.io/docs/reference/issues-security/security/
+  - id: kcsa-compliance-checklists-not-sufficient
+    domain: compliance-and-security-frameworks
+    question: What does the Kubernetes security checklist say about checklists themselves?
+    options:
+      - A cluster that passes every item needs no further review
+      - They must be followed item by item, because Kubernetes security is the same for every cluster
+      - Their order reflects the priority of the topics
+      - They are not sufficient on their own for a good security posture, which requires constant attention and improvement; each category of items should be evaluated on its merits
+    answer: 4
+    explanation: Checklists are not sufficient for attaining a good security posture on their own. A good security posture requires constant attention and improvement, but a checklist can be the first step. Since Kubernetes security is not "one size fits all", each category of checklist items should be evaluated on its merits; the order of topics does not reflect an order of priority.
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-compliance-access-review-interval
+    domain: compliance-and-security-frameworks
+    question: According to the security checklist, a process exists for periodic access review. How far apart may the reviews be at most?
+    options:
+      - 24 months
+      - 36 months
+      - 48 months
+      - 60 months
+    answer: 1
+    explanation: "The checklist item reads: a process exists for periodic access review, and reviews occur no more than 24 months apart."
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-compliance-certificate-expiry
+    domain: compliance-and-security-frameworks
+    question: Which expiry does the security checklist ask for on intermediate and leaf certificates?
+    options:
+      - No more than 1 month in the future
+      - No more than 3 years in the future
+      - At least 10 years in the future
+      - "None: they should not expire"
+    answer: 2
+    explanation: "The checklist item reads: intermediate and leaf certificates have an expiry date no more than 3 years in the future. The root certificate is to be protected, either as an offline CA or as a managed online CA with effective access controls."
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-compliance-audit-logs-protected
+    domain: compliance-and-security-frameworks
+    question: What does the security checklist require of audit logs?
+    options:
+      - That they are written to a ConfigMap in every namespace
+      - That every user of the cluster can read them
+      - That, if enabled, they are protected from general access
+      - That they are deleted with every upgrade
+    answer: 3
+    explanation: "Under logs and auditing, the checklist has one item: audit logs, if enabled, are protected from general access."
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
