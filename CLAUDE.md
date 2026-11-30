@@ -156,6 +156,12 @@ needs Docker; k8s scenarios also need kind and kubectl.
   a read that can fail while the kubelet replaces a mirror pod, and a
   `grep -c` that may count zero, end in `|| true`. A fault that stops the
   kubelet is out of reach: the scripts have kubectl only.
+- A `cluster.yaml` may list worker nodes (`workloads/agent-on-every-node`:
+  a control plane and two workers, the same pinned image on each). kind
+  waits for the control plane only, so `setup.sh` waits for every node to
+  be Ready; and the control plane keeps its `NoSchedule` taint only when
+  it is not alone. A check that grades what nodes look like reads the one
+  field it means: the node controller adds taints of its own.
 - `kubectl rollout undo` replaces a Deployment's annotations with those of
   the ReplicaSet it returns to. A setup that marks a Deployment and then
   starts a release waits until the controller has copied the marks to the

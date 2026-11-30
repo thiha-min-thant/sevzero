@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/networking/node-port-for-the-partner
+title: A node port for the partner
+description: |
+  phoenix-api in namespace ledger is reached inside the cluster through
+  its Service phoenix-api. A partner's network can reach the cluster's
+  nodes and nothing inside the cluster.
+
+  Create a second Service named phoenix-api-partner in ledger, of type
+  NodePort. It has one port: TCP, Service port 8080, to port 8080 of the
+  pods, opened as node port 30080 on every node. It selects the
+  phoenix-api pods and nothing else.
+
+  wren-probe stands in for the partner: every two seconds it calls
+  http://<the address of its node>:30080/hostname and logs what it gets.
+  The Service phoenix-api, the Deployment phoenix-api and wren-probe are
+  not to be changed.
+track: k8s
+topic: networking
+level: beginner
+time_limit: 8m
+type: task
+hints:
+  - "kubectl -n ledger get svc phoenix-api -o yaml shows the selector and the port to copy. kubectl explain service.spec.type and kubectl explain service.spec.ports.nodePort describe what a NodePort Service adds."
+  - "kubectl -n ledger expose deploy phoenix-api --name=phoenix-api-partner --type=NodePort --port=8080 --target-port=8080 creates one with a node port picked for you; kubectl edit, or a manifest, sets spec.ports[0].nodePort to 30080."
+  - "kubectl -n ledger get svc phoenix-api-partner shows 8080:30080/TCP once it is right, and kubectl -n ledger logs deploy/wren-probe --tail=3 shows the partner's view."
+exams:
+  - cka/servicing-and-networking
+  - ckad/services-and-networking
+  - ckne/service-networking-and-dns

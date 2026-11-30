@@ -1,0 +1,27 @@
+spec_version: 1
+id: k8s/extensions/schedule-a-report
+title: A report on a schedule
+description: |
+  The platform team has taught this cluster a new kind of object for the
+  reporting service: a ReportSchedule, in the API group ledger.internal.
+  One exists already in namespace ledger; it is called weekly-summary.
+
+  Create a second ReportSchedule in ledger, named nightly-settlement. Its
+  report is built every day at 02:30 UTC, in the parquet format, kept for
+  30 days, and the team to page when it fails is settlement. It is not
+  suspended.
+
+  The API tells you what a ReportSchedule is made of. The definition of
+  the kind and the object that is already there are not to be changed.
+track: k8s
+topic: extensions
+level: beginner
+time_limit: 8m
+type: task
+hints:
+  - "kubectl api-resources --api-group=ledger.internal names the kind, its short name and whether it is namespaced. kubectl explain reportschedule.spec lists the fields, and kubectl explain reportschedule.spec.schedule one of them."
+  - "kubectl -n ledger get reportschedule weekly-summary -o yaml is a working example: copy it, drop status and the metadata the server added (uid, resourceVersion, creationTimestamp, annotations), and change the name and the spec."
+  - "Every day at 02:30 is the cron expression '30 2 * * *'. The API refuses a value that the definition does not allow and says which; kubectl -n ledger get reportschedules shows both objects once it is in."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cka/cluster-architecture-installation-and-configuration
