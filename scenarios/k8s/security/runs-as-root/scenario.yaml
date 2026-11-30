@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/security/runs-as-root
+title: The reporter that runs as root
+description: |
+  The security review flagged phoenix-reporter in namespace ledger: its
+  container runs as root, on a writable root filesystem, with the runtime's
+  default capabilities and no seccomp profile.
+
+  Harden the Deployment's pod so that the container
+  - runs as user 10001 and group 10001, and would be refused if it tried
+    to run as root;
+  - cannot gain privileges, and has every capability dropped;
+  - has a read-only root filesystem;
+  - runs under the runtime's default seccomp profile.
+
+  The reporter writes a heartbeat file under /tmp/phoenix every few
+  seconds and has to keep doing so: give it writable scratch space there
+  that lives and dies with the pod, not a writable root and not a
+  directory of the node. Image and command stay as they are; the
+  Deployment is edited in place.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl explain pod.spec.securityContext and pod.spec.containers.securityContext: some settings exist on both levels (runAsUser, runAsNonRoot, seccompProfile), some on the container only (allowPrivilegeEscalation, capabilities, readOnlyRootFilesystem). The container level wins."
+  - "With a read-only root the heartbeat fails: kubectl -n ledger logs deploy/phoenix-reporter says so. An emptyDir volume mounted at /tmp/phoenix is scratch space that belongs to the pod."
+  - "Check your work from inside: kubectl -n ledger exec deploy/phoenix-reporter -- sh -c 'id; grep -E \"Cap(Eff|Bnd)|NoNewPrivs|Seccomp\" /proc/1/status'. Mind the runAsUser the container already sets."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cks/system-hardening

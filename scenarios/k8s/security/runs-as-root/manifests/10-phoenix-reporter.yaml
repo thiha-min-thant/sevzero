@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-reporter
+  namespace: ledger
+  labels:
+    app: phoenix-reporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-reporter
+  template:
+    metadata:
+      labels:
+        app: phoenix-reporter
+    spec:
+      containers:
+        - name: reporter
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                if mkdir -p /tmp/phoenix 2>/dev/null && date -u +%FT%TZ > /tmp/phoenix/heartbeat 2>/dev/null; then
+                  echo "$(date -u +%FT%TZ) heartbeat written as uid $(id -u)"
+                else
+                  echo "$(date -u +%FT%TZ) cannot write /tmp/phoenix/heartbeat as uid $(id -u)"
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          # Set when the heartbeat first failed with "permission denied".
+          securityContext:
+            runAsUser: 0

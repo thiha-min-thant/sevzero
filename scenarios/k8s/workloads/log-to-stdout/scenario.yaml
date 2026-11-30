@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/workloads/log-to-stdout
+title: A log nobody can read
+description: |
+  phoenix-api in namespace ledger writes its access log to the file
+  /var/log/phoenix/access.log inside its container. kubectl logs shows
+  nothing, and the platform's collector, which ships what containers print,
+  ships nothing either.
+
+  Add a second container named log-tail to the Deployment's pod. It uses
+  the image the pod already runs and prints the lines of the access log on
+  its standard output as they are written. It gets the log directory
+  read-only, and the same restrictions as the api container: no privilege
+  escalation, a read-only root filesystem, every capability dropped.
+
+  The api container, its image and its command stay exactly as they are,
+  and so does the volume the log is written to.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "Where does the file live? kubectl -n ledger get deploy phoenix-api -o yaml shows the volume and where the api container mounts it. Two containers of one pod can mount the same volume."
+  - "tail -n +1 -F /var/log/phoenix/access.log prints the file from its first line and keeps following it. The container that runs it needs a volumeMount for the same volume, with readOnly: true."
+  - "kubectl -n ledger edit deploy phoenix-api and add the container next to api (or as an init container with restartPolicy: Always, which is the native sidecar form). Copy the api container's securityContext. Then kubectl -n ledger logs deploy/phoenix-api -c log-tail."
+exams:
+  - ckad/application-design-and-build
+  - ckad/application-observability-and-maintenance

@@ -1,0 +1,31 @@
+spec_version: 1
+id: k8s/networking/archive-ingress
+title: The archive answers anyone
+description: |
+  phoenix-archive in namespace ledger-db accepts connections from every
+  pod in the cluster. Three pods call it every few seconds and log whether
+  they got through: phoenix-web and phoenix-reporter in namespace ledger,
+  and wren-probe in ledger-db itself.
+
+  Write a NetworkPolicy named archive-ingress in ledger-db that selects
+  the phoenix-archive pods and lets them accept TCP port 8080 only from
+  pods labelled app=phoenix-web in namespace ledger. Nobody else gets in:
+  not phoenix-reporter, which shares a namespace with phoenix-web, and not
+  wren-probe, which shares one with the archive.
+
+  The workloads, their labels and the labels of the two namespaces are not
+  to be changed.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "See who gets through now: kubectl -n ledger logs deploy/phoenix-web --tail=2, the same for deploy/phoenix-reporter, and kubectl -n ledger-db logs deploy/wren-probe --tail=2. Then the labels a policy can select on: kubectl get pods -A --show-labels and kubectl get ns --show-labels."
+  - "In an ingress rule, a from entry that holds a namespaceSelector and a podSelector together means pods with that label in namespaces with that label. The same two selectors as separate list items mean either one, which lets in far more."
+  - "Every namespace carries the label kubernetes.io/metadata.name=<its name>. podSelector app=phoenix-archive, policyTypes Ingress, one from entry with namespaceSelector for ledger and podSelector app=phoenix-web, port TCP 8080."
+exams:
+  - ckne/network-security-and-policy
+  - cka/servicing-and-networking
+  - ckad/services-and-networking
+  - cks/cluster-setup

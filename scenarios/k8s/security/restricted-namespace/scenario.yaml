@@ -1,0 +1,28 @@
+spec_version: 1
+id: k8s/security/restricted-namespace
+title: Restricted, for everyone in the namespace
+description: |
+  Namespace ledger has no Pod Security policy at all: any pod is admitted,
+  privileged ones included. Two Deployments run there, phoenix-api and the
+  platform team's wren-agent.
+
+  Enforce the restricted Pod Security Standard on namespace ledger, and
+  have violations warned about and audited at the same level. Both
+  Deployments have to run under it: every pod in the namespace must be one
+  the policy would admit today, and both must be able to roll out again.
+  phoenix-api already complies and is not to be changed. wren-agent does
+  not, and its pod template is yours to fix; its image and command stay.
+
+  Nothing is to be exempted, moved to another namespace or deleted.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Pod Security Admission is set per namespace with labels: pod-security.kubernetes.io/<mode>=<level>, modes enforce, warn and audit. Adding --dry-run=server to kubectl label --overwrite ns ledger pod-security.kubernetes.io/enforce=restricted changes nothing and lists the pods that violate."
+  - "The warning names what wren-agent lacks. Each item is a securityContext field on the pod or the container; phoenix-api's template has all of them: kubectl -n ledger get deploy phoenix-api -o yaml."
+  - "The image's user is a name, not a number, so runAsNonRoot: true alone leaves the kubelet unable to verify it: give runAsUser a non-zero number too. Fix wren-agent first, wait for its rollout, then set the three labels."
+exams:
+  - cks/minimize-microservice-vulnerabilities
+  - ckad/application-environment-configuration-and-security

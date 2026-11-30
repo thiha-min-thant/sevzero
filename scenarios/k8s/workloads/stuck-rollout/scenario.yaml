@@ -1,0 +1,26 @@
+spec_version: 1
+id: k8s/workloads/stuck-rollout
+title: The release that never finished
+description: |
+  Last night's release of phoenix-api in namespace ledger never completed:
+  kubectl rollout status has been waiting ever since, and one pod has not
+  become Ready in hours. The service still answers, on the pods from
+  before the release.
+
+  The release has been called off. Return the Deployment to exactly the
+  revision that ran before it, and leave nothing of the failed release
+  running or pending. The Deployment is not to be deleted, recreated,
+  paused or scaled, and phoenix-web is not to be touched.
+track: k8s
+topic: workloads
+level: beginner
+time_limit: 10m
+type: fix
+hints:
+  - "kubectl -n ledger rollout status deploy/phoenix-api says how far the release got; kubectl -n ledger get pods shows the pod that is not Running, and kubectl describe on it says why."
+  - "A Deployment keeps its earlier pod templates as revisions: kubectl -n ledger rollout history deploy/phoenix-api, and --revision=N to read one."
+  - "kubectl -n ledger rollout undo deploy/phoenix-api returns to the previous revision; the ReplicaSet of the failed release scales to zero by itself."
+exams:
+  - ckad/application-deployment
+  - cka/workloads-and-scheduling
+  - cka/troubleshooting
