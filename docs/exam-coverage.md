@@ -249,7 +249,7 @@ In the order they unblock the most curriculum weight:
    and the security position on it are the work.
 3. **More vendored add-ons.** The first one is in:
    `scenarios/k8s/_addons/gateway-api` holds Gateway API v1.7.0 and NGINX
-   Gateway Fabric v2.9.1 once, and the five `gateway` scenarios install it
+   Gateway Fabric v2.9.1 once, and the `gateway` scenarios install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
    from the released chart by a script that CI re-runs and compares. Two
