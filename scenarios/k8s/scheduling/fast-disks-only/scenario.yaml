@@ -1,0 +1,35 @@
+spec_version: 1
+id: k8s/scheduling/fast-disks-only
+title: Fast disks only, and not the node in quarantine
+description: |
+  Both workers have fast disks (label ledger.internal/disk=ssd). One of
+  them has been in quarantine since a firmware update: the hardware team
+  marks such a node with the label ledger.internal/quarantine, whatever
+  its value, and does not taint it, because what runs there may finish.
+
+  phoenix-archive in namespace ledger needs a fast disk and must not run
+  on a node in quarantine. Today all three of its replicas run on the
+  quarantined node.
+
+  Say both conditions in the Deployment, as one required node affinity
+  rule, and let the rollout move the replicas:
+
+  - the node's label ledger.internal/disk is ssd;
+  - the node does not carry the label ledger.internal/quarantine, with
+    any value.
+
+  The nodes keep their labels and stay open to scheduling, without new
+  taints, and no node is named in the Deployment. phoenix-archive is
+  edited in place and keeps its image, its arguments and its three
+  replicas.
+track: k8s
+topic: scheduling
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl get nodes -L ledger.internal/disk,ledger.internal/quarantine shows the layout, kubectl -n ledger get pods -o wide where the replicas run. kubectl explain deployment.spec.template.spec.affinity.nodeAffinity lists the two kinds of rule."
+  - "A nodeSelector can only say that a label has a value. matchExpressions under requiredDuringSchedulingIgnoredDuringExecution take operators: In, NotIn, Exists, DoesNotExist, Gt, Lt. The expressions of one term must all hold; several terms are alternatives."
+  - "One nodeSelectorTerm with two matchExpressions: key ledger.internal/disk, operator In, values [ssd]; key ledger.internal/quarantine, operator DoesNotExist. The rollout then places all three replicas on the worker that is not in quarantine."
+exams:
+  - cka/workloads-and-scheduling
