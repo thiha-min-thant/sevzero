@@ -113,8 +113,11 @@ is how the brief and the check are written:
 - Where the trainee edits an existing object, its identity is graded (the
   nonce annotation) and not its generation; what must stay the same (image,
   command) is compared with the manifest, read with a client-side dry run.
-  Objects the brief says to leave alone are graded as in a `fix`: nonce
-  and generation.
+  That manifest holds the one object and nothing else: `kubectl create
+  --dry-run=client -o jsonpath` prints the fields once for every object in
+  the file, and a Service behind the Deployment would add an empty second
+  answer that the live object never matches. Objects the brief says to
+  leave alone are graded as in a `fix`: nonce and generation.
 - A task can depend on time (a CronJob's first run). The check then says
   what to wait for instead of failing silently, and `solution.sh` waits
   inside its three minutes.
@@ -250,6 +253,13 @@ and dies with a clear message if it is not there. The directory has no
 it from ever being a topic. An add-on's install comes out of the five
 minutes `setup.sh` has, so it states how long it takes. In `check.sh` the
 add-on is collateral: uninstalling or stopping it fails the check.
+
+That path is also how an add-on's users are found. When a file of an
+add-on changes, `sev validate --since` (and so CI) validates every scenario
+of the track whose scripts name it as `_addons/<name>`; the add-on's
+`README.md` is documentation and selects nothing. A scenario must
+therefore spell the add-on's name out in `setup.sh`, as above, and not
+assemble it from variables.
 
 An add-on that is the cluster's CNI (`cilium`) needs the scenario's
 `cluster.yaml` to set `networking.disableDefaultCNI: true`. The node of

@@ -1,0 +1,27 @@
+spec_version: 1
+id: k8s/control-plane/snapshot-of-etcd
+title: A snapshot before the upgrade
+description: |
+  The cluster is upgraded tonight, and nobody upgrades a control plane
+  without a snapshot of its etcd. A moment ago the release team wrote the
+  ConfigMap release-marker in namespace ledger; the snapshot has to
+  include it.
+
+  Take a snapshot of the cluster's etcd with etcd's own tools and leave
+  it in the etcd Pod's data directory, as /var/lib/etcd/ledger-snapshot.db
+  (the Pod mounts that directory from the node). The file has to be a
+  snapshot that etcd's tools accept, taken after release-marker was
+  written.
+
+  etcd itself, its Pod and its data are not to be changed.
+track: k8s
+topic: control-plane
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n kube-system get pods shows etcd-<node>. Its image has no shell, but it has etcdctl and etcdutl: kubectl -n kube-system exec etcd-<node> -- etcdctl version runs one command in it."
+  - "etcd serves clients over TLS and wants a client certificate. kubectl -n kube-system get pod etcd-<node> -o yaml shows --listen-client-urls, --trusted-ca-file, --cert-file and --key-file; etcdctl takes them as --endpoints, --cacert, --cert and --key."
+  - "etcdctl ... snapshot save /var/lib/etcd/ledger-snapshot.db writes it; etcdutl snapshot status /var/lib/etcd/ledger-snapshot.db -w table shows its hash, revision, keys and size."
+exams:
+  - cka/cluster-architecture-installation-and-configuration

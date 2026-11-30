@@ -8,11 +8,11 @@ HADOLINT_IMAGE   := hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5
 GOVULNCHECK      := golang.org/x/vuln/cmd/govulncheck@v1.8.0
 CHECK_JSONSCHEMA := check-jsonschema==0.38.2
 
-SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios | sort)
+SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts | sort)
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build test test-docker fmt vet lint shellcheck pipes hadolint schema vuln validate clean
+.PHONY: all build test test-docker fmt vet lint shellcheck pipes hadolint schema vuln validate changed clean
 
 all: build
 
@@ -76,6 +76,11 @@ vuln:
 ## validate: the loop every scenario must pass (needs Docker, kind, kubectl)
 validate: build
 	$(BIN) validate --all
+
+## changed: the same loop for what the difference from BASE can affect (what CI runs for a pull request)
+BASE ?= origin/main
+changed: build
+	$(BIN) validate --since $(BASE)
 
 clean:
 	rm -rf bin

@@ -21,12 +21,18 @@ make test-docker  # the container hardening proof (needs Docker)
 make lint         # gofmt, go vet, shellcheck, hadolint, scenario.yaml schema
 make vuln         # govulncheck
 make validate     # sev validate --all (needs Docker, kind, kubectl)
+make changed      # sev validate --since origin/main: what your change can affect
 ```
 
 `make lint` uses local `shellcheck`, `hadolint` and `check-jsonschema` when
 they are installed and falls back to pinned container images otherwise.
 CI runs the same steps, so a green `make lint test validate` locally means
-a green pull request.
+a green pull request. For a pull request CI validates what the change can
+affect and says which scenarios and why in the summary of its first job:
+the scenarios whose own files changed, the ones that install a changed
+add-on, and all of them when Go code, `go.mod` or the workflow changed.
+`make changed` does the same on your machine, and
+`bin/sev validate --since origin/main --list` only prints the list.
 
 Layout:
 

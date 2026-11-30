@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/storage/class-that-keeps
+title: A storage class that keeps its volumes
+description: |
+  phoenix-audit in namespace ledger cannot start: its Pod mounts a
+  PersistentVolumeClaim named audit-log, and nobody has created that
+  claim yet. It is yours to create, and the audit log it will hold must
+  not disappear when the claim is deleted one day.
+
+  The cluster's only StorageClass, standard, deletes a volume together
+  with its claim. Create a second StorageClass named ledger-retain: the
+  same provisioner as standard, reclaim policy Retain, volume binding
+  mode WaitForFirstConsumer. It must not become the default class.
+
+  Then create the claim audit-log in ledger: 1Gi, ReadWriteOnce, of the
+  class ledger-retain. The volume has to be provisioned by the cluster,
+  not made by hand. phoenix-audit and the class standard are not to be
+  changed.
+track: k8s
+topic: storage
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl get storageclass standard -o yaml shows a complete StorageClass: provisioner, reclaimPolicy, volumeBindingMode. A class cannot be edited into another reclaim policy; a new class is a new object with its own name."
+  - "kubectl -n ledger describe pod -l app=phoenix-audit names the claim the Pod waits for. The claim needs storageClassName ledger-retain, accessModes and resources.requests.storage; with WaitForFirstConsumer it stays Pending until a Pod uses it."
+  - "kubectl get pv shows the volume the provisioner made, with its RECLAIM POLICY and STORAGECLASS columns; kubectl -n ledger logs deploy/phoenix-audit --tail=2 shows the audit log being written."
+exams:
+  - cka/storage

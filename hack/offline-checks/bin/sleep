@@ -1,0 +1,4 @@
+#!/bin/sh
+# The checks wait in steps of three seconds for a cluster to settle. A fixture
+# does not settle.
+exit 0
