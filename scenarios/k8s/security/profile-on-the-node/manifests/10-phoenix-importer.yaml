@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-importer
+  namespace: ledger
+  labels:
+    app: phoenix-importer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-importer
+  template:
+    metadata:
+      labels:
+        app: phoenix-importer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # Switched off while an importer bug was being chased, and never
+        # switched back.
+        seccompProfile:
+          type: Unconfined
+      containers:
+        - name: importer
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              : > /var/lib/phoenix/scratch/probe
+              while true; do
+                if chmod 640 /var/lib/phoenix/scratch/probe 2>/dev/null; then
+                  echo "$(date -u +%FT%TZ) phoenix-importer: chmod allowed"
+                else
+                  echo "$(date -u +%FT%TZ) phoenix-importer: chmod refused"
+                fi
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scratch
+              mountPath: /var/lib/phoenix/scratch
+      volumes:
+        - name: scratch
+          emptyDir: {}

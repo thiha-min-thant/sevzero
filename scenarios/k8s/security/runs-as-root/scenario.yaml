@@ -30,3 +30,4 @@ hints:
 exams:
   - ckad/application-environment-configuration-and-security
   - cks/system-hardening
+  - cks/monitoring-logging-and-runtime-security

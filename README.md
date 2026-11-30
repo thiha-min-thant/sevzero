@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Seventy-two scenarios across twenty-six topics, each an original incident or
+Seventy-four scenarios across twenty-six topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,13 +60,15 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Thirty-two scenarios are build tasks (`task`). Nothing is broken: the brief
+Thirty-four scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
-sidecar, a DaemonSet, a node drained for maintenance, probes, a Service, a
+sidecar, a DaemonSet, a node drained for maintenance, a spread over
+zones, probes, a Service, a
 NodePort, a traffic policy, a StorageClass, a PersistentVolume
 made by hand, a PersistentVolumeClaim, a custom resource, a Secret as a value
-and as a file, a ServiceAccount with its rights, a hardened pod, a Pod
+and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
+profile from the node, a Pod
 Security policy, an admission policy for image registries, a
 NetworkPolicy, a Gateway with its routes, a weighted
 split, an HTTPS listener, path and method matches with filters, a
@@ -127,6 +129,8 @@ minutes to start.
 | `k8s/resources/over-quota` | fix | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
 | `k8s/scheduling/drain-for-maintenance` | task | intermediate | 12m | Take one of two workers out of service: closed to new Pods and empty but for DaemonSet pods, past a PodDisruptionBudget and a pod with an emptyDir, while a caller on the control plane must not miss a call. |
 | `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | A pod is Pending on three nodes with room to spare: the node it asks for is reserved with a taint it does not tolerate. Repaired in the pod template; removing the taint, relabelling nodes or dropping the affinity does not pass. |
+| `k8s/scheduling/two-and-two` | task | advanced | 15m | Four replicas piled up in one of two zones. Add a topology spread constraint the scheduler enforces and roll the Deployment so that they stand two and two; a constraint that counts the old revision's replicas ends three and one. |
+| `k8s/security/profile-on-the-node` | task | intermediate | 10m | A workload runs with seccomp switched off, and a profile written for it lies in the kubelet's seccomp directory on the node. Put the container under that profile; it logs whether the system call the profile refuses still goes through. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
@@ -182,9 +186,9 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          75         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          67         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  43         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  44         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  31         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  11         0          6/6      0%         Certified Kubernetes Security Specialist
+cks   hands-on         120m  12         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  21         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each

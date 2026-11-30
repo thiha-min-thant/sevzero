@@ -138,7 +138,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
 | Robust, self-healing deployments | `probes/restart-when-stuck` | |
 | Autoscaling | | an HPA that never scales *(needs metrics-server)* |
-| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance` | node affinity and topology spread to write, priority classes |
+| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance`, `scheduling/two-and-two` (a topology spread constraint that holds through a rollout) | node affinity to write, priority classes |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node` | LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
@@ -191,7 +191,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used) | |
 | API access, upgrades | | *(runtime: node shell)* |
 | **System Hardening (10%)** | | |
-| seccomp (the runtime's default profile) | `security/runs-as-root` | a custom seccomp profile, AppArmor, host footprint *(runtime: node shell)* |
+| seccomp | `security/runs-as-root` (the runtime's default profile), `security/profile-on-the-node` (a profile of its own, from the kubelet's seccomp directory) | AppArmor, host footprint *(runtime: node shell)* |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
@@ -199,7 +199,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five` | |
-| Behavioural analytics, audit logs, immutable containers | | Falco *(add-on)*; an audit policy *(runtime: node shell)*; a read-only container to enforce |
+| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod) | Falco *(add-on)*; an audit policy *(runtime: node shell)* |
 
 ### CKNE
 
@@ -228,12 +228,12 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and thirty-two scenarios
+1. **More build tasks.** The `task` type exists and thirty-four scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
-   but the current runtime (node affinity and topology spread, priority
-   classes, a claim to expand, Helm and Kustomize).
+   but the current runtime (node affinity, priority classes, a claim to
+   expand, Helm and Kustomize).
 2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
    kubelet that will not start, AppArmor and seccomp profiles, iptables
    and tcpdump. More than one node needs nothing new: a `cluster.yaml`

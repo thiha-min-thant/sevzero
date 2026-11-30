@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/security/profile-on-the-node
+title: A seccomp profile of its own
+description: |
+  phoenix-importer in namespace ledger runs with seccomp switched off:
+  somebody set its profile to Unconfined while chasing a bug and never
+  set it back. The importer must never change the mode of a file, and
+  the security team has written a seccomp profile for it that refuses
+  the system calls which do. The profile lies on the node, in the
+  kubelet's seccomp directory, as ledger/no-chmod.json.
+
+  Run phoenix-importer's container under that profile. Every five
+  seconds the importer tries to change the mode of a scratch file and
+  logs whether it was allowed.
+
+  The Deployment is edited in place: its image and command stay, and so
+  do its other security settings. The profile on the node is not to be
+  changed.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 10m
+type: task
+hints:
+  - "kubectl explain pod.spec.securityContext.seccompProfile shows two fields: type (Unconfined, RuntimeDefault or Localhost) and localhostProfile, which only goes with Localhost."
+  - "localhostProfile is a path relative to the kubelet's seccomp directory (/var/lib/kubelet/seccomp on the node), so the profile here is ledger/no-chmod.json. It can be set for the pod or for one container."
+  - "A profile the kubelet cannot find keeps the container from being created: kubectl -n ledger describe pod -l app=phoenix-importer shows the error. When it works, kubectl -n ledger logs deploy/phoenix-importer --tail=2 says chmod refused."
+exams:
+  - cks/system-hardening
