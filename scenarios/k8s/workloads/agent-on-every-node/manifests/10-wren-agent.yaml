@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-agent
+  namespace: ledger
+  labels:
+    app: wren-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-agent
+  template:
+    metadata:
+      labels:
+        app: wren-agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: quay.io/curl/curl:8.22.0
+          # The node this pod was scheduled to, from the pod's own fields.
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              echo "$(date -u +%FT%TZ) wren-agent: watching ${NODE_NAME:-a node it was not told the name of}"
+              while true; do
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

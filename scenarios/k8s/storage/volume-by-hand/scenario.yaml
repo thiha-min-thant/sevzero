@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/storage/volume-by-hand
+title: A volume made by hand
+description: |
+  Last year's archive lies on the node's disk, in /var/lib/ledger/archive
+  (this cluster has one node). phoenix-archive in namespace ledger has to
+  serve it, and the data must stay on the node when the claim on it is
+  deleted one day.
+
+  Create a PersistentVolume named ledger-archive: capacity 1Gi, access
+  mode ReadOnlyMany, hostPath /var/lib/ledger/archive, reclaim policy
+  Retain, storage class name manual. Create a PersistentVolumeClaim named
+  archive-data in ledger for 1Gi, ReadOnlyMany, of class manual, bound to
+  that volume. Mount the claim read-only in the Deployment phoenix-archive
+  at /var/lib/phoenix/archive.
+
+  The Deployment is edited in place; its image and command stay. Every
+  five seconds phoenix-archive logs what it finds at that path.
+track: k8s
+topic: storage
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "No StorageClass named manual exists and none is needed: on a volume and on a claim the name only has to be the same. kubectl explain persistentvolume.spec shows capacity, accessModes, hostPath, persistentVolumeReclaimPolicy and storageClassName."
+  - "A claim that leaves storageClassName out gets the cluster's default class and a new, empty volume. With storageClassName manual, and volumeName ledger-archive to name the volume, kubectl get pv,pvc -A shows both Bound to each other."
+  - "In the Deployment: a volume with persistentVolumeClaim.claimName archive-data under spec.template.spec.volumes, and a volumeMount with that volume's name, mountPath /var/lib/phoenix/archive and readOnly true on the container."
+exams:
+  - cka/storage

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-archive
+  namespace: ledger
+  labels:
+    app: phoenix-archive
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-archive
+  template:
+    metadata:
+      labels:
+        app: phoenix-archive
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: archive
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                if [ -r /var/lib/phoenix/archive/INDEX ]; then
+                  echo "$(date -u +%FT%TZ) archive: index $(head -n 1 /var/lib/phoenix/archive/INDEX)"
+                else
+                  echo "$(date -u +%FT%TZ) archive: no INDEX at /var/lib/phoenix/archive"
+                fi
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-probe
+  namespace: ledger
+  labels:
+    app: wren-probe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-probe
+  template:
+    metadata:
+      labels:
+        app: wren-probe
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          # The partner calls a node, not a Service: the address of the node
+          # this pod runs on.
+          env:
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                host=$(curl -s --max-time 3 "http://$NODE_IP:30080/hostname")
+                rc=$?
+                if [ "$rc" = "0" ] && [ -n "$host" ]; then
+                  echo "$(date -u +%FT%TZ) ok: node port 30080 answered by $host"
+                else
+                  echo "$(date -u +%FT%TZ) node port 30080 unreachable (curl exit $rc)"
+                fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,10 @@
+apiVersion: ledger.internal/v1
+kind: ReportSchedule
+metadata:
+  name: weekly-summary
+  namespace: ledger
+spec:
+  schedule: "0 6 * * 1"
+  format: csv
+  owner: finance
+  retentionDays: 90

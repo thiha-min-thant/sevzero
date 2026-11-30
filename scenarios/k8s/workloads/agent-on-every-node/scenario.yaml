@@ -1,0 +1,28 @@
+spec_version: 1
+id: k8s/workloads/agent-on-every-node
+title: One agent on every node
+description: |
+  This cluster has three nodes: a control plane and two workers. The Wren
+  agent in namespace ledger watches the node it runs on, and it was rolled
+  out as a Deployment with one replica: one node is watched and two are
+  not.
+
+  Replace the Deployment with a DaemonSet of the same name, wren-agent, in
+  ledger, with the same pod template, so that exactly one agent runs on
+  every node, the control plane included. When you are done there is no
+  Deployment wren-agent any more.
+
+  Each agent logs the node it watches when it starts. The nodes
+  themselves, their labels and their taints are not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger get deploy wren-agent -o yaml is the template to start from. A DaemonSet has no replicas and no strategy (it has updateStrategy); kind, and the fields the server added (status, uid, resourceVersion), are what else changes."
+  - "kubectl get nodes, then kubectl describe node on the control plane: its taint node-role.kubernetes.io/control-plane:NoSchedule keeps pods away unless the pod template tolerates it (spec.template.spec.tolerations, key and effect, operator Exists)."
+  - "kubectl -n ledger get ds wren-agent shows DESIRED, CURRENT and READY: 3 each when it is right. kubectl -n ledger get pods -l app=wren-agent -o wide shows one pod per node."
+exams:
+  - ckad/application-design-and-build
+  - cka/workloads-and-scheduling
