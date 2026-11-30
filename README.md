@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Seventy-seven scenarios across twenty-six topics, each an original incident or
+Seventy-eight scenarios across twenty-six topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,11 +60,11 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Thirty-five scenarios are build tasks (`task`). Nothing is broken: the brief
+Thirty-six scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
-zones, a priority class, probes, a Service, a
+zones, a node affinity rule, a priority class, probes, a Service, a
 NodePort, a traffic policy, a StorageClass, a PersistentVolume
 made by hand, a PersistentVolumeClaim, a custom resource, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
@@ -130,6 +130,7 @@ minutes to start.
 | `k8s/resources/oom-every-minute` | fix | intermediate | 25m | `phoenix-api` is OOMKilled about once a minute while its own process is tiny and the limit is what it always was. A Chaos Mesh `Schedule` spawns a memory `StressChaos` with the stressor exempt from the OOM killer. Remove it; raising the limit hides it. |
 | `k8s/resources/over-quota` | fix | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
 | `k8s/scheduling/drain-for-maintenance` | task | intermediate | 12m | Take one of two workers out of service: closed to new Pods and empty but for DaemonSet pods, past a PodDisruptionBudget and a pod with an emptyDir, while a caller on the control plane must not miss a call. |
+| `k8s/scheduling/fast-disks-only` | task | intermediate | 15m | Three replicas run on a worker that is in quarantine. Write one required node affinity term: a fast disk, and the quarantine label absent with any value. A nodeSelector, a preference, two terms, `NotIn` with today's value, a cordon or a relabelled node do not pass. |
 | `k8s/scheduling/first-in-line` | task | intermediate | 12m | Batch work holds both report slots of the node and the API's Pod is Pending. Create a PriorityClass and use it, so that the scheduler preempts batch work; a third slot, a scaled-down batch, a default class or a system class do not pass. |
 | `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | A pod is Pending on three nodes with room to spare: the node it asks for is reserved with a taint it does not tolerate. Repaired in the pod template; removing the taint, relabelling nodes or dropping the affinity does not pass. |
 | `k8s/scheduling/two-and-two` | task | advanced | 15m | Four replicas piled up in one of two zones. Add a topology spread constraint the scheduler enforces and roll the Deployment so that they stand two and two; a constraint that counts the old revision's replicas ends three and one. |
@@ -189,7 +190,7 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          75         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          67         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  46         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  47         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  32         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  13         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  21         0          4/5      0%         Certified Kubernetes Network Engineer

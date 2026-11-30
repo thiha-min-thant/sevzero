@@ -138,7 +138,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
 | Robust, self-healing deployments | `probes/restart-when-stuck` | |
 | Autoscaling | | an HPA that never scales *(needs metrics-server)* |
-| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance`, `scheduling/two-and-two` (a topology spread constraint that holds through a rollout), `scheduling/first-in-line` (a PriorityClass, and preemption for it) | node affinity to write |
+| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance`, `scheduling/two-and-two` (a topology spread constraint that holds through a rollout), `scheduling/first-in-line` (a PriorityClass, and preemption for it), `scheduling/fast-disks-only` (a required node affinity with an expression a nodeSelector cannot say) | |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node` | LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
@@ -228,12 +228,11 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and thirty-five scenarios
+1. **More build tasks.** The `task` type exists and thirty-six scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
-   but the current runtime (node affinity, a claim to expand, Helm and
-   Kustomize).
+   but the current runtime (a claim to expand, Helm and Kustomize).
 2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
    kubelet that will not start, AppArmor and seccomp profiles, iptables
    and tcpdump. More than one node needs nothing new: a `cluster.yaml`
