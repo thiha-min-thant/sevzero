@@ -127,6 +127,28 @@ questions:
     answer: 2
     explanation: With node isolation, a set of nodes is dedicated to running pods from a particular tenant and co-mingling of tenant pods is prohibited. An attacker that manages to escape from a container then only has access to the containers and volumes mounted to that node.
     reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
+  - id: kcsa-overview-apparmor-precedence
+    domain: overview-of-cloud-native-security
+    question: A Pod sets an AppArmor profile at the pod level, and one of its containers sets a different one. Which profile applies to that container?
+    options:
+      - "The container's: the container AppArmor profile takes precedence over the pod profile"
+      - "Both: the kernel enforces the two profiles together"
+      - "Neither: a Pod with two profiles is rejected"
+      - "The pod's: a setting at the pod level overrides the containers'"
+    answer: 1
+    explanation: AppArmor profiles can be specified at the pod level or container level. The container AppArmor profile takes precedence over the pod profile. The profile type is RuntimeDefault, Localhost (a profile loaded on the host) or Unconfined.
+    reference: https://kubernetes.io/docs/tutorials/security/apparmor/
+  - id: kcsa-overview-seccomp-default-flag
+    domain: overview-of-cloud-native-security
+    question: What changes on a node whose kubelet runs with the --seccomp-default command line flag?
+    options:
+      - Pods without a seccomp profile are rejected by the kubelet
+      - The kubelet uses the RuntimeDefault seccomp profile by default, instead of the Unconfined (seccomp disabled) mode
+      - Every container runs under a Localhost profile that the kubelet generates
+      - Containers may no longer set a seccomp profile of their own
+    answer: 2
+    explanation: To use seccomp profile defaulting, you must run the kubelet with the --seccomp-default command line flag enabled for each node where you want to use it. If enabled, the kubelet will use the RuntimeDefault seccomp profile by default, which is defined by the container runtime, instead of using the Unconfined (seccomp disabled) mode.
+    reference: https://kubernetes.io/docs/tutorials/security/seccomp/
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -338,6 +360,50 @@ questions:
     answer: 1
     explanation: To configure etcd with secure peer communication, specify the flags --peer-key-file and --peer-cert-file, and use HTTPS as the URL schema. --client-cert-auth and --trusted-ca-file are for the communication with clients.
     reference: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
+  - id: kcsa-components-kubelet-api-port
+    domain: kubernetes-cluster-component-security
+    question: Which TCP port does the table of ports and protocols list for the kubelet API, with the node itself and the control plane as its users?
+    options:
+      - "6443"
+      - "10257"
+      - "10250"
+      - "10259"
+    answer: 3
+    explanation: The kubelet API is listed on TCP port 10250, inbound, used by the node itself and the control plane. 6443 is the Kubernetes API server, 10257 kube-controller-manager and 10259 kube-scheduler.
+    reference: https://kubernetes.io/docs/reference/networking/ports-and-protocols/
+  - id: kcsa-components-kubeadm-super-admin
+    domain: kubernetes-cluster-component-security
+    question: kubeadm init writes two administrator kubeconfig files, admin.conf and super-admin.conf. What sets super-admin.conf apart?
+    options:
+      - It can only be used for read requests
+      - It holds a bootstrap token instead of a certificate, and expires after a day
+      - It is the kubeconfig of the kubelet on the first control plane node
+      - Its certificate is in the group system:masters, a break-glass super user group that bypasses the authorization layer; admin.conf's group kubeadm:cluster-admins is bound to the cluster-admin ClusterRole
+    answer: 4
+    explanation: "admin.conf contains a certificate with Subject: O = kubeadm:cluster-admins, CN = kubernetes-admin, and that group is bound to the built-in cluster-admin ClusterRole. super-admin.conf contains a certificate with O = system:masters, a break-glass, super user group that bypasses the authorization layer (for example RBAC). The page says not to share either file and recommends moving super-admin.conf to a safe location."
+    reference: https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/
+  - id: kcsa-components-kubelet-certificate-rotation
+    domain: kubernetes-cluster-component-security
+    question: A kubelet authenticates to the Kubernetes API with a certificate that expires. What does kubelet certificate rotation do about that?
+    options:
+      - As the current certificate approaches expiration, the kubelet automatically generates a new key and requests a new certificate from the Kubernetes API
+      - The kubelet extends the validity of its current certificate and signs it itself
+      - The API server pushes a new certificate to the kubelet over the kubelet API
+      - The kubelet switches to its ServiceAccount token until an administrator installs a new certificate
+    answer: 1
+    explanation: The kubelet uses certificates to authenticate with the Kubernetes API. Kubelet certificate rotation will automatically generate a new key and request a new certificate from the Kubernetes API as the current certificate approaches expiration; the kubelet's --rotate-certificates argument controls whether it does that.
+    reference: https://kubernetes.io/docs/tasks/tls/certificate-rotation/
+  - id: kcsa-components-api-priority-and-fairness
+    domain: kubernetes-cluster-component-security
+    question: What is API Priority and Fairness for?
+    options:
+      - "It controls the behaviour of the API server in an overload situation: requests are classified and isolated, briefly queued and dispatched fairly, so that a poorly-behaved controller need not starve others"
+      - It verifies the signatures of images before the kubelet pulls them
+      - It decides which Pods are evicted first when a node runs out of memory
+      - It orders the admission webhooks that a request passes through
+    answer: 1
+    explanation: Controlling the behavior of the Kubernetes API server in an overload situation is a key task for cluster administrators. API Priority and Fairness classifies and isolates requests in a more fine-grained way than the max-inflight limits, introduces a limited amount of queuing, and dispatches requests from queues using a fair queuing technique so that, for example, a poorly-behaved controller need not starve others.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/flow-control/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -659,6 +725,61 @@ questions:
     answer: 4
     explanation: Default RBAC policies grant scoped permissions to control-plane components, nodes, and controllers, but grant no permissions to service accounts outside the kube-system namespace, beyond the permissions given by API discovery roles. Roles are granted to particular ServiceAccounts as needed.
     reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-fundamentals-static-token-file
+    domain: kubernetes-security-fundamentals
+    question: The API server is started with --token-auth-file. What does the documentation say about the tokens in that file?
+    options:
+      - They are rotated by the API server every hour
+      - They last indefinitely, and the token list cannot be changed without restarting the API server
+      - They are valid only for ServiceAccounts
+      - They are bound to the Pod that presents them
+    answer: 2
+    explanation: The API server reads static bearer tokens from a file when given the --token-auth-file option. Tokens last indefinitely, and the token list cannot be changed without restarting the API server.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-webhook-token-review
+    domain: kubernetes-security-fundamentals
+    question: With webhook token authentication, what does the API server send to the remote service when a client presents a bearer token?
+    options:
+      - A SubjectAccessReview object that describes the action
+      - An AdmissionReview object that contains the object being created
+      - A TokenReview object that contains the token
+      - A CertificateSigningRequest for the client
+    answer: 3
+    explanation: Webhook authentication is a mechanism to make an HTTP callout for verifying bearer tokens. When a client attempts to authenticate with a bearer token, the authentication webhook POSTs a JSON-serialized TokenReview object containing the token to the remote service, which must respond with a TokenReview object of the same version.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/authentication/
+  - id: kcsa-fundamentals-webhook-subject-access-review
+    domain: kubernetes-security-fundamentals
+    question: The API server runs with authorization mode Webhook. What does it send to the outside service when it faces an authorization decision?
+    options:
+      - The Roles and RoleBindings of the user's namespace
+      - A TokenReview object that contains the user's token
+      - The complete object that the request would create or change
+      - "A SubjectAccessReview object describing the action: the user who makes the request, and the resource being accessed or the request attributes"
+    answer: 4
+    explanation: Mode Webhook causes Kubernetes to query an outside REST service when determining user privileges. When faced with an authorization decision, the API server POSTs a JSON-serialized SubjectAccessReview object describing the action; it contains fields describing the user attempting to make the request, and either details about the resource being accessed or request attributes.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/webhook/
+  - id: kcsa-fundamentals-rbac-resourcenames-create
+    domain: kubernetes-security-fundamentals
+    question: A Role rule lists resourceNames to confine it to one ConfigMap. For which of these requests can a rule not be restricted by resource name?
+    options:
+      - create of a top-level resource
+      - update
+      - get
+      - delete
+    answer: 1
+    explanation: You cannot restrict deletecollection or top-level create requests by resource name. For create, this limitation is because the name of the new object may not be known at authorization time; it applies only to top-level resources, not to subresources.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-fundamentals-encrypt-existing-secrets
+    domain: kubernetes-security-fundamentals
+    question: Encryption at rest has just been configured for Secrets. What about the Secrets that were stored before?
+    options:
+      - They are encrypted in the background by kube-controller-manager within an hour
+      - "It is not enough that new objects get encrypted: performing a replace operation for each Secret encrypts that content at rest, for example kubectl get secrets --all-namespaces -o json | kubectl replace -f -"
+      - They have to be deleted and created again by their owners
+      - They were encrypted the moment the API server started with the new configuration
+    answer: 2
+    explanation: "It is often not enough to make sure that new objects get encrypted: you also want that encryption to apply to the objects that are already stored. Performing a replace operation for each Secret will encrypt that content at rest, where the objects are unchanged; the page does this across all Secrets with kubectl get secrets --all-namespaces -o json | kubectl replace -f -."
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -859,6 +980,39 @@ questions:
     answer: 2
     explanation: Avoid providing wildcard permissions when possible, especially to all resources. As Kubernetes is an extensible system, providing wildcard access gives rights not just to all object types that currently exist in the cluster, but also to all object types which are created in the future.
     reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-unauthenticated-bindings
+    domain: kubernetes-threat-model
+    question: Why do the RBAC good practices tell you to review bindings for the group system:unauthenticated and to remove them where possible?
+    options:
+      - Because the kubelets use that group and would gain rights they do not need
+      - Because such a binding gives access to anyone who can contact the API server at a network level
+      - "Because bindings for system: groups are deleted at the next upgrade anyway"
+      - Because that group is evaluated for every request and slows the API server down
+    answer: 2
+    explanation: "Among the options to harden cluster rights, the page lists: review bindings for the system:unauthenticated group and remove them where possible, as this gives access to anyone who can contact the API server at a network level."
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-namespace-patch
+    domain: kubernetes-threat-model
+    question: A user may patch Namespace objects. Which risk do the RBAC good practices name for clusters that use Pod Security Admission?
+    options:
+      - The user can delete the namespace's Nodes
+      - The user can read the Secrets of every other namespace
+      - The user can modify labels on the namespace, which may configure it for a more permissive policy than the administrators intended
+      - The user can replace the cluster's certificate authority
+    answer: 3
+    explanation: Users who can perform patch operations on Namespace objects can modify labels on that namespace. In clusters where Pod Security Admission is used, this may allow a user to configure the namespace for a more permissive policy than intended by the administrators; where NetworkPolicy is used, labels may indirectly allow access to services that an administrator did not intend to allow.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-flat-unencrypted-network
+    domain: kubernetes-threat-model
+    question: What does the multi-tenancy guide say about pod-to-pod traffic in a cluster by default?
+    options:
+      - Pods can reach only the Pods of their own namespace, and the traffic is encrypted
+      - No Pod can reach another until a NetworkPolicy allows it
+      - All Pods can reach each other, and the traffic between them is encrypted with mutual TLS
+      - All Pods are allowed to communicate with each other, and all network traffic is unencrypted
+    answer: 4
+    explanation: By default, all pods in a Kubernetes cluster are allowed to communicate with each other, and all network traffic is unencrypted. This can lead to security vulnerabilities where traffic is accidentally or maliciously sent to an unintended destination, or is intercepted by a workload on a compromised node. Pod-to-pod communication can be controlled using Network Policies.
+    reference: https://kubernetes.io/docs/concepts/security/multi-tenancy/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -1015,6 +1169,17 @@ questions:
     answer: 3
     explanation: PodSecurityPolicy was deprecated in Kubernetes v1.21, and removed from Kubernetes in v1.25. Instead of using PodSecurityPolicy, you can enforce similar restrictions on Pods using Pod Security Admission, a 3rd party admission plugin, or both.
     reference: https://kubernetes.io/docs/concepts/security/pod-security-policy/
+  - id: kcsa-platform-kubeadm-renewal-on-upgrade
+    domain: platform-security
+    question: A cluster was installed with kubeadm, and nobody renews its certificates by hand. What does the kubeadm documentation say keeps them from expiring?
+    options:
+      - The kubelet of each control plane node renews them every night
+      - The certificates that kubeadm generates do not expire
+      - kubeadm renews all the certificates during a control plane upgrade, which is enough for a cluster that is upgraded regularly, with less than a year between upgrades
+      - kube-controller-manager reissues every certificate thirty days before it expires
+    answer: 3
+    explanation: "kubeadm renews all the certificates during control plane upgrade. The feature is designed for the simplest use cases: if you perform Kubernetes version upgrades regularly (less than 1 year in between each upgrade), kubeadm will take care of keeping your cluster up to date and reasonably secure. Certificates can also be renewed manually at any time with kubeadm certs renew."
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks
@@ -1082,3 +1247,25 @@ questions:
     answer: 3
     explanation: Build L1 asks for provenance showing how the package was built. Build L2 asks for signed provenance generated by a hosted build platform, which addresses tampering after the build; Build L3 adds a hardened build platform.
     reference: https://slsa.dev/spec/v1.0/levels
+  - id: kcsa-compliance-official-cve-feed
+    domain: compliance-and-security-frameworks
+    question: Where does the Kubernetes documentation keep a list of the official CVEs of the project?
+    options:
+      - In the audit log of every cluster
+      - In the release notes of kubectl only
+      - In the Pod Security Standards
+      - In the Official CVE Feed, a community maintained list of official CVEs announced by the Kubernetes Security Response Committee
+    answer: 4
+    explanation: The Official CVE Feed is a community maintained list of official CVEs announced by the Kubernetes Security Response Committee.
+    reference: https://kubernetes.io/docs/reference/issues-security/official-cve-feed/
+  - id: kcsa-compliance-report-a-vulnerability
+    domain: compliance-and-security-frameworks
+    question: Somebody finds a vulnerability in Kubernetes. How does the project ask to be told?
+    options:
+      - Through the Kubernetes bug bounty program, or by email to the private list security@kubernetes.io
+      - By opening a public issue in the kubernetes/kubernetes repository with all details
+      - By a pull request that fixes the bug, without further explanation
+      - By a message to the public mailing list of the release team
+    answer: 1
+    explanation: To make a report, submit your vulnerability to the Kubernetes bug bounty program; you can also email the private security@kubernetes.io list with the security details. A public disclosure date is negotiated by the Kubernetes Security Response Committee and the bug submitter.
+    reference: https://kubernetes.io/docs/reference/issues-security/security/

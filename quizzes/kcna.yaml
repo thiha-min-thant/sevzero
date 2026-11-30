@@ -512,6 +512,94 @@ questions:
     answer: 2
     explanation: Every Kubernetes object has a name that is unique for that type of resource, and also a UID that is unique across your whole cluster.
     reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/
+  - id: kcna-fundamentals-spec-status
+    domain: kubernetes-fundamentals
+    question: Almost every Kubernetes object has two nested fields that govern its configuration. Which of them describes the current state of the object, supplied and updated by the Kubernetes system?
+    options:
+      - status
+      - spec
+      - metadata
+      - kind
+    answer: 1
+    explanation: "The spec is what you set when you create the object: its desired state. The status describes the current state of the object, supplied and updated by the Kubernetes system and its components; the control plane continually manages the actual state to match the desired state you supplied."
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/
+  - id: kcna-fundamentals-field-selector
+    domain: kubernetes-fundamentals
+    question: Which command selects only the Pods whose phase is Running?
+    options:
+      - kubectl get pods -l status.phase=Running
+      - kubectl get pods --field-selector status.phase=Running
+      - kubectl get pods --sort-by=.status.phase
+      - kubectl get pods -o jsonpath='{.items[*].status.phase}'
+    answer: 2
+    explanation: Field selectors let you select objects based on the value of one or more resource fields, and kubectl get pods --field-selector status.phase=Running is the page's own example. Supported field selectors vary by resource type; metadata.name and metadata.namespace are supported for all of them.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/
+  - id: kcna-fundamentals-kubelet-foreign-containers
+    domain: kubernetes-fundamentals
+    question: Somebody starts a container on a node by hand, with the container runtime's own command line. What does the kubelet do about that container?
+    options:
+      - It adopts the container into a new Pod and reports it to the API server
+      - It stops the container, because every container on a node has to belong to a Pod
+      - "Nothing: the kubelet does not manage containers which were not created by Kubernetes"
+      - It restarts the container whenever it exits, as for a static Pod
+    answer: 3
+    explanation: The kubelet takes a set of PodSpecs that are provided through various mechanisms and ensures that the containers described in those PodSpecs are running and healthy. The kubelet doesn't manage containers which were not created by Kubernetes.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-fundamentals-apiserver-scales
+    domain: kubernetes-fundamentals
+    question: How is kube-apiserver designed to scale?
+    options:
+      - "Vertically only: there is one instance per cluster, which is given more CPU and memory"
+      - By running one instance per namespace
+      - By handing read requests to the kubelets of the nodes
+      - "Horizontally: by deploying more instances and balancing traffic between them"
+    answer: 4
+    explanation: kube-apiserver is designed to scale horizontally, that is, it scales by deploying more instances. You can run several instances of kube-apiserver and balance traffic between those instances.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-fundamentals-limitrange-defaults
+    domain: kubernetes-fundamentals
+    question: A namespace has a LimitRange that sets default requests and limits. A Pod is created there whose containers set no compute resource requirements. What happens?
+    options:
+      - The LimitRange admission controller applies the default request and limit values to the Pod's containers
+      - The Pod is admitted and its containers run with unbounded resources
+      - The Pod is rejected, because a LimitRange makes requests and limits mandatory
+      - The Pod stays Pending until somebody edits it
+    answer: 1
+    explanation: A LimitRange can set default request and limit for compute resources in a namespace and automatically inject them to containers. When objects are created in the namespace, the LimitRange admission controller first applies default request and limit values for all Pods (and their containers) that do not set compute resource requirements.
+    reference: https://kubernetes.io/docs/concepts/policy/limit-range/
+  - id: kcna-fundamentals-pod-localhost
+    domain: kubernetes-fundamentals
+    question: Two containers run in the same Pod. Which statement about the network between them is true?
+    options:
+      - Each container has an IP address of its own on the Pod network
+      - They share the Pod's network namespace, including its IP address and network ports, and can reach one another on localhost
+      - They are isolated from one another until a NetworkPolicy allows the traffic
+      - They can reach one another only through a Service that selects the Pod
+    answer: 2
+    explanation: Every container in a Pod shares the network namespace, including the IP address and network ports. Inside a Pod, and only then, the containers that belong to the Pod can communicate with one another using localhost.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/
+  - id: kcna-fundamentals-liveness-restart
+    domain: kubernetes-fundamentals
+    question: A container fails its liveness probe more times than the configured tolerance. What happens?
+    options:
+      - The Pod is deleted and the scheduler places a new one on another node
+      - The Pod's IP address is removed from the EndpointSlices of the Services that match it, and the container keeps running
+      - The kubelet restarts that container
+      - The node is marked NotReady
+    answer: 3
+    explanation: "Liveness probes determine when to restart a container: if a container fails its liveness probe more times than the configured tolerance, the kubelet restarts that container. Taking the Pod's IP address out of the EndpointSlices of matching Services is what follows a failed readiness probe."
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-fundamentals-node-pid-pressure
+    domain: kubernetes-fundamentals
+    question: Which node condition is True when there are too many processes on the node?
+    options:
+      - MemoryPressure
+      - DiskPressure
+      - NetworkUnavailable
+      - PIDPressure
+    answer: 4
+    explanation: PIDPressure is True if pressure exists on the processes, that is, if there are too many processes on the node. MemoryPressure is about low node memory, DiskPressure about low disk capacity, and NetworkUnavailable about a network that is not correctly configured for the node.
+    reference: https://kubernetes.io/docs/reference/node/node-status/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -866,6 +954,72 @@ questions:
     answer: 1
     explanation: When a ConfigMap currently consumed in a volume is updated, projected keys are eventually updated as well. ConfigMaps consumed as environment variables are not updated automatically and require a pod restart, and a container using a ConfigMap as a subPath volume mount will not receive ConfigMap updates.
     reference: https://kubernetes.io/docs/concepts/configuration/configmap/
+  - id: kcna-orchestration-secrets-unencrypted
+    domain: container-orchestration
+    question: How does Kubernetes store Secrets by default?
+    options:
+      - Unencrypted in the API server's underlying data store (etcd)
+      - Encrypted with a key that the API server generates for each namespace
+      - Only in the memory of the kubelets whose Pods use them
+      - As hashes, so that the values cannot be read back
+    answer: 1
+    explanation: Kubernetes Secrets are, by default, stored unencrypted in the API server's underlying data store (etcd). Anyone with API access can retrieve or modify a Secret, and so can anyone with access to etcd; the first step the page lists for using Secrets safely is to enable encryption at rest.
+    reference: https://kubernetes.io/docs/concepts/configuration/secret/
+  - id: kcna-orchestration-dockershim
+    domain: container-orchestration
+    question: What was the dockershim?
+    options:
+      - The plugin through which containerd talks to the kubelet
+      - A component for a direct integration of Kubernetes with Docker Engine, which releases before v1.24 included and which is no longer part of Kubernetes
+      - The tool that turns a Dockerfile into a Pod manifest
+      - The kubelet's client for image registries
+    answer: 2
+    explanation: Kubernetes releases before v1.24 included a direct integration with Docker Engine, using a component named dockershim. That special direct integration is no longer part of Kubernetes; its removal was announced as part of the v1.20 release.
+    reference: https://kubernetes.io/docs/setup/production-environment/container-runtimes/
+  - id: kcna-orchestration-volume-expansion
+    domain: container-orchestration
+    question: A PersistentVolumeClaim is to be made larger. What has to be true of its StorageClass?
+    options:
+      - Its reclaimPolicy is Retain
+      - Its volumeBindingMode is Immediate
+      - Its allowVolumeExpansion field is set to true
+      - It is the cluster's default StorageClass
+    answer: 3
+    explanation: You can only expand a PVC if its storage class's allowVolumeExpansion field is set to true.
+    reference: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - id: kcna-orchestration-target-port-default
+    domain: container-orchestration
+    question: A Service defines port 80 and sets no targetPort. To which port of its Pods does it send the traffic?
+    options:
+      - To the first containerPort that the Pod declares
+      - To a port in the NodePort range
+      - To no port; without a targetPort the Service has no endpoints
+      - "To port 80: by default the targetPort is set to the same value as the port field"
+    answer: 4
+    explanation: A Service can map any incoming port to a targetPort. By default and for convenience, the targetPort is set to the same value as the port field.
+    reference: https://kubernetes.io/docs/concepts/services-networking/service/
+  - id: kcna-orchestration-pod-stays-pending
+    domain: container-orchestration
+    question: The guide for debugging Pods has a section "My pod stays pending". What does it say a Pod that is stuck in Pending means, and where to look?
+    options:
+      - It cannot be scheduled onto a node, generally for insufficient resources of one kind or another; kubectl describe shows messages from the scheduler about why
+      - It has been scheduled and its container keeps exiting; kubectl logs --previous shows the last output
+      - It runs, and its readiness probe fails; the EndpointSlices of its Service show that it is missing
+      - It has finished its work; kubectl get pods shows it as Completed
+    answer: 1
+    explanation: If a Pod is stuck in Pending it means that it can not be scheduled onto a node. Generally this is because there are insufficient resources of one type or another that prevent scheduling; in the output of kubectl describe there should be messages from the scheduler about why it can not schedule the Pod.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+  - id: kcna-orchestration-httproute-parentrefs
+    domain: container-orchestration
+    question: In the Gateway API, where does an HTTPRoute name the Gateway whose traffic it routes?
+    options:
+      - In spec.gatewayClassName
+      - In spec.parentRefs
+      - In spec.rules[].backendRefs
+      - In spec.hostnames
+    answer: 2
+    explanation: "In the page's HTTPRoute example, spec.parentRefs names the Gateway example-gateway, and the page describes the result as HTTP traffic from that Gateway, with the given Host header and path, being routed to the Service listed under backendRefs. gatewayClassName is set on the Gateway: a Gateway object is associated with exactly one GatewayClass."
+    reference: https://kubernetes.io/docs/concepts/services-networking/gateway/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -1077,6 +1231,28 @@ questions:
     answer: 2
     explanation: kubectl rollout history deployment/<name> shows the rollout history of a Deployment, one line per revision. By default all of that history is kept, so that you can roll back at any time.
     reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-kustomize-hash-suffix
+    domain: cloud-native-application-delivery
+    question: Kustomize generates a ConfigMap with a configMapGenerator, and the generated object's name carries a suffix. What is that suffix for?
+    options:
+      - It is the namespace, which makes the name unique in the cluster
+      - It is the name of the overlay, which keeps the objects of two overlays apart
+      - It is a hash of the content, which ensures that a new ConfigMap is generated when the contents are changed
+      - It is the resource version, which the API server uses to detect conflicts
+    answer: 3
+    explanation: The generated ConfigMaps and Secrets have a content hash suffix appended. This ensures that a new ConfigMap or Secret is generated when the contents are changed. The behaviour of appending a suffix can be disabled with generatorOptions.
+    reference: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+  - id: kcna-delivery-set-image
+    domain: cloud-native-application-delivery
+    question: Which command changes the image of the nginx container in the Deployment nginx-deployment, and with that triggers a rollout?
+    options:
+      - kubectl scale deployment/nginx-deployment --replicas=5
+      - kubectl rollout status deployment/nginx-deployment
+      - kubectl rollout pause deployment/nginx-deployment
+      - kubectl set image deployment/nginx-deployment nginx=nginx:1.16.1
+    answer: 4
+    explanation: kubectl set image deployment/nginx-deployment nginx=nginx:1.16.1 is how the page updates the Pods to a new image. A Deployment's rollout is triggered if and only if the Deployment's Pod template is changed, for example if the labels or container images of the template are updated; other updates, such as scaling the Deployment, do not trigger a rollout.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -1221,3 +1397,36 @@ questions:
     answer: 3
     explanation: For a utilization target the controller computes usage as a percentage of the resource request of the containers. If some of the Pod's containers do not have the relevant resource request set, CPU utilization for the Pod will not be defined and the autoscaler will not take any action for that metric.
     reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+  - id: kcna-architecture-hpa-scale-down-window
+    domain: cloud-native-architecture
+    question: The load on a workload drops, and its HorizontalPodAutoscaler does not remove replicas straight away. How long is the stabilization window for scaling down by default?
+    options:
+      - 300 seconds
+      - 15 seconds
+      - 0 seconds
+      - 3600 seconds
+    answer: 1
+    explanation: For scaling down the stabilization window is 300 seconds, or the value of the --horizontal-pod-autoscaler-downscale-stabilization command line option if provided. The stabilization window is used to restrict the flapping of the replica count when the metrics used for scaling keep fluctuating.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+  - id: kcna-architecture-logging-no-native-storage
+    domain: cloud-native-architecture
+    question: What does Kubernetes itself provide for storing the logs of a whole cluster?
+    options:
+      - A log store in etcd that keeps the last days of every container's output
+      - "No native storage solution: cluster-level logging needs a separate backend, and there are many logging solutions that integrate with Kubernetes"
+      - A logging backend that every conformant cluster has to run
+      - An Event for every line that a container writes
+    answer: 2
+    explanation: Cluster-level logging architectures require a separate backend to store, analyze, and query logs. Kubernetes does not provide a native storage solution for log data; instead, there are many logging solutions that integrate with Kubernetes.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+  - id: kcna-architecture-logging-agent-daemonset
+    domain: cloud-native-architecture
+    question: Cluster-level logging is implemented with a node-level logging agent. As which kind of workload does the documentation recommend running that agent, and why?
+    options:
+      - As a Deployment, because the agent has to be scaled with the amount of logs
+      - As a StatefulSet, because the agent needs a stable network identity
+      - As a DaemonSet, because the logging agent must run on every node
+      - As a CronJob, because logs are collected at intervals
+    answer: 3
+    explanation: You can implement cluster-level logging by including a node-level logging agent on each node. Because the logging agent must run on every node, it is recommended to run the agent as a DaemonSet.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/logging/
