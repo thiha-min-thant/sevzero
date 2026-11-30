@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/workloads/canary-by-replicas
+title: A canary on one pod in five
+description: |
+  In namespace ledger, phoenix-api runs four replicas behind the Service
+  phoenix-api, and phoenix-web calls that Service once a second. The
+  release team wants a canary that takes about a fifth of those calls,
+  built from core objects only: no mesh, no ingress controller, no change
+  to the Service.
+
+  Create a Deployment named phoenix-api-canary in ledger with one replica.
+  It runs the same image with the same arguments as phoenix-api, and its
+  pods carry the labels app=phoenix-api and track=canary. Its selector
+  must match its own pods and never the stable ones. The existing Service
+  must then spread the calls over all five pods.
+
+  The phoenix-api Deployment, the phoenix-api Service and phoenix-web are
+  not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "What decides who gets a Service's traffic? kubectl -n ledger get svc phoenix-api -o wide shows the selector, kubectl -n ledger get pods --show-labels shows who matches it. Every matching ready pod gets an equal share."
+  - "kubectl -n ledger get deploy phoenix-api -o yaml is the template to start from: image, args, securityContext. A second Deployment next to it needs a selector that cannot match the stable pods, which carry track=stable."
+  - "One canary pod beside four stable ones is a fifth. Name it phoenix-api-canary, replicas 1, pod labels app=phoenix-api and track=canary, selector on both. Watch kubectl -n ledger logs -f deploy/phoenix-web for its pod name."
+exams:
+  - ckad/application-deployment
+  - cka/workloads-and-scheduling

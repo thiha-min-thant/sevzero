@@ -1,0 +1,21 @@
+# Not applied by setup.sh. check.sh sends this pod to the API server as a
+# server-side dry run to prove that the namespace still admits a pod that
+# meets the restricted standard. Nothing is created.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sev-probe-compliant
+  namespace: ledger
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: pause
+      image: registry.k8s.io/pause:3.10
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]

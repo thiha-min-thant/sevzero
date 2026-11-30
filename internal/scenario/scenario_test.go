@@ -88,6 +88,18 @@ func TestLoadValid(t *testing.T) {
 	}
 }
 
+func TestTaskTypeLoads(t *testing.T) {
+	root := t.TempDir()
+	dir := writeScenario(t, root, "linux/process/runaway-logger", strings.Replace(goodYAML, "type: fix", "type: task", 1))
+	spec, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.Type != TypeTask {
+		t.Errorf("Type = %q", spec.Type)
+	}
+}
+
 func TestExamTags(t *testing.T) {
 	root := t.TempDir()
 	dir := writeScenario(t, root, "linux/process/runaway-logger", goodYAML+"exams: [cka/troubleshooting, ckne/observability, cka/storage]\n")

@@ -22,8 +22,10 @@ Network Engineer (CKNE) is required as well, which makes six.
 
 sevzero started as a troubleshooting lab: a broken environment, a shell and
 a grader. That is the right instrument for a large part of the four
-hands-on exams, the wrong one for the two multiple-choice exams, and it
-said nothing about which part of which curriculum a scenario rehearses.
+hands-on exams, the wrong one for the two multiple-choice exams, it said
+nothing about which part of which curriculum a scenario rehearses, and it
+could only ask for repairs where the exams mostly ask for things to be
+built.
 
 ## Decision
 
@@ -43,6 +45,12 @@ said nothing about which part of which curriculum a scenario rehearses.
 4. **One scorecard.** `sev exam <exam>` lists every domain with its
    weight, the scenarios and questions under it and your state on each,
    from `~/.sevzero/runs.jsonl`.
+5. **Build tasks are a scenario type.** The hands-on exams mostly say
+   "create", not "repair". `type: task` uses the same files and the same
+   validation loop as a fix (the check fails on the untouched starting
+   state, the solution builds, the check passes); its brief states a
+   result with every name and number that is graded, and its check grades
+   behaviour first. The contract is "Tasks" in `spec/scenario-format.md`.
 
 ### What "clean" and "readiness" mean
 
@@ -57,8 +65,8 @@ Readiness is a statement about your practice on what this repository
 holds. It is not a prediction of an exam score, for two reasons that the
 tables below make concrete: a domain with one scenario counts as a domain
 with material although most of its competencies may have none, and the
-real exams ask you to build things from an empty namespace far more often
-than to repair them. 100% readiness means: nothing here is left to learn
+tasks the real exams set are not the ones rehearsed here. 100% readiness
+means: nothing here is left to learn
 from. It does not mean the exam holds no surprises.
 
 ### What a question must satisfy
@@ -114,20 +122,20 @@ need something the k8s runtime does not offer yet; see the last section.
 | Helm and Kustomize | | install a component from a chart; an overlay |
 | Extension interfaces, CRDs and operators | | a CRD with a controller that is not reconciling |
 | **Workloads and Scheduling (15%)** | | |
-| ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle` | |
-| Rolling updates and rollbacks | | a stuck rollout to undo |
+| ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec` | |
+| Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas` | a rolling update with maxSurge and maxUnavailable to set |
 | Autoscaling | | an HPA that never scales *(needs metrics-server)* |
 | Admission and scheduling | `resources/over-quota` | taints, affinity, a Pending pod *(runtime: multi-node)* |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver` | NodePort, LoadBalancer |
-| Network Policies | `networking/default-deny-dns` | ingress isolation between namespaces |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API, Ingress | | both *(needs a controller)* |
 | **Storage (10%)** | | |
 | PVs and PVCs | `storage/unbound-claim` | reclaim policies, access modes, dynamic provisioning |
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready` | |
-| Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key` | |
+| Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout` | |
 | Clusters, nodes and cluster components | | a broken kubelet, a broken static pod manifest, etcd backup and restore *(runtime: node shell)* |
 | Resource usage | | `kubectl top` *(needs metrics-server)* |
 
@@ -136,17 +144,26 @@ need something the k8s runtime does not offer yet; see the last section.
 | Competency | Covered by | Open |
 |---|---|---|
 | **Application Design and Build (20%)** | | |
-| Volumes | `tls/stale-bundle` | |
-| Images, workload resources, multi-container patterns | | a CronJob, a sidecar, an init container; image builds *(runtime: registry)* |
-| **Application Deployment (20%)** | | all of it: blue/green and canary, rolling updates, Helm, Kustomize |
+| Volumes | `tls/stale-bundle`, `workloads/log-to-stdout` | a PersistentVolumeClaim to add |
+| Workload resources | `workloads/audit-every-minute` | a Job with completions and parallelism, a DaemonSet |
+| Multi-container patterns | `workloads/log-to-stdout` | an init container that prepares a volume |
+| Container images | | build and modify an image *(runtime: registry)* |
+| **Application Deployment (20%)** | | |
+| Canary and blue/green with primitives | `workloads/canary-by-replicas` | a blue/green switch of a Service |
+| Rolling updates | `workloads/stuck-rollout` | a rolling update with its strategy to set |
+| Helm, Kustomize | | each |
 | **Application Observability and Maintenance (15%)** | | |
-| Probes | `probes/healthy-but-not-ready` | |
-| API deprecations, logs, debugging | | a manifest on a removed API version; `kubectl debug` |
+| Probes | `probes/healthy-but-not-ready` | a liveness and a startup probe to write |
+| Container logs | `workloads/log-to-stdout` | |
+| API deprecations, debugging | | a manifest on a removed API version; `kubectl debug` |
 | **Application Environment, Configuration and Security (25%)** | | |
 | ConfigMaps, quotas, ServiceAccounts and RBAC | `config/missing-key`, `config/stale-environment`, `resources/over-quota`, `rbac/forbidden-settings` | |
-| Secrets, SecurityContexts, CRDs | | each |
+| Secrets | `config/password-in-the-spec` | a Secret mounted as a file |
+| SecurityContexts, capabilities | `security/runs-as-root` | |
+| Admission control | `security/restricted-namespace` | |
+| CRDs and operators | | a custom resource to create from a CRD |
 | **Services and Networking (20%)** | | |
-| Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns` | |
+| Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress` | a Service to create for an existing Deployment |
 | Ingress | | *(needs a controller)* |
 
 ### CKS
@@ -154,13 +171,17 @@ need something the k8s runtime does not offer yet; see the last section.
 | Competency | Covered by | Open |
 |---|---|---|
 | **Cluster Setup (15%)** | | |
-| Network policies | `networking/default-deny-dns` | |
+| Network policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CIS benchmark, Ingress TLS, node metadata, binary verification | | each *(kube-bench and an ingress controller; runtime: node shell)* |
 | **Cluster Hardening (15%)** | | |
 | RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target` | automounted tokens |
 | API access, upgrades | | *(runtime: node shell)* |
-| **System Hardening (10%)** | | all of it: AppArmor, seccomp, host footprint *(runtime: node shell)* |
-| **Minimize Microservice Vulnerabilities (20%)** | | all of it: Pod Security Admission, Secrets at rest, RuntimeClass, pod-to-pod encryption |
+| **System Hardening (10%)** | | |
+| seccomp (the runtime's default profile) | `security/runs-as-root` | a custom seccomp profile, AppArmor, host footprint *(runtime: node shell)* |
+| **Minimize Microservice Vulnerabilities (20%)** | | |
+| Pod security standards | `security/restricted-namespace` | |
+| Secrets | `config/password-in-the-spec` | encryption at rest *(runtime: node shell)* |
+| Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
 | **Supply Chain Security (20%)** | | all of it: image scanning, signatures, SBOM, static analysis, admission of registries |
 | **Monitoring, Logging and Runtime Security (20%)** | | all of it: Falco, audit policy, immutable containers |
 
@@ -180,7 +201,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Gateway API | | Gateway and HTTPRoute *(needs a controller)* |
 | **Advanced Traffic Management (20%)** | | all of it: routing to expose networks, egress gateways, cross-cluster discovery, LLM traffic |
 | **Network Security and Policy (25%)** | | |
-| Network Policies | `networking/default-deny-dns` | ingress isolation, policy tiers |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | policy tiers (AdminNetworkPolicy) |
 | Encryption, Gateway TLS, pod-level authentication | | each |
 | **Observability (15%)** | | all of it: metrics, tracing, flow logs |
 
@@ -188,11 +209,13 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **A `task` scenario type.** The hands-on exams mostly say "create",
-   not "repair". The contract already fits (check fails on the empty
-   state, the solution builds it, check passes); what is missing is a type
-   name, a brief that reads as a task, and checks that grade a built
-   object by behaviour.
+1. **More build tasks.** The `task` type exists and seven scenarios use
+   it. The target is two exercises per competency, one repair and one
+   build, so that each is rehearsed from both directions; the "Open"
+   columns above list the builds that are still missing and need nothing
+   but the current runtime (a rolling update strategy, a blue/green
+   switch, a Job, an init container, a PersistentVolumeClaim, a Service, a
+   Secret as a file, probes).
 2. **A node shell and multi-node clusters** for the k8s track: kubeadm
    upgrades, etcd restore, a kubelet that will not start, static pod
    manifests, AppArmor and seccomp profiles, iptables and tcpdump.

@@ -1,0 +1,31 @@
+spec_version: 1
+id: k8s/workloads/audit-every-minute
+title: An audit run every minute
+description: |
+  The audit team wants a record, once a minute, of which phoenix-api pod
+  answers in namespace ledger. Create a CronJob named phoenix-audit in
+  ledger that:
+
+  - runs every minute;
+  - makes one request per run, with the image quay.io/curl/curl:8.22.0:
+    curl -fsS --max-time 5 http://phoenix-api.ledger.svc.cluster.local:8080/hostname
+    so that the answer is the run's log;
+  - skips a run if the previous one is still going;
+  - has a run terminated if it is still active after 20 seconds;
+  - never retries a failed run, neither as a new pod nor by restarting the
+    container;
+  - keeps the last 2 successful runs and the last 1 failed run.
+
+  phoenix-api and phoenix-web are not to be changed. The first run starts
+  at the next full minute, so the grader may ask you to wait for it.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger create cronjob phoenix-audit --image=quay.io/curl/curl:8.22.0 --schedule='* * * * *' --dry-run=client -o yaml -- curl -fsS --max-time 5 http://phoenix-api.ledger.svc.cluster.local:8080/hostname writes the skeleton to edit."
+  - "Each requirement lives at one of three levels. kubectl explain cronjob.spec has the concurrency policy and the two history limits; cronjob.spec.jobTemplate.spec has the deadline and the retry count of a Job; the pod spec below it has the restart policy."
+  - "concurrencyPolicy: Forbid, successfulJobsHistoryLimit: 2, failedJobsHistoryLimit: 1; in jobTemplate.spec activeDeadlineSeconds: 20 and backoffLimit: 0; in the pod spec restartPolicy: Never. Then kubectl -n ledger get jobs --watch."
+exams:
+  - ckad/application-design-and-build

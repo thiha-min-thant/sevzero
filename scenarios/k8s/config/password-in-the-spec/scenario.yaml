@@ -1,0 +1,27 @@
+spec_version: 1
+id: k8s/config/password-in-the-spec
+title: A password in the pod template
+description: |
+  The database password of phoenix-api in namespace ledger sits in clear
+  text in the Deployment's pod template, where everyone who may read
+  Deployments can read it.
+
+  Move it into a Secret named phoenix-db in ledger, under the key
+  password, and have the container get the same DB_PASSWORD variable from
+  that Secret. The value itself must not change (the database is not being
+  re-keyed today), must no longer appear in the Deployment or in any
+  ConfigMap, and phoenix-api has to come back Ready with it. The
+  Deployment is edited in place, not recreated; its image and command stay.
+track: k8s
+topic: config
+level: beginner
+time_limit: 10m
+type: task
+hints:
+  - "kubectl -n ledger get deploy phoenix-api -o yaml shows the env entry and its value. kubectl explain pod.spec.containers.env.valueFrom lists where else a variable can come from."
+  - "kubectl -n ledger create secret generic phoenix-db --from-literal=password='<the value>' stores it without a trailing newline (echo ... | base64 adds one unless you use echo -n)."
+  - "In the Deployment, replace value: with valueFrom.secretKeyRef (name: phoenix-db, key: password); an env entry cannot have both. Then kubectl -n ledger rollout status deploy/phoenix-api."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cka/workloads-and-scheduling
+  - cks/minimize-microservice-vulnerabilities

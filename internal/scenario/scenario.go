@@ -25,11 +25,13 @@ const (
 )
 
 // Scenario types. TypeFix grades a repair; TypeCTF grades a flag the
-// trainee finds in the environment and submits with sev check --flag.
-// TypeGuided is reserved.
+// trainee finds in the environment and submits with sev check --flag;
+// TypeTask grades something the trainee builds from the brief in an
+// environment where nothing is broken. TypeGuided is reserved.
 const (
 	TypeFix    = "fix"
 	TypeCTF    = "ctf"
+	TypeTask   = "task"
 	TypeGuided = "guided"
 )
 
@@ -59,8 +61,8 @@ var (
 	topicPattern     = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	timeLimitPattern = regexp.MustCompile(`^[1-9][0-9]*(m|h)$`)
 	levels           = []string{"beginner", "intermediate", "advanced"}
-	types            = []string{TypeFix, TypeCTF, TypeGuided}
-	implemented      = []string{TypeFix, TypeCTF}
+	types            = []string{TypeFix, TypeCTF, TypeTask, TypeGuided}
+	implemented      = []string{TypeFix, TypeCTF, TypeTask}
 
 	// FlagPattern is the shape of a ctf flag: sev{ and 16 lowercase hex
 	// digits. setup.sh derives the digits from the session nonce
@@ -209,7 +211,7 @@ func (s *Spec) validate() error {
 	case !contains(types, s.Type):
 		add("type must be one of %s, got %q", strings.Join(types, ", "), s.Type)
 	case !contains(implemented, s.Type):
-		add("type %q is not implemented yet; only %s scenarios run in this version", s.Type, strings.Join(implemented, " and "))
+		add("type %q is not implemented yet; only %s scenarios run in this version", s.Type, strings.Join(implemented, ", "))
 	}
 	if n := len(s.Hints); n < 1 || n > 10 {
 		add("hints must have 1-10 entries, got %d", n)

@@ -1,6 +1,6 @@
 module github.com/thiha-min-thant/sevzero
 
-go 1.27.2
+go 1.27.4
 
 require (
 	github.com/moby/moby/api v1.56.1
