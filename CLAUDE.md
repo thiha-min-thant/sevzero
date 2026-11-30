@@ -40,6 +40,8 @@ scenarios/k8s/_addons/<name>/       vendored software several scenarios install 
 quizzes/<exam>.yaml      multiple-choice questions (kcna, kcsa)
 spec/                    JSON Schema and the format document
 docs/                    design records
+hack/offline-checks/     check.sh against a stand-in for kubectl, state by state (not run by make or CI)
+hack/quiz/               add.py, which adds a batch of questions to a bank
 .claude/skills/          new-linux-scenario, new-k8s-scenario (scaffold + workflow)
 ```
 
