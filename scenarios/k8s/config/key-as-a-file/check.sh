@@ -72,6 +72,16 @@ sha256_of() {
   fi
   printf '%s' "${digest%% *}"
 }
+# live_pod APP: the name of the one pod with that app label that is not being
+# deleted; nothing unless there is exactly one. kubectl logs deploy/NAME may
+# pick a pod that a rollout has just replaced and that has not gone yet.
+live_pod() {
+  local pods
+  pods=$(k -n "$NS" get pods -l "app=$1" -o jsonpath='{range .items[*]}{.metadata.deletionTimestamp}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^|' | cut -d'|' -f2)
+  if [ "$(printf '%s\n' "$pods" | grep -c .)" -eq 1 ]; then
+    printf '%s' "$pods"
+  fi
+}
 
 SPEC='{.spec.template.spec'
 
@@ -120,7 +130,10 @@ if [ "$fail" -eq 0 ]; then
     want=${want:0:12}
     seen=""
     for _ in 1 2 3 4 5 6; do
-      seen=$(k -n "$NS" logs deploy/phoenix-signer --tail=1 2>/dev/null | cut -d' ' -f2-)
+      pod=$(live_pod phoenix-signer)
+      if [ -n "$pod" ]; then
+        seen=$(k -n "$NS" logs "$pod" --tail=1 2>/dev/null | cut -d' ' -f2-)
+      fi
       case "$seen" in 'signing with key '*) break ;; esac
       sleep 3
     done

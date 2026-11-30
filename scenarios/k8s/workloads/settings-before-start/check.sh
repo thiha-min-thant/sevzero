@@ -62,6 +62,16 @@ from_manifest() {
 mount_at() {
   printf '%s' "$1" | tr '{' '\n' | grep -E "\"mountPath\":\"$2/?\"" | head -n 1
 }
+# live_pod APP: the name of the one pod with that app label that is not being
+# deleted; nothing unless there is exactly one. kubectl logs deploy/NAME may
+# pick a pod that a rollout has just replaced and that has not gone yet.
+live_pod() {
+  local pods
+  pods=$(k -n "$NS" get pods -l "app=$1" -o jsonpath='{range .items[*]}{.metadata.deletionTimestamp}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^|' | cut -d'|' -f2)
+  if [ "$(printf '%s\n' "$pods" | grep -c .)" -eq 1 ]; then
+    printf '%s' "$pods"
+  fi
+}
 
 IMAGE=quay.io/curl/curl:8.22.0
 SPEC='{.spec.template.spec'
@@ -116,7 +126,10 @@ if [ "$fail" -eq 0 ]; then
     last=""
     ok=0
     for _ in 1 2 3 4 5 6 7 8; do
-      last=$(k -n "$NS" logs deploy/phoenix-api -c api --tail=1 2>/dev/null)
+      pod=$(live_pod phoenix-api)
+      if [ -n "$pod" ]; then
+        last=$(k -n "$NS" logs "$pod" -c api --tail=1 2>/dev/null)
+      fi
       case "$last" in *'settings loaded: mode=ledger') ok=1; break ;; esac
       sleep 3
     done

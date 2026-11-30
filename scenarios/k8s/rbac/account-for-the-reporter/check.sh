@@ -56,6 +56,16 @@ EOT
 from_manifest() {
   kubectl create --dry-run=client -f "$1" -o jsonpath="$2" 2>/dev/null
 }
+# live_pod APP: the name of the one pod with that app label that is not being
+# deleted; nothing unless there is exactly one. kubectl logs deploy/NAME may
+# pick a pod that a rollout has just replaced and that has not gone yet.
+live_pod() {
+  local pods
+  pods=$(k -n "$NS" get pods -l "app=$1" -o jsonpath='{range .items[*]}{.metadata.deletionTimestamp}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^|' | cut -d'|' -f2)
+  if [ "$(printf '%s\n' "$pods" | grep -c .)" -eq 1 ]; then
+    printf '%s' "$pods"
+  fi
+}
 
 C='{.spec.template.spec.containers[0]'
 REPORTER=system:serviceaccount:$NS:phoenix-reporter
@@ -137,16 +147,28 @@ if [ "$fail" -eq 0 ]; then
   done
 fi
 if [ "$fail" -eq 0 ]; then
+  # Each from the pod that runs now, not from one a rollout is still removing.
   seen=""
   for _ in 1 2 3 4 5 6; do
-    seen=$(k -n "$NS" logs deploy/phoenix-reporter --tail=1 2>/dev/null | cut -d' ' -f2-)
+    pod=$(live_pod phoenix-reporter)
+    if [ -n "$pod" ]; then
+      seen=$(k -n "$NS" logs "$pod" --tail=1 2>/dev/null | cut -d' ' -f2-)
+    fi
     if [ "$seen" = "list pods in ledger: http 200" ]; then break; fi
     sleep 3
   done
   if [ "$seen" != "list pods in ledger: http 200" ]; then
     say_fail "phoenix-reporter is still not answered; it logs: ${seen:-nothing}"
   fi
-  seen=$(k -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | cut -d' ' -f2-)
+  seen=""
+  for _ in 1 2 3 4; do
+    pod=$(live_pod phoenix-web)
+    if [ -n "$pod" ]; then
+      seen=$(k -n "$NS" logs "$pod" --tail=1 2>/dev/null | cut -d' ' -f2-)
+    fi
+    if [ -n "$seen" ]; then break; fi
+    sleep 3
+  done
   if [ "$seen" != "serving; api token absent" ]; then
     say_fail "phoenix-web's pod still has an API token mounted; it logs: ${seen:-nothing}"
   fi

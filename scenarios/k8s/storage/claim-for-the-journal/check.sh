@@ -62,6 +62,16 @@ from_manifest() {
 mount_at() {
   printf '%s' "$1" | tr '{' '\n' | grep -E "\"mountPath\":\"$2/?\"" | head -n 1
 }
+# live_pod APP: the name of the one pod with that app label that is not being
+# deleted; nothing unless there is exactly one. kubectl logs deploy/NAME may
+# pick a pod that a rollout has just replaced and that has not gone yet.
+live_pod() {
+  local pods
+  pods=$(k -n "$NS" get pods -l "app=$1" -o jsonpath='{range .items[*]}{.metadata.deletionTimestamp}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^|' | cut -d'|' -f2)
+  if [ "$(printf '%s\n' "$pods" | grep -c .)" -eq 1 ]; then
+    printf '%s' "$pods"
+  fi
+}
 
 SPEC='{.spec.template.spec'
 
@@ -118,7 +128,12 @@ if [ "$fail" -eq 0 ]; then
   elif ! rolled_out phoenix-archive "$NS"; then
     say_fail "phoenix-archive has not finished rolling out (kubectl -n $NS get pods)"
   else
-    started=$(k -n "$NS" logs deploy/phoenix-archive --tail=5 2>/dev/null | grep 'lines from before this start' | tail -n 1)
+    # The pod that runs now, not the one the last rollout is still removing.
+    pod=$(live_pod phoenix-archive)
+    started=""
+    if [ -n "$pod" ]; then
+      started=$(k -n "$NS" logs "$pod" --tail=5 2>/dev/null | grep 'lines from before this start' | tail -n 1)
+    fi
     case "$started" in
       *'the journal has 0 lines from before this start') say_fail "the running pod started on an empty journal: it is the first pod on the claim. Replace it once (kubectl -n $NS rollout restart deploy/phoenix-archive) and check again" ;;
       *'the journal has '[1-9]*' lines from before this start') ;;
