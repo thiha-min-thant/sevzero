@@ -38,6 +38,15 @@ func TestSixExamsWithWeightsThatSumTo100(t *testing.T) {
 		if e.Minutes <= 0 || e.Revision == "" || e.Name == "" {
 			t.Errorf("%s: incomplete entry", e.ID)
 		}
+		// What the Linux Foundation's FAQs state: 75% and sixty questions
+		// for a multiple-choice exam, 66% or 67% for CKA, CKAD and CKS,
+		// nothing yet for CKNE.
+		switch {
+		case e.Format == FormatMultipleChoice && (e.PassMark != 75 || e.Questions != 60):
+			t.Errorf("%s: pass mark %d and %d questions, want 75 and 60", e.ID, e.PassMark, e.Questions)
+		case e.Format == FormatHandsOn && (e.Questions != 0 || e.PassMark < 0 || e.PassMark > 67):
+			t.Errorf("%s: pass mark %d, questions %d", e.ID, e.PassMark, e.Questions)
+		}
 	}
 }
 

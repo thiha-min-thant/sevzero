@@ -59,6 +59,7 @@ quiz asks the multiple-choice questions for the two associate exams.`,
 		newValidateCmd(a),
 		newExamCmd(a),
 		newQuizCmd(a),
+		newMockCmd(a),
 		newVersionCmd(),
 	)
 	return root

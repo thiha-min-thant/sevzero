@@ -40,7 +40,18 @@ type Exam struct {
 	Format   string
 	Minutes  int
 	Revision string // the curriculum file this follows
-	Domains  []Domain
+	// PassMark is the score in percent that the Linux Foundation's FAQ says
+	// must be earned to pass, or 0 where its FAQ for the exam states none.
+	// The curricula do not carry it; it follows
+	// https://docs.linuxfoundation.org/tc-docs/certification (the FAQ for
+	// CKA, CKAD and CKS, and the one for multiple-choice exams). A mock
+	// sitting prints it next to its score, for orientation only.
+	PassMark int
+	// Questions is how many questions a multiple-choice exam asks (the
+	// "Important Instructions" page for multiple-choice exams); 0 for a
+	// hands-on exam.
+	Questions int
+	Domains   []Domain
 }
 
 // Domain returns the domain with the given slug.
@@ -109,7 +120,7 @@ func IDs() []string {
 
 var exams = []Exam{
 	{
-		ID: "kcna", Name: "Kubernetes and Cloud Native Associate", Format: FormatMultipleChoice, Minutes: 90,
+		ID: "kcna", Name: "Kubernetes and Cloud Native Associate", Format: FormatMultipleChoice, Minutes: 90, PassMark: 75, Questions: 60,
 		Revision: "KCNA_Curriculum.pdf",
 		Domains: []Domain{
 			{Slug: "kubernetes-fundamentals", Name: "Kubernetes Fundamentals", Weight: 44, Competencies: []string{
@@ -127,7 +138,7 @@ var exams = []Exam{
 		},
 	},
 	{
-		ID: "kcsa", Name: "Kubernetes and Cloud Native Security Associate", Format: FormatMultipleChoice, Minutes: 90,
+		ID: "kcsa", Name: "Kubernetes and Cloud Native Security Associate", Format: FormatMultipleChoice, Minutes: 90, PassMark: 75, Questions: 60,
 		Revision: "KCSA Curriculum.pdf",
 		Domains: []Domain{
 			{Slug: "overview-of-cloud-native-security", Name: "Overview of Cloud Native Security", Weight: 14, Competencies: []string{
@@ -156,7 +167,7 @@ var exams = []Exam{
 		},
 	},
 	{
-		ID: "cka", Name: "Certified Kubernetes Administrator", Format: FormatHandsOn, Minutes: 120,
+		ID: "cka", Name: "Certified Kubernetes Administrator", Format: FormatHandsOn, Minutes: 120, PassMark: 66,
 		Revision: "CKA_Curriculum_v1.37.pdf",
 		Domains: []Domain{
 			{Slug: "cluster-architecture-installation-and-configuration", Name: "Cluster Architecture, Installation and Configuration", Weight: 25, Competencies: []string{
@@ -199,7 +210,7 @@ var exams = []Exam{
 		},
 	},
 	{
-		ID: "ckad", Name: "Certified Kubernetes Application Developer", Format: FormatHandsOn, Minutes: 120,
+		ID: "ckad", Name: "Certified Kubernetes Application Developer", Format: FormatHandsOn, Minutes: 120, PassMark: 66,
 		Revision: "CKAD_Curriculum_v1.37.pdf",
 		Domains: []Domain{
 			{Slug: "application-design-and-build", Name: "Application Design and Build", Weight: 20, Competencies: []string{
@@ -239,7 +250,7 @@ var exams = []Exam{
 		},
 	},
 	{
-		ID: "cks", Name: "Certified Kubernetes Security Specialist", Format: FormatHandsOn, Minutes: 120,
+		ID: "cks", Name: "Certified Kubernetes Security Specialist", Format: FormatHandsOn, Minutes: 120, PassMark: 67,
 		Revision: "CKS_Curriculum v1.37.pdf",
 		Domains: []Domain{
 			{Slug: "cluster-setup", Name: "Cluster Setup", Weight: 15, Competencies: []string{

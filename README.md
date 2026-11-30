@@ -161,8 +161,8 @@ multiple-choice exams have question banks under `quizzes/`.
 ```
 $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
-kcna  multiple-choice  90m   0          21         4/4      0%         Kubernetes and Cloud Native Associate
-kcsa  multiple-choice  90m   0          20         6/6      0%         Kubernetes and Cloud Native Security Associate
+kcna  multiple-choice  90m   0          75         4/4      0%         Kubernetes and Cloud Native Associate
+kcsa  multiple-choice  90m   0          67         6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  31         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  28         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  10         0          5/6      0%         Certified Kubernetes Security Specialist
@@ -171,6 +171,9 @@ ckne  hands-on         120m  16         0          4/5      0%         Certified
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
 $ sev quiz kcsa              # ten questions, the ones you have not answered right first
+$ sev mock kcna              # a paper drawn by domain weight, 90 minutes, nothing marked until it is handed in
+$ sev mock cka               # a playlist of scenarios drawn by domain weight, one clock of 120 minutes
+$ sev mock                   # the clock and the state of each scenario; --end closes the sitting
 ```
 
 A scenario counts as clean once its check passed inside the time limit
@@ -181,6 +184,18 @@ tells you when nothing here is left to learn from, not what you will score:
 competency, what has material and what does not yet. The gaps are large
 for CKS and for the parts of CKA and CKNE that need a node shell, a
 multi-node cluster or an add-on such as a Gateway API controller.
+
+A mock sitting rehearses the pace. `sev mock kcna` asks as many questions
+as the exam does (or the whole bank while it is smaller), in the
+curriculum's proportions, and marks nothing until the paper is handed in.
+`sev mock cka` draws scenarios by domain weight until their time limits
+fill nine tenths of the exam's two hours and starts one clock; a scenario
+counts when its check passed before the clock ran out, in a session
+started during the sitting, with no hint. The result stands next to the
+pass mark the Linux Foundation publishes (75% for the two multiple-choice
+exams, 66% for CKA and CKAD, 67% for CKS; none is published for CKNE yet)
+for orientation only: a sitting draws from this repository's material, and
+its score says how the sitting went, not what the exam will.
 
 ## Prerequisites
 
@@ -258,6 +273,7 @@ copies of those directories.
 | `sev validate <scenario> \| --all [--keep]` | Prove a scenario works: start, check must fail, solution must pass, stop. |
 | `sev exam [<exam>]` | The six exams, or one exam's scorecard: domains, weights, material, your state. |
 | `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Multiple-choice questions with the options shuffled; each answer is explained and referenced. Exit 0 all right, 1 not yet. |
+| `sev mock [<exam>] [--minutes N] [--questions N] [--end]` | A timed sitting drawn by domain weight: a paper for `kcna` and `kcsa`, a playlist of scenarios for the hands-on exams. Without an exam, the clock and state of the sitting on file. |
 
 A scenario can be named by its full id, by `topic/name`, or by `name` when
 that is unambiguous. With more than one active session, pass `--session`.
@@ -300,10 +316,11 @@ capture-the-flag one. `sev validate` is the gate, locally and in CI.
 ## Roadmap
 
 - Exam coverage, in the order of [docs/exam-coverage.md](docs/exam-coverage.md):
-  more build tasks per competency, a node shell and multi-node clusters,
-  more scenarios on Cilium (encryption, egress, metrics), more vendored
-  add-ons (an ingress controller, Falco, Trivy, kube-bench), larger question banks, a timed
-  mock exam.
+  the build tasks that are still missing, a node shell and multi-node
+  clusters, more scenarios on Cilium (encryption, egress, metrics), more
+  vendored add-ons (an ingress controller, Falco, Trivy, kube-bench),
+  question banks of three papers per exam, mock sittings with more and
+  shorter tasks.
 - AI agents: a scenario generator, a tutor, a reviewer that reads the
   transcript, and a solver to validate difficulty.
 - The `guided` scenario type (the schema already allows it).

@@ -34,6 +34,7 @@ internal/scenario/       scenario.yaml loader; validate/ runs the loop
 internal/exam/           the six exams: domains, weights, competencies
 internal/quiz/           question bank loader and the ask loop
 internal/scorecard/      readiness per exam from runs.jsonl
+internal/mock/           timed sittings: a paper or a playlist drawn by domain weight
 scenarios/<track>/<topic>/<name>/   one scenario per directory
 scenarios/k8s/_addons/<name>/       vendored software several scenarios install (gateway-api, cilium)
 quizzes/<exam>.yaml      multiple-choice questions (kcna, kcsa)
@@ -142,9 +143,11 @@ needs Docker; k8s scenarios also need kind and kubectl.
   the ReplicaSet it returns to. A setup that marks a Deployment and then
   starts a release waits until the controller has copied the marks to the
   current ReplicaSet (`k8s/workloads/stuck-rollout`).
-- `sev exam` readiness is a statement about practice on this repository's
-  material, never a promise about an exam result; keep the wording that
-  way in output and docs.
+- `sev exam` readiness and a `sev mock` score are statements about
+  practice on this repository's material, never a promise about an exam
+  result; keep the wording that way in output and docs. Pass marks in
+  `internal/exam` follow the Linux Foundation's FAQ pages, are printed for
+  orientation only, and stay 0 where the FAQ states none (CKNE).
 
 ## Adding a scenario
 

@@ -330,3 +330,12 @@ in [docs/exam-coverage.md](../docs/exam-coverage.md). `go test
 ./internal/quiz/` loads the banks in `quizzes/` and fails on a malformed
 one, on an exam domain without a question, and on a bank whose right
 answer always sits in the same position.
+
+`sev mock <exam>` draws a paper from the same bank in the proportions of
+the curriculum and asks it under one clock, with no word on any answer
+until the paper is handed in. Each answer is a `quiz` event like any
+other; the paper itself is one `mock` event (`scenario_id` `mock/<exam>`,
+the score in `detail`). For a hands-on exam the sitting, a playlist of
+scenarios with a start and a deadline, is kept in `mock.json` under the
+home directory and graded from the `start`, `hint` and `check` events
+that fall inside it; when it is over, one `mock` event records the result.

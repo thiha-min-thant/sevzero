@@ -1,0 +1,301 @@
+package main
+
+import (
+	"fmt"
+	"math/rand"
+	"sort"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/thiha-min-thant/sevzero/internal/exam"
+	"github.com/thiha-min-thant/sevzero/internal/mock"
+	"github.com/thiha-min-thant/sevzero/internal/quiz"
+	"github.com/thiha-min-thant/sevzero/internal/scenario"
+	"github.com/thiha-min-thant/sevzero/internal/session"
+)
+
+func newMockCmd(a *app) *cobra.Command {
+	var (
+		minutes   int
+		questions int
+		seed      int64
+		end       bool
+	)
+	cmd := &cobra.Command{
+		Use:   "mock [kcna|kcsa|cka|ckad|cks|ckne]",
+		Short: "Sit a timed mock exam drawn in the proportions of the curriculum",
+		Long: `mock rehearses the pace of an exam, not just its topics.
+
+For a multiple-choice exam (kcna, kcsa) it asks a paper of questions drawn by
+domain weight, under one clock, and says nothing about any answer until the
+paper is handed in. Then it prints the score, the domains, and every wrong
+answer with the reason and the page of the documentation that settles it.
+
+For a hands-on exam (cka, ckad, cks, ckne) it draws a playlist of scenarios by
+domain weight whose time limits fill nine tenths of the sitting (the rest is
+for clusters starting) and starts the clock. Work through the playlist in any
+order with sev start, sev check and sev stop. A scenario counts when a check
+passed before the clock ran out, in a session started during the sitting,
+with no hint taken. sev mock without an argument shows the clock and the
+state of each item; sev mock --end closes the sitting early.
+
+A sitting draws only from this repository's material, so it cannot contain
+what the repository does not cover (docs/exam-coverage.md lists that). Its
+score says how the sitting went. It is not a prediction of an exam result.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			now := time.Now().UTC()
+			if len(args) == 0 {
+				return a.mockStatus(now, end)
+			}
+			if end {
+				return fmt.Errorf("--end closes the sitting on file; run it without an exam")
+			}
+			e, ok := exam.Lookup(args[0])
+			if !ok {
+				return fmt.Errorf("unknown exam %q (known: %s)", args[0], strings.Join(exam.IDs(), ", "))
+			}
+			if minutes < 0 || questions < 0 {
+				return fmt.Errorf("--minutes and --questions cannot be negative")
+			}
+			if minutes == 0 {
+				minutes = e.Minutes
+			}
+			if seed == 0 {
+				seed = now.UnixNano()
+			}
+			rng := rand.New(rand.NewSource(seed))
+			if e.Format == exam.FormatMultipleChoice {
+				return a.mockPaper(e, questions, time.Duration(minutes)*time.Minute, rng)
+			}
+			return a.mockStart(e, time.Duration(minutes)*time.Minute, seed, rng, now)
+		},
+	}
+	cmd.Flags().IntVar(&minutes, "minutes", 0, "length of the sitting (default: the exam's own length)")
+	cmd.Flags().IntVar(&questions, "questions", 0, "questions on a multiple-choice paper (default: the exam's own number, or the whole bank if it is smaller)")
+	cmd.Flags().Int64Var(&seed, "seed", 0, "fix the draw (0 picks one from the clock)")
+	cmd.Flags().BoolVar(&end, "end", false, "close the hands-on sitting on file now and print its result")
+	return cmd
+}
+
+// passLine puts a score next to the exam's published pass mark, or says
+// that none is published. Either way it is orientation, not a verdict.
+func passLine(e *exam.Exam, score float64) string {
+	if e.PassMark == 0 {
+		return fmt.Sprintf("The Linux Foundation's FAQ for %s states no pass mark.", strings.ToUpper(e.ID))
+	}
+	side := "below"
+	if score >= float64(e.PassMark) {
+		side = "at or above"
+	}
+	return fmt.Sprintf("That is %s the %d%% the real %s asks for.", side, e.PassMark, strings.ToUpper(e.ID))
+}
+
+// minutes prints a duration the way time limits are written: 15m, 2h5m.
+func minutes(d time.Duration) string {
+	m := int(d.Round(time.Minute) / time.Minute)
+	if m < 60 {
+		return fmt.Sprintf("%dm", m)
+	}
+	return fmt.Sprintf("%dh%dm", m/60, m%60)
+}
+
+const mockCaveat = "A sitting draws only from what this repository holds; the score says how this sitting went, not what the exam will."
+
+func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand.Rand) error {
+	bank, err := quiz.LoadExam(a.opts.quizzesDir, e.ID)
+	if err != nil {
+		return err
+	}
+	if bank == nil {
+		return fmt.Errorf("no question bank for %s under %s (use --quizzes or SEV_QUIZZES)", e.ID, a.opts.quizzesDir)
+	}
+	if count == 0 {
+		count = e.Questions
+	}
+	paper := mock.Paper(e, bank, count, rng)
+	if len(paper) == 0 {
+		return fmt.Errorf("the question bank for %s is empty", e.ID)
+	}
+	fmt.Fprintf(a.out, "%s, mock paper: %d questions, %d minutes, one right answer each.\n", e.Name, len(paper), int(length/time.Minute))
+	if len(paper) < count {
+		fmt.Fprintf(a.out, "The bank holds %d questions, fewer than the %d asked for: this is the whole bank, and a repeat sitting repeats it.\n", len(bank.Questions), count)
+	}
+	fmt.Fprintln(a.out, "No answer is marked until the paper is handed in. q hands it in early.")
+
+	store := a.store()
+	started := time.Now()
+	deadline := started.Add(length)
+	runID := fmt.Sprintf("mock-%s-%d", e.ID, started.Unix())
+	results, err := quiz.Sit(a.out, a.in, paper, rng, func() time.Duration { return time.Until(deadline) }, func(r quiz.Result) error {
+		return store.Record(session.Record{
+			Event: "quiz", SessionID: runID, ScenarioID: quiz.RecordID(e.ID, r.Question.ID),
+			Passed: boolPtr(r.Correct), Detail: r.Chosen,
+		})
+	})
+	if err != nil {
+		return err
+	}
+
+	// A question that was not answered is a question that was not right.
+	right := 0
+	perDomain := map[string][2]int{}
+	for _, q := range paper {
+		c := perDomain[q.Domain]
+		c[1]++
+		perDomain[q.Domain] = c
+	}
+	for _, r := range results {
+		if r.Correct {
+			right++
+			c := perDomain[r.Question.Domain]
+			c[0]++
+			perDomain[r.Question.Domain] = c
+		}
+	}
+	score := 100 * float64(right) / float64(len(paper))
+	fmt.Fprintf(a.out, "\nHanded in after %s: %d of %d answered, %d right. Score %.0f%%.\n",
+		time.Since(started).Round(time.Second), len(results), len(paper), right, score)
+	for i := range e.Domains {
+		d := &e.Domains[i]
+		if c, ok := perDomain[d.Slug]; ok {
+			fmt.Fprintf(a.out, "  %3d%%  %-45s %d/%d\n", d.Weight, d.Slug, c[0], c[1])
+		}
+	}
+	fmt.Fprintln(a.out, passLine(e, score))
+	fmt.Fprintln(a.out, mockCaveat)
+	passed := e.PassMark > 0 && score >= float64(e.PassMark)
+	if err := store.Record(session.Record{
+		Event: "mock", SessionID: runID, ScenarioID: "mock/" + e.ID, Passed: boolPtr(passed),
+		Elapsed: session.Duration(time.Since(started)), Detail: fmt.Sprintf("%d/%d right, %.0f%%", right, len(paper), score),
+	}); err != nil {
+		return err
+	}
+	if right < len(results) {
+		fmt.Fprintln(a.out, "\nThe answers that were wrong:")
+		quiz.Review(a.out, results)
+	}
+	if passed {
+		return nil
+	}
+	return &exitError{code: exitCodeFail}
+}
+
+func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time) error {
+	current, err := mock.Load(a.opts.home)
+	if err != nil {
+		return err
+	}
+	if current != nil && current.Running(now) {
+		return fmt.Errorf("a %s sitting is running until %s; `sev mock` shows it, `sev mock --end` closes it",
+			strings.ToUpper(current.Exam), current.Deadline.Local().Format("15:04"))
+	}
+	specs, err := scenario.Discover(a.opts.scenariosDir)
+	if err != nil {
+		fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
+	}
+	items, without := mock.Draw(e, mock.Candidates(e, specs), length, rng)
+	if len(items) == 0 {
+		return fmt.Errorf("no scenario tagged for %s fits a sitting of %s", e.ID, length)
+	}
+	sitting := &mock.Sitting{
+		Exam: e.ID, Seed: seed, Started: now.Truncate(time.Second), Deadline: now.Add(length).Truncate(time.Second),
+		Items: items, Without: without,
+	}
+	if err := mock.Save(a.opts.home, sitting); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "%s, mock sitting: %d scenarios, %d minutes. The clock is running.\n\n", e.Name, len(items), int(length/time.Minute))
+	a.printSitting(e, sitting, sitting.Grade(nil), now)
+	fmt.Fprintln(a.out, "\nAny order: `sev start <scenario>`, work, `sev check`, `sev stop`. A hint voids its scenario.")
+	fmt.Fprintln(a.out, "`sev mock` shows the clock; `sev mock --end` closes the sitting early.")
+	return nil
+}
+
+func (a *app) mockStatus(now time.Time, end bool) error {
+	sitting, err := mock.Load(a.opts.home)
+	if err != nil {
+		return err
+	}
+	if sitting == nil {
+		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne) starts one, `sev mock kcna` asks a paper")
+	}
+	e, ok := exam.Lookup(sitting.Exam)
+	if !ok {
+		return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
+	}
+	if end {
+		if !sitting.Running(now) {
+			return fmt.Errorf("the sitting on file is already over")
+		}
+		closed := now.Truncate(time.Second)
+		sitting.Ended = &closed
+		if err := mock.Save(a.opts.home, sitting); err != nil {
+			return err
+		}
+	}
+	records, err := a.store().Records()
+	if err != nil {
+		return err
+	}
+	result := sitting.Grade(records)
+	a.printSitting(e, sitting, result, now)
+	if sitting.Running(now) {
+		return nil
+	}
+	fmt.Fprintln(a.out, passLine(e, result.Score))
+	fmt.Fprintln(a.out, mockCaveat)
+	// Record the result once: when the sitting is closed by hand, or the
+	// first time it is looked at after its deadline.
+	runID := fmt.Sprintf("mock-%s-%d", e.ID, sitting.Started.Unix())
+	for _, r := range records {
+		if r.Event == "mock" && r.SessionID == runID {
+			return nil
+		}
+	}
+	return a.store().Record(session.Record{
+		Event: "mock", SessionID: runID, ScenarioID: "mock/" + e.ID,
+		Passed:  boolPtr(e.PassMark > 0 && result.Score >= float64(e.PassMark)),
+		Elapsed: session.Duration(sitting.End().Sub(sitting.Started)),
+		Detail:  fmt.Sprintf("%d/%d scenarios, %.0f%%", result.Passed(), len(result.Outcomes), result.Score),
+	})
+}
+
+func (a *app) printSitting(e *exam.Exam, s *mock.Sitting, result mock.Result, now time.Time) {
+	w := a.out
+	clock := fmt.Sprintf("over since %s", s.End().Local().Format("15:04"))
+	if s.Running(now) {
+		clock = fmt.Sprintf("%s left, until %s", minutes(s.Deadline.Sub(now)), s.Deadline.Local().Format("15:04"))
+	}
+	fmt.Fprintf(w, "%s mock sitting, started %s: %s.\n", strings.ToUpper(e.ID), s.Started.Local().Format("15:04"), clock)
+	tw := tabwriter.NewWriter(w, 2, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "  \tSTATE\tLIMIT\tDOMAIN\tSCENARIO")
+	for i, o := range result.Outcomes {
+		state := "open"
+		switch {
+		case o.Passed:
+			state = "passed"
+		case o.Hinted:
+			state = "hint taken"
+		case o.Tried:
+			state = "not yet"
+		}
+		fmt.Fprintf(tw, "  %d\t%s\t%s\t%s\t%s\n", i+1, state, minutes(time.Duration(o.Item.Limit)), o.Item.Domain, o.Item.Scenario)
+	}
+	tw.Flush()
+	fmt.Fprintf(w, "Score: %.0f%% of the sitting by time limit (%d of %d scenarios passed).\n", result.Score, result.Passed(), len(result.Outcomes))
+	if len(s.Without) > 0 {
+		missing := 0
+		sort.Strings(s.Without)
+		for _, slug := range s.Without {
+			if d, ok := e.Domain(slug); ok {
+				missing += d.Weight
+			}
+		}
+		fmt.Fprintf(w, "Not in this sitting: %s. The repository has no scenario for %d%% of the exam by weight; that time went to the other domains.\n",
+			strings.Join(s.Without, ", "), missing)
+	}
+}

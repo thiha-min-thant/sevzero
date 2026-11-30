@@ -7,6 +7,7 @@ import (
 	"io"
 	"math/rand"
 	"strings"
+	"time"
 )
 
 // Result is one answered question.
@@ -48,9 +49,49 @@ func Pick(b *Bank, domain string, count int, rank func(*Question) int, rng *rand
 // question so the caller can record it; an error from it stops the run.
 // Typing q, or the input ending, stops early and returns what was answered.
 func Ask(w io.Writer, r io.Reader, questions []*Question, rng *rand.Rand, answered func(Result) error) ([]Result, error) {
+	return ask(w, r, questions, rng, nil, answered)
+}
+
+// Sit puts the questions the way an exam does: no word on whether an answer
+// was right until the paper is handed in, and one clock for all of it.
+// remaining says how much time is left; the paper stops at the first
+// question that would start with none, and an answer typed after the time
+// ran out is not counted. Review prints what Ask would have said, for the
+// answers that were wrong.
+func Sit(w io.Writer, r io.Reader, questions []*Question, rng *rand.Rand, remaining func() time.Duration, answered func(Result) error) ([]Result, error) {
+	if remaining == nil {
+		return nil, errors.New("quiz: a sitting needs a clock")
+	}
+	return ask(w, r, questions, rng, remaining, answered)
+}
+
+// Review prints, for every wrong answer, the question, what was chosen, the
+// right option, the reason and the page that settles it.
+func Review(w io.Writer, results []Result) {
+	for _, res := range results {
+		if res.Correct {
+			continue
+		}
+		q := res.Question
+		fmt.Fprintf(w, "\n%s  (%s)\n%s\n  you chose: %s\n  right:     %s\nWhy: %s\nSee: %s\n",
+			q.ID, q.Domain, strings.TrimSpace(q.Question), strings.TrimSpace(res.Chosen),
+			strings.TrimSpace(q.Correct()), strings.TrimSpace(q.Explanation), q.Reference)
+	}
+}
+
+// ask is the loop behind Ask and Sit. With a clock it gives no feedback.
+func ask(w io.Writer, r io.Reader, questions []*Question, rng *rand.Rand, remaining func() time.Duration, answered func(Result) error) ([]Result, error) {
 	in := bufio.NewReader(r)
 	var results []Result
 	for n, q := range questions {
+		if remaining != nil {
+			left := remaining()
+			if left <= 0 {
+				fmt.Fprintf(w, "\nTime is up: %d of %d questions were not reached.\n", len(questions)-n, len(questions))
+				return results, nil
+			}
+			fmt.Fprintf(w, "\n%d min left", int(left.Round(time.Minute)/time.Minute))
+		}
 		order := rng.Perm(len(q.Options))
 		fmt.Fprintf(w, "\n[%d/%d] %s  (%s)\n%s\n\n", n+1, len(questions), q.ID, q.Domain, strings.TrimSpace(q.Question))
 		for i, idx := range order {
@@ -78,18 +119,25 @@ func Ask(w io.Writer, r io.Reader, questions []*Question, rng *rand.Rand, answer
 			}
 		}
 		res := Result{Question: q, Chosen: q.Options[order[choice]], Correct: order[choice] == q.Answer-1}
-		if res.Correct {
-			fmt.Fprintln(w, "RIGHT.")
-		} else {
-			right := 0
-			for i, idx := range order {
-				if idx == q.Answer-1 {
-					right = i
-				}
+		if remaining != nil {
+			if remaining() <= 0 {
+				fmt.Fprintf(w, "Time ran out before that answer; it is not counted. %d of %d questions were not answered in time.\n", len(questions)-n, len(questions))
+				return results, nil
 			}
-			fmt.Fprintf(w, "WRONG. The answer is %c) %s\n", 'a'+right, strings.TrimSpace(q.Correct()))
+		} else {
+			if res.Correct {
+				fmt.Fprintln(w, "RIGHT.")
+			} else {
+				right := 0
+				for i, idx := range order {
+					if idx == q.Answer-1 {
+						right = i
+					}
+				}
+				fmt.Fprintf(w, "WRONG. The answer is %c) %s\n", 'a'+right, strings.TrimSpace(q.Correct()))
+			}
+			fmt.Fprintf(w, "Why: %s\nSee: %s\n", strings.TrimSpace(q.Explanation), q.Reference)
 		}
-		fmt.Fprintf(w, "Why: %s\nSee: %s\n", strings.TrimSpace(q.Explanation), q.Reference)
 		results = append(results, res)
 		if answered != nil {
 			if err := answered(res); err != nil {
