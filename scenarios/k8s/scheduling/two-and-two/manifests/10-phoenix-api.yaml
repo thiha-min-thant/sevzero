@@ -51,16 +51,3 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: phoenix-api
-  namespace: ledger
-spec:
-  selector:
-    app: phoenix-api
-  ports:
-    - name: http
-      port: 8080
-      targetPort: 8080
