@@ -297,7 +297,7 @@ copies of those directories.
 | `sev check [--flag sev{...}]` | Grade the fix, what you built in a task, or the flag in a capture-the-flag scenario. Exit 0 passed, 1 not yet, 2 could not check. |
 | `sev hint [--all]` | Reveal the next hint (counted in your run record). |
 | `sev stop [--all]` | Tear the environment down. |
-| `sev validate <scenario> \| --all [--keep]` | Prove a scenario works: start, check must fail, solution must pass, stop. |
+| `sev validate <scenario> \| --all \| --since <revision> [--list] [--keep]` | Prove a scenario works: start, check must fail, solution must pass, stop. `--since` takes the scenarios a change can affect; `--list` prints them and stops. |
 | `sev exam [<exam>]` | The six exams, or one exam's scorecard: domains, weights, material, your state. |
 | `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Multiple-choice questions with the options shuffled; each answer is explained and referenced. Exit 0 all right, 1 not yet. |
 | `sev mock [<exam>] [--minutes N] [--questions N] [--end]` | A timed sitting drawn by domain weight: a paper for `kcna` and `kcsa`, a playlist of scenarios for the hands-on exams. Without an exam, the clock and state of the sitting on file. |

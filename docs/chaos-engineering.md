@@ -300,9 +300,13 @@ where the repository stands, so the next scenarios go where the gaps are.
   kind node, which pulls the 196 MB daemon image afresh every time; then the
   symptom, a solution that waits for recovery, and checks with 45 s
   stability windows). Twenty scenarios in one job measured 20.5 minutes, so
-  CI runs the two tracks on separate runners (`linux`, `k8s`), which
-  brings the wall clock down to the slower track without changing what is
-  validated; shards are never named after a tool or a topic.
+  CI runs the tracks on separate runners and deals the k8s track over as
+  many as it takes at eight scenarios each (`linux`, `k8s 1/3`...); runners
+  are never named after a tool or a topic. Since the k8s track outgrew
+  what a free month of runner minutes pays for, a run validates what its
+  change can affect and not everything (`sev validate --since`; the rules
+  are in `internal/scenario/affected`), and everything when Go code,
+  `go.mod` or the workflow changed or when it is started by hand.
 - The kind runtime discards a timed-out setup's output, which is why the
   deadline discipline above is mandatory. A small follow-up outside this
   change would make `kind.go`'s `Exec` return the buffered output alongside

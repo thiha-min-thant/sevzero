@@ -254,6 +254,13 @@ it from ever being a topic. An add-on's install comes out of the five
 minutes `setup.sh` has, so it states how long it takes. In `check.sh` the
 add-on is collateral: uninstalling or stopping it fails the check.
 
+That path is also how an add-on's users are found. When a file of an
+add-on changes, `sev validate --since` (and so CI) validates every scenario
+of the track whose scripts name it as `_addons/<name>`; the add-on's
+`README.md` is documentation and selects nothing. A scenario must
+therefore spell the add-on's name out in `setup.sh`, as above, and not
+assemble it from variables.
+
 An add-on that is the cluster's CNI (`cilium`) needs the scenario's
 `cluster.yaml` to set `networking.disableDefaultCNI: true`. The node of
 such a cluster is NotReady until `setup.sh` has installed the add-on, so

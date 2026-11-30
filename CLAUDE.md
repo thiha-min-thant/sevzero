@@ -52,7 +52,8 @@ make build        # bin/sev
 make test         # go test -race
 make lint         # gofmt, vet, shellcheck -S style, hadolint, scenario.yaml schema
 bin/sev validate <id>   # start, check must fail, solution, check must pass, stop
-bin/sev validate --all  # what CI runs, one runner per track
+bin/sev validate --since origin/main [--list]   # what a change can affect; what CI runs for it
+bin/sev validate --all  # everything; what CI runs when Go code, go.mod or the workflow changed
 ```
 
 `make lint test` green locally means a green pull request. `sev validate`
@@ -194,6 +195,18 @@ needs Docker; k8s scenarios also need kind and kubectl.
   the ReplicaSet it returns to. A setup that marks a Deployment and then
   starts a release waits until the controller has copied the marks to the
   current ReplicaSet (`k8s/workloads/stuck-rollout`).
+- CI validates what a change can affect, not everything
+  (`internal/scenario/affected`, applied by `.github/scripts/plan.sh`): a
+  scenario whose own files changed, the scenarios whose scripts name a
+  changed add-on as `_addons/<name>`, and every scenario when Go code,
+  `go.mod`, anything under `.github/` or a path the rules do not know
+  changed. Documentation, `quizzes/`, `spec/`, `.claude/`, `hack/` and the
+  Makefile validate nothing. A file that several scenarios share outside
+  an add-on makes the whole track run, so shared software goes into an
+  add-on. A push to `main` is compared with the commit before it; `gh
+  workflow run ci.yml --ref <branch>` validates everything, and is what to
+  run after a change that the rules cannot see (a new runner image, a
+  registry that moved).
 - `sev exam` readiness and a `sev mock` score are statements about
   practice on this repository's material, never a promise about an exam
   result; keep the wording that way in output and docs. Pass marks in
