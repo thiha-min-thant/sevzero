@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/extensions/never-scheduled
+title: Reports that are never scheduled
+description: |
+  The reporting service has a kind of its own, ReportSchedule (group
+  ledger.internal), and an operator, wren-operator in namespace ledger,
+  that acts on it: for every ReportSchedule it keeps a CronJob named
+  report-<name> and then records in the object's status that the report
+  is scheduled.
+
+  Since the operator was moved to an account of its own, the PHASE
+  column of kubectl -n ledger get reportschedules has stayed empty, and
+  the dashboard that reads it shows every report as unscheduled.
+
+  Find out why and repair it, so that the operator itself records the
+  status. The operator, the definition of the kind and the two
+  ReportSchedules are not to be changed, and the operator's account gets
+  no more rights than this needs.
+track: k8s
+topic: extensions
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "kubectl -n ledger logs deploy/wren-operator --tail=5 shows what the operator tries and what the API server answers. An HTTP 403 names the account, the verb and the resource it was refused."
+  - "A status that is a subresource is a resource of its own for RBAC: reportschedules/status. kubectl -n ledger get role,rolebinding -o yaml shows what the account wren-operator may do today."
+  - "kubectl auth can-i patch reportschedules/status -n ledger --as=system:serviceaccount:ledger:wren-operator answers yes once the Role has a rule for it; the operator tries again every five seconds."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cka/troubleshooting
