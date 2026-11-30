@@ -24,3 +24,6 @@ hints:
   - "The reporter trusts what ConfigMap ledger-ca-bundle holds; the rollout published the new root in namespace pki. Add it and keep the old one, the archive still chains to it. Then watch the file the reporter's pod mounts: does it change?"
   - "A ConfigMap mounted with subPath is copied once and never updated. Mount the directory instead and let the reporter roll out."
 type: fix
+exams:
+  - cka/workloads-and-scheduling
+  - ckad/application-design-and-build

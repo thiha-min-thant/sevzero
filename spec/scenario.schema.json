@@ -76,6 +76,17 @@
         "enum": ["network", "root"]
       },
       "description": "Extra privileges beyond the hardened baseline. Printed to the user and confirmed before start. network: the container gets egress. root: the shell runs as uid 0 (capabilities stay dropped). Not allowed on the k8s track in this phase."
+    },
+    "exams": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 6,
+      "default": [],
+      "items": {
+        "type": "string",
+        "pattern": "^(kcna|kcsa|cka|ckad|cks|ckne)/[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "description": "Curriculum domains this scenario is practice for, as exam/domain, e.g. ckne/service-networking-and-dns. sev checks the domain against its exam registry (internal/exam); sev list --exam filters on it and sev exam weighs results by it."
     }
   }
 }

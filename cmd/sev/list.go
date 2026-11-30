@@ -3,16 +3,21 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/thiha-min-thant/sevzero/internal/exam"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 )
 
 func newListCmd(a *app) *cobra.Command {
-	var asJSON bool
+	var (
+		asJSON bool
+		examID string
+	)
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List available scenarios and active sessions",
@@ -22,10 +27,25 @@ func newListCmd(a *app) *cobra.Command {
 			if err != nil {
 				fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
 			}
+			if examID != "" {
+				e, ok := exam.Lookup(examID)
+				if !ok {
+					return fmt.Errorf("unknown exam %q (known: %s)", examID, strings.Join(exam.IDs(), ", "))
+				}
+				kept := specs[:0:0]
+				for _, s := range specs {
+					if len(s.PracticeFor(e.ID)) > 0 {
+						kept = append(kept, s)
+					}
+				}
+				specs = kept
+			}
 			if asJSON {
 				return writeJSON(a, specs)
 			}
-			if len(specs) == 0 {
+			if len(specs) == 0 && examID != "" {
+				fmt.Fprintf(a.out, "No scenario under %s is tagged as practice for %s yet (docs/exam-coverage.md lists what is planned).\n", a.opts.scenariosDir, examID)
+			} else if len(specs) == 0 {
 				fmt.Fprintf(a.out, "No scenarios found under %s (use --scenarios or SEV_SCENARIOS).\n", a.opts.scenariosDir)
 			} else {
 				tw := tabwriter.NewWriter(a.out, 2, 4, 2, ' ', 0)
@@ -51,6 +71,7 @@ func newListCmd(a *app) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print scenarios as JSON")
+	cmd.Flags().StringVar(&examID, "exam", "", "only scenarios tagged as practice for this exam (kcna, kcsa, cka, ckad, cks, ckne)")
 	return cmd
 }
 
@@ -63,6 +84,7 @@ type scenarioJSON struct {
 	TimeLimit   string   `json:"time_limit"`
 	Type        string   `json:"type"`
 	Privileges  []string `json:"privileges"`
+	Exams       []string `json:"exams"`
 	Description string   `json:"description"`
 	Dir         string   `json:"dir"`
 }
@@ -74,9 +96,13 @@ func writeJSON(a *app, specs []*scenario.Spec) error {
 		if privs == nil {
 			privs = []string{}
 		}
+		exams := s.Exams
+		if exams == nil {
+			exams = []string{}
+		}
 		out = append(out, scenarioJSON{
 			ID: s.ID, Title: s.Title, Track: s.Track, Topic: s.Topic, Level: s.Level,
-			TimeLimit: s.TimeLimit, Type: s.Type, Privileges: privs, Description: s.Description, Dir: s.Dir,
+			TimeLimit: s.TimeLimit, Type: s.Type, Privileges: privs, Exams: exams, Description: s.Description, Dir: s.Dir,
 		})
 	}
 	enc := json.NewEncoder(a.out)

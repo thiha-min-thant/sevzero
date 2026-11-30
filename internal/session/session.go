@@ -122,9 +122,9 @@ func (s *Session) matchesScenario(ref string) bool {
 // Record is one line in runs.jsonl.
 type Record struct {
 	At          time.Time `json:"at"`
-	Event       string    `json:"event"` // start, check, hint, stop, validate
+	Event       string    `json:"event"` // start, check, hint, stop, validate, quiz
 	SessionID   string    `json:"session_id"`
-	ScenarioID  string    `json:"scenario_id"`
+	ScenarioID  string    `json:"scenario_id"` // for a quiz event: quiz/<exam>/<question id>
 	Passed      *bool     `json:"passed,omitempty"`
 	Elapsed     Duration  `json:"elapsed,omitempty"`
 	WithinLimit *bool     `json:"within_limit,omitempty"`

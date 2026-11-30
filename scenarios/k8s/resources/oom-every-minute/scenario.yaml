@@ -34,3 +34,5 @@ hints:
   - "kubectl describe pod -n ledger: Last State Terminated, Reason OOMKilled, every minute or so, in a container whose own process is tiny. Memory pressure that arrives on a schedule and leaves again is not the application's; think about what the game day left behind."
   - "Chaos Mesh's objects are custom resources: kubectl get schedule,stresschaos -A. A Schedule in another namespace spawns a StressChaos on a cron; kubectl describe it to read the memory stressor, the oomScoreAdj that makes the application the victim, and the selector that lands on ledger."
   - "Delete the Schedule itself with kubectl; its StressChaos children are owned by it and go with it. Pausing it, deleting only a child, or raising phoenix-api's limit leaves the game day armed, and Chaos Mesh in chaos-mesh stays exactly as it is."
+exams:
+  - cka/troubleshooting

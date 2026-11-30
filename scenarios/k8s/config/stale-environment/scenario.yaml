@@ -22,3 +22,6 @@ hints:
   - "Environment variables are copied into a container when it starts. Changing the ConfigMap afterwards changes nothing inside a pod that is already running."
   - "The running container still has the previous value in its environment, and a command run inside it can print it: kubectl exec."
   - "kubectl exec -n ledger deploy/phoenix-api -- sh -c 'echo $SETTLEMENT_BATCH_TOKEN'. Do not restart or delete the pod."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cka/workloads-and-scheduling

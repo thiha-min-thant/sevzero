@@ -19,3 +19,7 @@ hints:
   - "A pod whose container never starts has the reason in its status and events: kubectl describe pod -n ledger."
   - "Compare the key the Deployment asks for with the keys the ConfigMap actually has: kubectl get configmap ledger-config -n ledger -o yaml."
   - "Fix the key name in the Deployment's env entry; the ConfigMap is right."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cka/workloads-and-scheduling
+  - cka/troubleshooting

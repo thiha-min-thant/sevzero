@@ -18,3 +18,7 @@ hints:
   - "kubectl describe pod shows the events the kubelet records about readiness, including what it tried and what answered."
   - "A readiness probe is an HTTP request the kubelet makes to the container. Compare its port and path with what the container actually listens on."
   - "Fix the probe in the Deployment so it reaches the container's own port; the rollout takes care of the rest."
+exams:
+  - ckad/application-observability-and-maintenance
+  - cka/troubleshooting
+  - ckne/service-networking-and-dns

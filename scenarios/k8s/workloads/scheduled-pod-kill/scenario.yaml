@@ -32,3 +32,5 @@ hints:
   - "The pods are deleted, not crashing: kubectl get events -n ledger shows SuccessfulCreate every half minute with no crash or probe failure in between, and kubectl get pods -n ledger -w shows the rhythm. Nothing inside ledger does this; think about what the game day left behind."
   - "Chaos Mesh's objects are custom resources: kubectl get schedule,podchaos -A. A Schedule in another namespace spawns a fresh PodChaos on a cron; kubectl describe it to read the cron expression and the selector that lands on ledger."
   - "Delete the Schedule itself with kubectl; its PodChaos children are owned by it and go with it. Pausing it or deleting only a child leaves the game day armed, and Chaos Mesh in chaos-mesh stays exactly as it is."
+exams:
+  - cka/troubleshooting

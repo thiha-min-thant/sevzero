@@ -25,6 +25,7 @@ func (e *exitError) Error() string { return e.msg }
 // options holds the global flags shared by every command.
 type options struct {
 	scenariosDir string
+	quizzesDir   string
 	home         string
 }
 
@@ -35,11 +36,16 @@ func newRootCmd() *cobra.Command {
 		Short: "Practice Linux and Kubernetes troubleshooting in broken sandboxes",
 		Long: `sev starts a deliberately broken environment, gives you a shell, and grades
 your fix. Linux scenarios run in a hardened container; Kubernetes scenarios
-run in a throwaway kind cluster with its own kubeconfig.`,
+run in a throwaway kind cluster with its own kubeconfig.
+
+For the six Kubestronaut exams, sev exam shows what there is to practise
+per curriculum domain and how much of it you have done cleanly, and sev
+quiz asks the multiple-choice questions for the two associate exams.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().StringVar(&opts.scenariosDir, "scenarios", defaultScenariosDir(), "directory containing scenarios (env SEV_SCENARIOS)")
+	root.PersistentFlags().StringVar(&opts.quizzesDir, "quizzes", defaultQuizzesDir(), "directory containing question banks (env SEV_QUIZZES)")
 	root.PersistentFlags().StringVar(&opts.home, "home", defaultHome(), "directory for sessions and run records (env SEV_HOME)")
 
 	a := newApp(opts)
@@ -51,6 +57,8 @@ run in a throwaway kind cluster with its own kubeconfig.`,
 		newHintCmd(a),
 		newStopCmd(a),
 		newValidateCmd(a),
+		newExamCmd(a),
+		newQuizCmd(a),
 		newVersionCmd(),
 	)
 	return root
@@ -61,6 +69,13 @@ func defaultScenariosDir() string {
 		return v
 	}
 	return "scenarios"
+}
+
+func defaultQuizzesDir() string {
+	if v := os.Getenv("SEV_QUIZZES"); v != "" {
+		return v
+	}
+	return "quizzes"
 }
 
 func defaultHome() string {

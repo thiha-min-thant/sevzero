@@ -1,0 +1,244 @@
+# Question bank for the Kubernetes and Cloud Native Associate exam.
+# Original questions; each answer is settled by the page in `reference`.
+# Domains and weights: internal/exam (KCNA_Curriculum.pdf).
+spec_version: 1
+exam: kcna
+questions:
+  # ---- Kubernetes Fundamentals (44%) ----
+  - id: kcna-fundamentals-scheduler
+    domain: kubernetes-fundamentals
+    question: A Pod has been accepted by the API server but has no node assigned yet. Which control plane component notices it and selects a node for it?
+    options:
+      - kube-controller-manager
+      - kube-scheduler
+      - kubelet
+      - kube-proxy
+    answer: 2
+    explanation: kube-scheduler watches for newly created Pods with no assigned node and selects a node for them to run on. The kubelet only starts the containers once the Pod is bound to its node.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-fundamentals-etcd
+    domain: kubernetes-fundamentals
+    question: Where does a Kubernetes cluster keep the state of all its API objects?
+    options:
+      - In etcd, a consistent and highly-available key value store
+      - In a ConfigMap in the kube-system namespace
+      - On the local disk of every worker node
+      - In the memory of kube-controller-manager
+    answer: 1
+    explanation: etcd is the consistent, highly-available key value store used as the backing store for all cluster data. The API server is the only component that reads and writes it.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-fundamentals-static-pods
+    domain: kubernetes-fundamentals
+    question: Which component manages a static Pod?
+    options:
+      - The Deployment controller
+      - kube-scheduler
+      - The API server
+      - The kubelet on the node where the Pod is defined
+    answer: 4
+    explanation: Static Pods are managed directly by the kubelet daemon on a specific node, without the API server observing them. The kubelet watches each static Pod and restarts it if it fails.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/static-pods/
+  - id: kcna-fundamentals-statefulset
+    domain: kubernetes-fundamentals
+    question: Each replica of a database needs a stable, unique network identity and its own persistent storage that follows it across rescheduling. Which workload resource is designed for that?
+    options:
+      - Deployment
+      - DaemonSet
+      - StatefulSet
+      - ReplicaSet
+    answer: 3
+    explanation: StatefulSets are for applications that need stable, unique network identifiers and stable, persistent storage. A Deployment's Pods are interchangeable and get random names.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+  - id: kcna-fundamentals-daemonset
+    domain: kubernetes-fundamentals
+    question: A log collector must run exactly one Pod on every node, including nodes added later. Which workload resource does this?
+    options:
+      - DaemonSet
+      - StatefulSet
+      - Job
+      - Deployment with as many replicas as there are nodes
+    answer: 1
+    explanation: A DaemonSet ensures that all (or some) nodes run a copy of a Pod, and adds the Pod to nodes as they join the cluster. A Deployment's replica count does not track the number of nodes or spread one Pod per node.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/
+  - id: kcna-fundamentals-cluster-scoped
+    domain: kubernetes-fundamentals
+    question: Which of these objects does not belong to any namespace?
+    options:
+      - Service
+      - Deployment
+      - ConfigMap
+      - PersistentVolume
+    answer: 4
+    explanation: Namespaced objects include Deployments, Services and ConfigMaps. Low-level resources such as Nodes and PersistentVolumes are not in any namespace (a PersistentVolumeClaim, by contrast, is namespaced).
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+  - id: kcna-fundamentals-taints
+    domain: kubernetes-fundamentals
+    question: What do you place on a node so that it repels every Pod that does not explicitly tolerate it?
+    options:
+      - A node affinity rule
+      - A taint
+      - A label
+      - A toleration
+    answer: 2
+    explanation: Taints are applied to nodes and allow a node to repel a set of Pods. Tolerations are applied to Pods and let them schedule onto nodes with matching taints; node affinity attracts Pods rather than repelling them.
+    reference: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+  - id: kcna-fundamentals-cri
+    domain: kubernetes-fundamentals
+    question: Which interface lets the kubelet work with different container runtimes, such as containerd or CRI-O, without the cluster components being recompiled?
+    options:
+      - Container Storage Interface (CSI)
+      - Container Network Interface (CNI)
+      - Container Runtime Interface (CRI)
+      - Open Container Initiative (OCI) image specification
+    answer: 3
+    explanation: The CRI is a plugin interface which enables the kubelet to use a wide variety of container runtimes without a need to recompile the cluster components. CNI is for network plugins and CSI for storage drivers.
+    reference: https://kubernetes.io/docs/concepts/containers/cri/
+  - id: kcna-fundamentals-requests
+    domain: kubernetes-fundamentals
+    question: When kube-scheduler decides which node has room for a Pod, which value from the Pod's containers does it use?
+    options:
+      - The resource requests
+      - The resource limits
+      - The current CPU and memory usage of the containers
+      - The size of the container images
+    answer: 1
+    explanation: When you specify the resource request for containers in a Pod, kube-scheduler uses this information to decide which node to place the Pod on. Limits are enforced later, by the kubelet and the container runtime.
+    reference: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+
+  # ---- Container Orchestration (28%) ----
+  - id: kcna-orchestration-clusterip
+    domain: container-orchestration
+    question: You create a Service without setting its type. How can it be reached?
+    options:
+      - On a static port on every node's IP address
+      - Through a load balancer provisioned by the cloud provider
+      - Only from within the cluster, on a cluster-internal IP address
+      - Through a DNS CNAME record that points outside the cluster
+    answer: 3
+    explanation: ClusterIP is the default Service type. It exposes the Service on a cluster-internal IP, which makes the Service only reachable from within the cluster. The other options describe NodePort, LoadBalancer and ExternalName.
+    reference: https://kubernetes.io/docs/concepts/services-networking/service/
+  - id: kcna-orchestration-kube-proxy
+    domain: container-orchestration
+    question: Which component runs on each node and implements part of the Service concept by maintaining network rules that forward traffic to the Pods behind a Service?
+    options:
+      - CoreDNS
+      - kube-proxy
+      - kubelet
+      - The Ingress controller
+    answer: 2
+    explanation: kube-proxy is a network proxy that runs on each node in the cluster, implementing part of the Kubernetes Service concept. It is optional when the network plugin implements packet forwarding for Services itself.
+    reference: https://kubernetes.io/docs/concepts/architecture/
+  - id: kcna-orchestration-netpol-default
+    domain: container-orchestration
+    question: No NetworkPolicy in the cluster selects a certain Pod. Which traffic is allowed to and from that Pod?
+    options:
+      - None; Pods are isolated until a policy allows traffic
+      - Only traffic from Pods in the same namespace
+      - Outbound traffic only
+      - All inbound and all outbound connections
+    answer: 4
+    explanation: By default a Pod is non-isolated for ingress and for egress, so all inbound and all outbound connections are allowed. A Pod becomes isolated in a direction only when a NetworkPolicy that covers that direction selects it.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+  - id: kcna-orchestration-role-scope
+    domain: container-orchestration
+    question: A team needs permission to read Secrets in the namespace payments and nowhere else. Which pair of RBAC objects grants exactly that?
+    options:
+      - A Role and a RoleBinding in the namespace payments
+      - A ClusterRole and a ClusterRoleBinding
+      - A Role in payments and a ClusterRoleBinding
+      - A ServiceAccount and a ClusterRole
+    answer: 1
+    explanation: A Role always sets permissions within a particular namespace, and a RoleBinding grants it within that namespace. A ClusterRoleBinding grants access cluster-wide, and it cannot reference a Role.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcna-orchestration-previous-logs
+    domain: container-orchestration
+    question: A container crashed and was restarted by the kubelet. Which command shows the log of the instance that crashed?
+    options:
+      - kubectl describe pod POD
+      - kubectl logs POD --previous
+      - kubectl get events --previous
+      - kubectl logs POD --since=crash
+    answer: 2
+    explanation: If a container has previously crashed, kubectl logs with --previous prints the log of the previous instance. Without the flag you get the log of the container that is running now.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+  - id: kcna-orchestration-reclaim-retain
+    domain: container-orchestration
+    question: A PersistentVolume has the reclaim policy Retain. What happens to it when its PersistentVolumeClaim is deleted?
+    options:
+      - The volume and its data are deleted from the storage backend
+      - The volume is wiped and offered to the next claim
+      - The volume is kept with its data and has to be reclaimed manually
+      - The deletion of the claim is refused
+    answer: 3
+    explanation: The Retain reclaim policy allows for manual reclamation of the resource. When the claim is deleted the PersistentVolume still exists with the previous claimant's data on it and is not available to another claim until an administrator reclaims it.
+    reference: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - id: kcna-orchestration-readwriteonce
+    domain: container-orchestration
+    question: What does the access mode ReadWriteOnce allow?
+    options:
+      - The volume can be mounted read-write by exactly one Pod in the cluster
+      - The volume can be mounted read-write by many nodes
+      - The volume can be written exactly once and is read-only afterwards
+      - The volume can be mounted read-write by a single node
+    answer: 4
+    explanation: With ReadWriteOnce the volume can be mounted as read-write by a single node; several Pods on that node can still use it. Restricting access to a single Pod is what ReadWriteOncePod is for.
+    reference: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+
+  # ---- Cloud Native Application Delivery (16%) ----
+  - id: kcna-delivery-rollout-undo
+    domain: cloud-native-application-delivery
+    question: A Deployment was updated to a broken image. Which command returns it to its previous revision?
+    options:
+      - kubectl rollout undo deployment/NAME
+      - kubectl rollout restart deployment/NAME
+      - kubectl scale deployment/NAME --replicas=0
+      - kubectl delete deployment/NAME
+    answer: 1
+    explanation: kubectl rollout undo rolls a Deployment back to its previous revision, or to a chosen one with --to-revision. rollout restart only recreates the Pods from the current, still broken, template.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-max-unavailable
+    domain: cloud-native-application-delivery
+    question: A Deployment uses the RollingUpdate strategy and sets neither maxUnavailable nor maxSurge. What are their default values?
+    options:
+      - 0 and 1
+      - 1 and 1
+      - 25% and 25%
+      - 50% and 0
+    answer: 3
+    explanation: Both .spec.strategy.rollingUpdate.maxUnavailable and maxSurge default to 25%, so kubectl describe shows "25% max unavailable, 25% max surge" for a Deployment that sets neither.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - id: kcna-delivery-readiness
+    domain: cloud-native-application-delivery
+    question: A container needs a minute to load its cache. It must keep running during that time, but must not receive traffic through its Service until it is done. Which probe expresses that?
+    options:
+      - A liveness probe
+      - A readiness probe
+      - A restart policy of Never
+      - A preStop hook
+    answer: 2
+    explanation: Readiness probes determine when a container is ready to accept traffic; a Pod that is not ready is taken out of the Service's endpoints without being restarted. A failing liveness probe makes the kubelet restart the container instead.
+    reference: https://kubernetes.io/docs/concepts/workloads/pods/probes/
+
+  # ---- Cloud Native Architecture (12%) ----
+  - id: kcna-architecture-horizontal-scaling
+    domain: cloud-native-architecture
+    question: What does scaling a workload horizontally mean in Kubernetes?
+    options:
+      - Giving each existing replica more CPU and memory
+      - Adding larger nodes to the cluster
+      - Moving the Pods to a different availability zone
+      - Changing the number of replicas of the workload
+    answer: 4
+    explanation: Increasing or decreasing the number of replicas managed by a workload is horizontal scaling; adjusting the resources available to the existing replicas is vertical scaling.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/
+  - id: kcna-architecture-metrics-format
+    domain: cloud-native-architecture
+    question: In which format do Kubernetes components such as the API server and the kubelet expose their metrics?
+    options:
+      - Prometheus format, usually on the /metrics endpoint of their HTTP server
+      - OpenTelemetry traces written to standard output
+      - JSON documents stored in etcd
+      - Events attached to the Node object
+    answer: 1
+    explanation: Kubernetes components emit metrics in Prometheus format, a structured plain text format, and in most cases they are available on the /metrics endpoint of the component's HTTP server.
+    reference: https://kubernetes.io/docs/concepts/cluster-administration/system-metrics/

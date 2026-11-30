@@ -18,3 +18,7 @@ hints:
   - "A Service only forwards to pods it selects. kubectl get endpointslices -n ledger shows what each Service currently points at."
   - "Compare the Service's selector with the labels on the phoenix-api pods, character by character."
   - "Fix the selector on the Service; endpoints appear within seconds and phoenix-web's log turns green."
+exams:
+  - cka/servicing-and-networking
+  - ckad/services-and-networking
+  - ckne/service-networking-and-dns

@@ -88,6 +88,21 @@ func TestLoadValid(t *testing.T) {
 	}
 }
 
+func TestExamTags(t *testing.T) {
+	root := t.TempDir()
+	dir := writeScenario(t, root, "linux/process/runaway-logger", goodYAML+"exams: [cka/troubleshooting, ckne/observability, cka/storage]\n")
+	spec, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(spec.PracticeFor("cka"), ","); got != "troubleshooting,storage" {
+		t.Errorf("PracticeFor(cka) = %q", got)
+	}
+	if got := spec.PracticeFor("cks"); len(got) != 0 {
+		t.Errorf("PracticeFor(cks) = %v", got)
+	}
+}
+
 func TestLoadRejects(t *testing.T) {
 	replace := func(old, new string) string { return strings.Replace(goodYAML, old, new, 1) }
 	tests := []struct {
@@ -112,6 +127,10 @@ func TestLoadRejects(t *testing.T) {
 		{"blank hint", replace("  - Look at the parent process.", `  - "   "`), "hint 2"},
 		{"unknown privilege", replace("privileges: []", "privileges: [sys-admin]"), "privileges"},
 		{"duplicate privilege", replace("privileges: []", "privileges: [network, network]"), "twice"},
+		{"unknown exam", goodYAML + "exams: [lfcs/storage]\n", "unknown exam"},
+		{"unknown exam domain", goodYAML + "exams: [cka/observability]\n", "has no domain"},
+		{"exam without domain", goodYAML + "exams: [cka]\n", "must look like"},
+		{"duplicate exam", goodYAML + "exams: [cka/storage, cka/storage]\n", "twice"},
 	}
 	root := t.TempDir()
 	for _, tc := range tests {

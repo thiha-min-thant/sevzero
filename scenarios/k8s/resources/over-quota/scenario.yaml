@@ -17,3 +17,6 @@ hints:
   - "When a Deployment has no pods at all, the ReplicaSet is where the controller records why: kubectl describe rs -n ledger, or kubectl get events -n ledger."
   - "Read the request the pod makes next to what the quota allows. Mind the units: Mi and Gi are a thousand apart."
   - "Right-size the container's requests and limits in the Deployment; the quota stays exactly as it is."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cka/workloads-and-scheduling
