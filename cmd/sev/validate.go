@@ -12,16 +12,29 @@ import (
 
 func newValidateCmd(a *app) *cobra.Command {
 	var (
-		all  bool
-		keep bool
+		all   bool
+		keep  bool
+		since string
+		list  bool
 	)
 	cmd := &cobra.Command{
-		Use:   "validate <scenario> | --all",
+		Use:   "validate <scenario> | --all | --since <revision>",
 		Short: "Prove a scenario works: start, check fails, solution, check passes, stop",
 		Long: `validate runs the loop every scenario must survive. It exits 1 when any
 step deviates (check.sh passing too early, solution.sh failing, check.sh
 not passing afterwards, teardown failing) and 2 when validation could not
-run at all, for example because Docker or kind is unavailable.`,
+run at all, for example because Docker or kind is unavailable.
+
+--since validates what a change can affect instead of everything: the
+scenarios whose own files differ from the git revision (the working tree
+counts, committed or not), the scenarios that install an add-on that
+differs, and every scenario when the difference reaches what runs them all
+(Go code, go.mod, the workflow, or a path the rules do not know). It says
+why on standard error. --list prints the scenarios that would be validated,
+one id per line, and stops; CI deals that list over its runners.`,
+		Example: `  sev validate k8s/workloads/stuck-rollout
+  sev validate --since origin/main          # before a push
+  sev validate --since origin/main --list   # what would that run?`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := signalContext()
@@ -30,7 +43,17 @@ run at all, for example because Docker or kind is unavailable.`,
 			var specs []*scenario.Spec
 			failed := 0
 			switch {
-			case all && len(args) == 0:
+			case since != "" && !all && len(args) == 0:
+				found, err := scenario.Discover(a.opts.scenariosDir)
+				if err != nil {
+					fmt.Fprintf(a.err, "some scenarios failed to load:\n%v\n", err)
+					failed++
+				}
+				specs, err = a.affectedSince(ctx, since, found)
+				if err != nil {
+					return err
+				}
+			case all && since == "" && len(args) == 0:
 				found, err := scenario.Discover(a.opts.scenariosDir)
 				if err != nil {
 					fmt.Fprintf(a.err, "some scenarios failed to load:\n%v\n", err)
@@ -40,14 +63,24 @@ run at all, for example because Docker or kind is unavailable.`,
 				if len(specs) == 0 && failed == 0 {
 					return fmt.Errorf("no scenarios under %s", a.opts.scenariosDir)
 				}
-			case !all && len(args) == 1:
+			case !all && since == "" && len(args) == 1:
 				spec, err := a.findScenario(args[0])
 				if err != nil {
 					return err
 				}
 				specs = []*scenario.Spec{spec}
 			default:
-				return errors.New("pass exactly one scenario or --all")
+				return errors.New("pass exactly one of: a scenario, --all, --since <revision>")
+			}
+
+			if list {
+				for _, spec := range specs {
+					fmt.Fprintln(a.out, spec.ID)
+				}
+				if failed > 0 {
+					return &exitError{code: exitCodeFail, msg: "a scenario that does not load cannot be validated"}
+				}
+				return nil
 			}
 
 			store := a.store()
@@ -81,5 +114,7 @@ run at all, for example because Docker or kind is unavailable.`,
 	}
 	cmd.Flags().BoolVar(&all, "all", false, "validate every scenario under --scenarios")
 	cmd.Flags().BoolVar(&keep, "keep", false, "leave a failing environment running for inspection")
+	cmd.Flags().StringVar(&since, "since", "", "validate what the changes since this git revision can affect")
+	cmd.Flags().BoolVar(&list, "list", false, "print the scenarios that would be validated, one id per line, and stop")
 	return cmd
 }

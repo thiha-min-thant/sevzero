@@ -4,13 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand: every scenario, on any branch (gh workflow run ci.yml --ref <branch>).
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request is compared with its base as a whole, so a newer push
+  # replaces the run of an older one. A push to main is compared with the
+  # commit before it: cancelling its run would leave that step unvalidated.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GOTOOLCHAIN: local
@@ -32,6 +37,10 @@ jobs:
         run: go vet ./...
       - name: go test
         run: go test -race -count=1 ./...
+      # On every run, also one that validates no scenario: the runner image
+      # brings a new Docker without asking.
+      - name: Prove the container baseline (non-root, no capabilities, no network)
+        run: SEV_REQUIRE_DOCKER=1 go test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
 
@@ -43,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
         run: |
-          scripts=$(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios | sort)
+          scripts=$(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts | sort)
           echo "$scripts"
           # shellcheck v0.11.0
           docker run --rm -v "$PWD:/mnt:ro" \
@@ -84,22 +93,51 @@ jobs:
       - name: The Cilium manifest is what the released chart and values.yaml render to
         run: scenarios/k8s/_addons/cilium/render.sh --check
 
+  plan:
+    name: what this run validates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      count: ${{ steps.plan.outputs.count }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as GitHub's merge of it into its
+          # base: two commits deep, the base is the merge's first parent.
+          fetch-depth: 2
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Build sev
+        run: go build -o bin/sev ./cmd/sev
+      - name: The scenarios this change can affect, dealt over runners
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: .github/scripts/plan.sh
+
   validate:
     name: sev validate (${{ matrix.shard }})
+    needs: plan
+    # A change to documentation or to the question banks validates nothing.
+    if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-latest
-    # Scenarios run serially inside sev, so the tracks run on separate
-    # runners, and the k8s track (a kind cluster per scenario, about two
-    # minutes each) is dealt round-robin over seven runners: "k8s 1/7" takes
-    # the 1st, 8th, 15th... id in sorted order, "k8s 2/7" the 2nd, 9th... and
-    # so on. A new scenario lands in a part by position, so
-    # nothing here changes until a part outgrows the timeout (about eight
-    # scenarios take eighteen minutes); then add a part ("k8s 8/8"), never
-    # split by tool or topic.
+    # Scenarios run serially inside sev, and a run validates the scenarios its
+    # change can affect: the ones whose own files changed, the ones that
+    # install a changed add-on, and all of them when Go code, go.mod or this
+    # workflow changed, or when the run was started by hand (the rules are in
+    # internal/scenario/affected, .github/scripts/plan.sh applies them). The
+    # plan job deals them over runners: the linux track on one, the k8s track
+    # (a kind cluster per scenario, about two minutes each) round-robin over
+    # as many as it takes at eight scenarios a runner, which is eighteen
+    # minutes. A new scenario needs no change here.
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        shard: [linux, "k8s 1/7", "k8s 2/7", "k8s 3/7", "k8s 4/7", "k8s 5/7", "k8s 6/7", "k8s 7/7"]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -121,19 +159,13 @@ jobs:
           docker buildx version
       - name: Build sev
         run: go build -o bin/sev ./cmd/sev
-      - name: Prove the container baseline (non-root, no capabilities, no network)
-        if: matrix.shard == 'linux'
-        run: SEV_REQUIRE_DOCKER=1 go test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
-      - name: Validate the scenarios of this shard
+      - name: Validate the scenarios of this runner
+        env:
+          IDS: ${{ matrix.ids }}
         run: |
-          read -r track part <<< "${{ matrix.shard }}"
-          part=${part:-1/1}
-          ids=$(bin/sev list --json | jq -r ".[].id | select(startswith(\"$track/\"))" \
-                | awk -v p="${part%/*}" -v n="${part#*/}" 'NR % n == p % n')
-          test -n "$ids"
-          echo "$ids"
+          test -n "$IDS"
           failed=0
-          for id in $ids; do
+          for id in $IDS; do
             bin/sev validate "$id" || failed=1
           done
           exit "$failed"
