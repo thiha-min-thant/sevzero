@@ -130,7 +130,7 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
-| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget) | kubeadm installs and upgrades, etcd backup and restore, an HA control plane *(runtime: node shell)* |
+| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools) | kubeadm installs and upgrades, restoring etcd from a snapshot, an HA control plane *(runtime: node shell)* |
 | Helm and Kustomize | | install a component from a chart; an overlay |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition) | a CRD with a controller that is not reconciling |
 | **Workloads and Scheduling (15%)** | | |
@@ -143,10 +143,10 @@ need something the k8s runtime does not offer yet; see the last section.
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node` | LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
-| Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers` | an Ingress to migrate to a Gateway and HTTPRoute |
+| Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked` | an Ingress to migrate to a Gateway and HTTPRoute |
 | Ingress | | *(needs an ingress controller)* |
 | **Storage (10%)** | | |
-| PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name) | a StorageClass of one's own, a claim to expand |
+| PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name), `storage/class-that-keeps` (a StorageClass and dynamic provisioning through it) | a claim to expand |
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready` | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout` | |
@@ -214,11 +214,11 @@ need something the k8s runtime does not offer yet; see the last section.
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
 | kube-proxy and CNI alternatives | | kube-proxy modes *(runtime: node shell)* |
-| Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers` (path and method matches, a URL rewrite, a request header) | redirects, response headers, header and query matches |
+| Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers` (path and method matches, a URL rewrite, a request header), `gateway/moved-and-marked` (a redirect, a response header) | header and query matches, mirroring |
 | **Advanced Traffic Management (20%)** | | all of it: routing to expose networks, egress gateways, cross-cluster discovery, LLM traffic |
 | **Network Security and Policy (25%)** | | |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules) | policy tiers (AdminNetworkPolicy), DNS-aware egress |
-| TLS certificates for the Gateway API | `gateway/https-listener` | a certificate in another namespace (ReferenceGrant), an expired one to replace |
+| TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it) | an expired certificate to replace |
 | Node and pod encryption, pod-level authentication | | WireGuard between nodes *(multi-node)*, mutual authentication *(SPIRE)* |
 | **Observability (15%)** | | |
 | Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts) | HTTP-level flows, exporting flows |
@@ -228,12 +228,12 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and twenty-nine scenarios
+1. **More build tasks.** The `task` type exists and thirty-two scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
    but the current runtime (node affinity and topology spread, priority
-   classes, a StorageClass, Helm and Kustomize, Gateway API redirects).
+   classes, a claim to expand, Helm and Kustomize).
 2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
    kubelet that will not start, AppArmor and seccomp profiles, iptables
    and tcpdump. More than one node needs nothing new: a `cluster.yaml`

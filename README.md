@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Sixty-eight scenarios across twenty-six topics, each an original incident or
+Seventy-two scenarios across twenty-six topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,16 +60,17 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Twenty-nine scenarios are build tasks (`task`). Nothing is broken: the brief
+Thirty-two scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, probes, a Service, a
-NodePort, a traffic policy, a PersistentVolume
+NodePort, a traffic policy, a StorageClass, a PersistentVolume
 made by hand, a PersistentVolumeClaim, a custom resource, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a Pod
 Security policy, an admission policy for image registries, a
 NetworkPolicy, a Gateway with its routes, a weighted
-split, an HTTPS listener, path and method matches with filters, an
+split, an HTTPS listener, path and method matches with filters, a
+redirect, an etcd snapshot, an
 HTTP-aware Cilium policy, manifests moved off
 removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
@@ -95,13 +96,16 @@ minutes to start.
 | `k8s/config/password-in-the-spec` | task | beginner | 10m | The database password sits in clear text in a Deployment's pod template. Move the same value into a Secret and have the container read it from there; it must not stay in the template or land in a ConfigMap. |
 | `k8s/config/stale-environment` | ctf | intermediate | 20m | The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
 | `k8s/control-plane/pending-forever` | fix | intermediate | 20m | A release stays Pending with no events at all: the scheduler's static pod exits at start, on a flag that names a file that is not there. Repaired on the node, in its manifest; a second scheduler or pods placed by hand do not pass. |
+| `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a snapshot of the cluster's etcd with etcd's own tools, from inside its Pod, with the endpoint and certificates its command line names. Graded by etcd's status tool: a real snapshot, at a revision that includes a ConfigMap written a moment ago. |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
 | `k8s/extensions/schedule-a-report` | task | beginner | 8m | The cluster has a kind of its own, ReportSchedule, defined by a CustomResourceDefinition. Find out from the API what it is made of and create a second object of it, with a cron schedule, a format, an owner and a retention the definition accepts. |
 | `k8s/gateway/backend-not-permitted` | fix | intermediate | 15m | A route in one namespace sends to a Service in another, and every request through the edge fails. The owner of the Service has to grant the reference, for that one Service and no other. |
 | `k8s/gateway/canary-by-weight` | task | intermediate | 12m | Rewrite one HTTPRoute so that requests with a header always reach the canary and all others are split nine to one, without touching Gateway, Services or Deployments. |
+| `k8s/gateway/certificate-next-door` | fix | intermediate | 15m | HTTPS on the edge has been dead since the key pair moved to another namespace: the listener's reference is not permitted. Repaired by a ReferenceGrant in the namespace that owns the Secret, for that one Secret; copying the key back does not pass. |
 | `k8s/gateway/expose-the-api` | task | intermediate | 12m | Publish a Service through the cluster's Gateway API controller: a Gateway with an HTTP listener and an HTTPRoute for one host. Any other host must get 404. |
 | `k8s/gateway/https-listener` | task | intermediate | 12m | The caller moved to https and nothing listens on 443. Add an HTTPS listener to the existing Gateway that terminates TLS with the issued certificate; the caller verifies it against the CA. |
+| `k8s/gateway/moved-and-marked` | task | intermediate | 12m | Edit an HTTPRoute in place: a response header on everything the backend answers, and a 301 to another host for one path prefix. The caller logs the header and where the redirect points. |
 | `k8s/gateway/paths-and-headers` | task | advanced | 15m | One HTTPRoute for two Services behind one host: `/api` to one with a request header set, `GET /archive` to the other and no other method, both with the prefix stripped, and nothing else answered. |
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
@@ -126,6 +130,7 @@ minutes to start.
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
+| `k8s/storage/class-that-keeps` | task | intermediate | 12m | A Pod waits for a claim nobody created, in a cluster whose only StorageClass deletes volumes with their claims. Create a class that retains them and the claim; the volume has to be provisioned through the new class, not patched or made by hand. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
 | `k8s/storage/volume-by-hand` | task | intermediate | 12m | An archive lies on the node's disk. Make a PersistentVolume for it by hand (hostPath, ReadOnlyMany, Retain, class `manual`), a claim bound to that volume and no other, and mount it read-only; the pod must show the node's INDEX. |
 | `k8s/supply-chain/only-known-registries` | task | advanced | 15m | Make the API server refuse Pods in one namespace whose images, init containers included, do not come from two registries, with a ValidatingAdmissionPolicy and its binding. Graded by asking the API server what it would admit. |
@@ -177,10 +182,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          75         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          67         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  40         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  43         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  31         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  11         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  19         0          4/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  21         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/gateway/moved-and-marked
+title: A redirect and a response header
+description: |
+  In namespace ledger the Gateway phoenix-edge serves the host
+  edge.ledger.internal through the HTTPRoute phoenix-api, which sends
+  every path to the Service phoenix-api. Two things change:
+
+  - every response that phoenix-api gives through the edge must carry the
+    response header X-Ledger-Edge with the value phoenix-edge;
+  - the reports have moved. A request whose path begins with /reports is
+    no longer sent to phoenix-api: the edge answers it with a redirect,
+    status 301, to the same path on the host reports.ledger.internal.
+
+  Edit the HTTPRoute phoenix-api in place. phoenix-web calls the edge
+  every two seconds and logs what it gets. The Gateway, the Deployments,
+  the Service and the controller are not to be changed.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl explain httproute.spec.rules.filters lists the filter types. A response header is set with a filter of type ResponseHeaderModifier (responseHeaderModifier.set: name, value) on the rule that has the backend."
+  - "A redirect is a rule of its own: a match on the path prefix /reports, a filter of type RequestRedirect with requestRedirect.hostname and statusCode 301, and no backendRefs. The more specific match wins over the rule without one."
+  - "kubectl -n ledger describe httproute phoenix-api shows whether the controller accepted the route; kubectl -n ledger logs deploy/phoenix-web --tail=2 shows api, marked and reports."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking
