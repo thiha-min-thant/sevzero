@@ -64,6 +64,24 @@ jobs:
             --schemafile spec/scenario.schema.json \
             $(git ls-files 'scenarios/*/*/*/scenario.yaml')
 
+  addons:
+    name: vendored add-ons are reproducible
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install helm (pinned and checksummed)
+        run: |
+          curl -fsSLo helm.tgz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+          sha256sum helm.tgz
+          tar -xzf helm.tgz linux-amd64/helm
+          sudo mv linux-amd64/helm /usr/local/bin/helm
+          helm version
+      - name: The Cilium manifest is what the released chart and values.yaml render to
+        env:
+          SEV_ADDON_DUMP: "1"
+        run: scenarios/k8s/_addons/cilium/render.sh --check
+
   validate:
     name: sev validate (${{ matrix.shard }})
     runs-on: ubuntu-latest
