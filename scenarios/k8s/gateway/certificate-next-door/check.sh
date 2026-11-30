@@ -79,17 +79,25 @@ as_deployed gateway phoenix-edge "$NS"
 as_deployed httproute phoenix-api "$NS"
 
 # 1. The key pairs: where the security team put them, as issued, and
-#    nowhere else.
+#    nowhere else. Every value of every Secret in ledger is read once.
+if ! held=$(k -n "$NS" get secrets -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.data.*}{"\n"}{end}' 2>/dev/null); then
+  say_fail "could not list the Secrets of namespace $NS; run the check again"
+fi
 for s in api-ledger-internal-tls phoenix-vault-tls; do
-  secret=$(k -n "$CERTS" get secret "$s" -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.type}' 2>/dev/null)
-  if [ "$secret" != "$SEV_NONCE|kubernetes.io/tls" ]; then
+  secret=$(k -n "$CERTS" get secret "$s" -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.type}{"|"}{.data.tls\.key}' 2>/dev/null)
+  key=${secret##*|}
+  if [ "${secret%|*}" != "$SEV_NONCE|kubernetes.io/tls" ] || [ -z "$key" ]; then
     say_fail "Secret $s in $CERTS is not the one the security team put there (recreated, retyped or missing)"
+    continue
+  fi
+  # A copy is told by what it holds, not by its type or its name: the
+  # controller keeps a key pair of its own in ledger (its data plane's, for
+  # the connection to the control plane), and that one is nobody's copy.
+  copies=$(printf '%s\n' "$held" | grep -F -- "$key" | cut -d'|' -f1 | tr '\n' ' ')
+  if [ -n "${copies% }" ]; then
+    say_fail "the private key of $s was copied into namespace $NS (Secret ${copies% }); the key stays in $CERTS and only there"
   fi
 done
-copies=$(k -n "$NS" get secrets -o jsonpath='{range .items[*]}{.type}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^kubernetes.io/tls|' | cut -d'|' -f2 | tr '\n' ' ')
-if [ -n "${copies% }" ]; then
-  say_fail "namespace $NS holds a TLS key pair again (${copies% }); the key stays in $CERTS and only there"
-fi
 
 # 2. What the owning namespace granted: Gateways from ledger, to the one
 #    Secret. Every grant there is read, not only the newest.
