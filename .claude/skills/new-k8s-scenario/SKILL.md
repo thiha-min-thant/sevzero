@@ -121,6 +121,11 @@ shortcut means the check is too weak. `bin/sev stop --all` afterwards.
 ## 5. Finish
 
 - Add the row to the README table and bump the counts.
+- Tag the curriculum domains the scenario rehearses in `scenario.yaml`
+  (`exams:` with `exam/domain` references; `bin/sev exam <exam>` prints the
+  valid ones in brackets) and move the competency from "Open" to "Covered
+  by" in `docs/exam-coverage.md`. Tag only what solving it really
+  exercises.
 - File the scenario under its failure domain (`networking`, `workloads`,
   `rbac`, `resources`, `time`...), never under a tool name: the tool is the
   mechanism. Wherever the fault is a runtime one, use the Chaos Mesh or

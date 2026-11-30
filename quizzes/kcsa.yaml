@@ -1,0 +1,237 @@
+# Question bank for the Kubernetes and Cloud Native Security Associate exam.
+# Original questions; each answer is settled by the page in `reference`.
+# Domains and weights: internal/exam (KCSA Curriculum.pdf).
+spec_version: 1
+exam: kcsa
+questions:
+  # ---- Overview of Cloud Native Security (14%) ----
+  - id: kcsa-overview-distribute-phase
+    domain: overview-of-cloud-native-security
+    question: The Kubernetes documentation organises cloud native security by lifecycle phase. To which phase belongs scanning container images and other artifacts for known vulnerabilities?
+    options:
+      - Develop
+      - Distribute
+      - Deploy
+      - Runtime
+    answer: 2
+    explanation: The Distribute phase is about the security of the supply chain for the images you execute; its first measure is to scan container images and other artifacts for known vulnerabilities. The Deploy phase then enforces what Distribute produced, for example by verifying signatures.
+    reference: https://kubernetes.io/docs/concepts/security/cloud-native-security/
+  - id: kcsa-overview-runtimeclass
+    domain: overview-of-cloud-native-security
+    question: Some Pods handle untrusted input and should run in a container runtime with stronger isolation than the rest of the cluster. Which Kubernetes resource selects the container runtime configuration for a Pod?
+    options:
+      - PodSecurityPolicy
+      - PriorityClass
+      - RuntimeClass
+      - StorageClass
+    answer: 3
+    explanation: RuntimeClass is a feature for selecting the container runtime configuration used to run a Pod's containers, so different Pods can trade performance for the extra isolation of, for example, a runtime that uses hardware virtualization.
+    reference: https://kubernetes.io/docs/concepts/containers/runtime-class/
+  - id: kcsa-overview-image-digest
+    domain: overview-of-cloud-native-security
+    question: Why is referring to a container image by digest safer than referring to it by tag?
+    options:
+      - A digest is a hash of the image's content and is immutable, while a tag can be moved to a different image
+      - A digest is encrypted, while a tag is sent in clear text
+      - Images referenced by digest are never cached on the node
+      - A digest makes the registry require authentication
+    answer: 1
+    explanation: Digests are hashes of the image's content and are immutable. Tags can be moved to point to different images, but digests are fixed, so a digest always names exactly the content that was reviewed.
+    reference: https://kubernetes.io/docs/concepts/containers/images/
+
+  # ---- Kubernetes Cluster Component Security (22%) ----
+  - id: kcsa-components-etcd-write
+    domain: kubernetes-cluster-component-security
+    question: What does write access to the etcd backend of the API server amount to?
+    options:
+      - Read access to the Secrets of one namespace
+      - The permissions of the default ServiceAccount
+      - Nothing, because the API server validates every change
+      - Root on the entire cluster
+    answer: 4
+    explanation: Write access to the etcd backend for the API is equivalent to gaining root on the entire cluster, and read access can be used to escalate fairly quickly. etcd should accept only the API servers as clients, with mutual TLS.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/
+  - id: kcsa-components-kubelet-anonymous
+    domain: kubernetes-cluster-component-security
+    question: Which kubelet setting makes it answer unauthenticated requests to its HTTPS endpoint with 401 Unauthorized instead of treating them as anonymous?
+    options:
+      - --authorization-mode=Webhook
+      - --read-only-port=0
+      - --anonymous-auth=false
+      - --protect-kernel-defaults=true
+    answer: 3
+    explanation: Starting the kubelet with --anonymous-auth=false disables anonymous access and sends 401 Unauthorized responses to unauthenticated requests. --authorization-mode=Webhook concerns what an identified caller may do, not whether anonymous callers are accepted.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/
+  - id: kcsa-components-request-order
+    domain: kubernetes-cluster-component-security
+    question: In which order does the API server process a request to create an object?
+    options:
+      - Authentication, authorization, admission control
+      - Authorization, authentication, admission control
+      - Admission control, authentication, authorization
+      - Authentication, admission control, authorization
+    answer: 1
+    explanation: Once TLS is established the request goes through authentication, then authorization, then admission control. Admission controllers therefore only see requests from an identified caller that is allowed to make them.
+    reference: https://kubernetes.io/docs/concepts/security/controlling-access/
+  - id: kcsa-components-noderestriction
+    domain: kubernetes-cluster-component-security
+    question: Which admission controller limits a kubelet to modifying its own Node object and the Pods bound to its node?
+    options:
+      - PodSecurity
+      - NodeRestriction
+      - LimitRanger
+      - ServiceAccount
+    answer: 2
+    explanation: The NodeRestriction admission controller limits the Node and Pod objects a kubelet can modify, so a compromised node cannot change other nodes or the Pods running on them.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+  - id: kcsa-components-pki-location
+    domain: kubernetes-cluster-component-security
+    question: Where does kubeadm store most of a cluster's certificates and their private keys?
+    options:
+      - In a Secret in the namespace kube-public
+      - /var/lib/kubelet/pki
+      - /etc/ssl/certs
+      - /etc/kubernetes/pki
+    answer: 4
+    explanation: If you install Kubernetes with kubeadm, most certificates are stored in /etc/kubernetes/pki. Whoever can read the private keys in that directory can impersonate control plane components.
+    reference: https://kubernetes.io/docs/setup/best-practices/certificates/
+
+  # ---- Kubernetes Security Fundamentals (22%) ----
+  - id: kcsa-fundamentals-pss-restricted
+    domain: kubernetes-security-fundamentals
+    question: Which Pod Security Standard is aimed at enforcing current Pod hardening best practices, at the expense of some compatibility?
+    options:
+      - Privileged
+      - Baseline
+      - Restricted
+      - Hardened
+    answer: 3
+    explanation: The standards define three policies. Privileged is entirely unrestricted, Baseline prevents known privilege escalations while staying easy to adopt, and Restricted enforces current Pod hardening best practices.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - id: kcsa-fundamentals-psa-enforce
+    domain: kubernetes-security-fundamentals
+    question: A namespace is labelled for Pod Security Admission. In which mode does a policy violation cause the Pod to be rejected?
+    options:
+      - enforce
+      - audit
+      - warn
+      - deny
+    answer: 1
+    explanation: In enforce mode policy violations cause the Pod to be rejected. audit adds an annotation to the audit log event and warn returns a user-facing warning; both still allow the Pod.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - id: kcsa-fundamentals-secrets-at-rest
+    domain: kubernetes-security-fundamentals
+    question: How are Secrets stored in etcd in a cluster where nothing has been configured for them?
+    options:
+      - Encrypted with a key derived from the cluster CA
+      - Hashed with SHA-256
+      - Encrypted with the key of the ServiceAccount that created them
+      - Unencrypted
+    answer: 4
+    explanation: Kubernetes Secrets are, by default, stored unencrypted in the API server's underlying data store (etcd). The base64 in a Secret manifest is an encoding, not encryption; encryption at rest has to be enabled.
+    reference: https://kubernetes.io/docs/concepts/configuration/secret/
+  - id: kcsa-fundamentals-audit-request
+    domain: kubernetes-security-fundamentals
+    question: Which audit level logs the metadata and the request body of an event, but not the response body?
+    options:
+      - Metadata
+      - Request
+      - RequestResponse
+      - None
+    answer: 2
+    explanation: The audit levels are None, Metadata (no request or response body), Request (metadata and request body but not response body) and RequestResponse (metadata, request and response bodies).
+    reference: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+  - id: kcsa-fundamentals-netpol-additive
+    domain: kubernetes-security-fundamentals
+    question: Two NetworkPolicies with egress rules select the same Pod. One allows egress to 10.0.0.0/24, the other allows egress to the Pods labelled app=db. What may the Pod connect to?
+    options:
+      - Both, because the effects of the policies combine additively
+      - Neither, because the policies conflict
+      - Only what the policy created last allows
+      - Only what the policy that sorts first by name allows
+    answer: 1
+    explanation: Network policies do not conflict; they are additive. If several policies select a Pod in a direction, the connections allowed in that direction are the union of what the policies allow, so the order of the policies never matters.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+
+  # ---- Kubernetes Threat Model (16%) ----
+  - id: kcsa-threat-impersonate
+    domain: kubernetes-threat-model
+    question: Which RBAC verb lets a subject act with the identity and rights of another user, group or ServiceAccount?
+    options:
+      - bind
+      - escalate
+      - impersonate
+      - assume
+    answer: 3
+    explanation: The impersonate verb allows users to impersonate and gain the rights of other users in the cluster. bind and escalate are the other two verbs the RBAC good practices single out as privilege escalation risks.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-workload-creation
+    domain: kubernetes-threat-model
+    question: A user may create Pods in a namespace but has no RBAC permission to read its Secrets. Why can the user still obtain them?
+    options:
+      - Secrets are world-readable inside the cluster network
+      - Creating Pods implies the cluster-admin role
+      - kubectl caches every Secret of the namespace locally
+      - A Pod can mount any Secret of its namespace, so creating workloads implicitly grants access to them
+    answer: 4
+    explanation: Permission to create workloads in a namespace implicitly grants access to many other resources in that namespace, such as Secrets, ConfigMaps and PersistentVolumes that can be mounted in Pods, and to the namespace's ServiceAccounts.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-resourcequota
+    domain: kubernetes-threat-model
+    question: One tenant's workloads could exhaust the cluster and deny service to the others. Which object limits the aggregate resource consumption of a namespace?
+    options:
+      - PodDisruptionBudget
+      - ResourceQuota
+      - HorizontalPodAutoscaler
+      - PriorityClass
+    answer: 2
+    explanation: A ResourceQuota provides constraints that limit aggregate resource consumption per namespace, and can also limit the number of objects created in it. A LimitRange, by contrast, constrains individual Pods and containers.
+    reference: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+
+  # ---- Platform Security (16%) ----
+  - id: kcsa-platform-admission-phases
+    domain: platform-security
+    question: Admission control runs in two phases. Which is true?
+    options:
+      - Validating admission controllers run first, mutating ones second
+      - Mutating admission controllers run first, validating ones second
+      - Both kinds run in parallel and the first answer wins
+      - The order is set by the names of the controllers
+    answer: 2
+    explanation: In the first phase mutating admission controllers run; in the second phase validating admission controllers run. Validation therefore sees the object as it will be stored, after every mutation.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+  - id: kcsa-platform-alwayspullimages
+    domain: platform-security
+    question: In a multi-tenant cluster, which admission controller makes sure a private image already present on a node can only be used by Pods that have credentials to pull it?
+    options:
+      - AlwaysPullImages
+      - ImagePolicyWebhook
+      - NodeRestriction
+      - DefaultStorageClass
+    answer: 1
+    explanation: AlwaysPullImages forces the image pull policy of every new Pod to Always, so the registry checks the Pod's credentials on each start. Without it, any Pod on the node can use an image another tenant has already pulled.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+
+  # ---- Compliance and Security Frameworks (10%) ----
+  - id: kcsa-compliance-kube-bench
+    domain: compliance-and-security-frameworks
+    question: Against which document does the tool kube-bench check the configuration of a Kubernetes cluster?
+    options:
+      - The NIST Cybersecurity Framework
+      - The Pod Security Standards
+      - The CIS Kubernetes Benchmark
+      - The OWASP Top Ten
+    answer: 3
+    explanation: kube-bench checks whether Kubernetes is deployed securely by running the checks documented in the CIS Kubernetes Benchmark, for example the flags of the API server, etcd and the kubelet.
+    reference: https://github.com/aquasecurity/kube-bench
+  - id: kcsa-compliance-stride
+    domain: compliance-and-security-frameworks
+    question: In the STRIDE threat modeling framework, what does the letter R stand for?
+    options:
+      - Ransomware
+      - Reconnaissance
+      - Remote code execution
+      - Repudiation
+    answer: 4
+    explanation: STRIDE names six threat categories. They are Spoofing, Tampering, Repudiation, Information disclosure, Denial of service and Elevation of privilege. Repudiation is countered by non-repudiation controls such as audit logs.
+    reference: https://learn.microsoft.com/en-us/training/modules/tm-use-a-framework-to-identify-threats-and-find-ways-to-reduce-or-eliminate-risk/1b-threat-modeling-framework

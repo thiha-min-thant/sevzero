@@ -17,3 +17,5 @@ hints:
   - "A Pending pod's events say what it is waiting for. The claim has events of its own: kubectl describe pvc ledger-data -n ledger."
   - "kubectl get storageclass shows what this cluster can actually provision. A claim asking for a class that does not exist waits forever."
   - "Most of a claim is immutable. Delete it and create it again with a class this cluster has, or with none to take the default."
+exams:
+  - cka/storage

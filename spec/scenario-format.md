@@ -42,11 +42,30 @@ hints:                                 # 1-10 entries, revealed one at a time
   - First nudge.
   - Second nudge.
 privileges: []                         # optional, see Privileges
+exams:                                 # optional, see Exam tags
+  - cka/troubleshooting
 ```
 
 `time_limit` is advisory in this phase. `sev` shows the remaining time when
 you enter the shell and records whether a check happened inside the limit.
 It never kills a session for running over.
+
+### Exam tags
+
+`exams` lists the curriculum domains a scenario is practice for, as
+`exam/domain` references: the exam is one of `kcna`, `kcsa`, `cka`, `ckad`,
+`cks`, `ckne`, and the domain is the curriculum heading in lowercase with
+dashes (`ckne/service-networking-and-dns`, `cka/troubleshooting`). The
+registry in `internal/exam` is the list of valid references; `sev` rejects
+one it does not know, a duplicate, and more than six. `sev list --exam`
+filters on the tags and `sev exam` weighs results by them.
+
+Tag a scenario with a domain only when solving it exercises a competency
+printed under that domain's heading, and say which one in the pull
+request. The tag is an index, not a filing rule: scenarios stay under
+their failure domain. [docs/exam-coverage.md](../docs/exam-coverage.md)
+keeps the table of competencies and what covers them; update it with the
+scenario.
 
 ## Lifecycle
 
@@ -210,3 +229,38 @@ unchanged and says so before creating a cluster.
   says what must stay intact.
 - `shellcheck` is clean for every script and `hadolint` for the Dockerfile.
 - `sev validate <id>` exits 0 on your machine.
+
+## Question banks
+
+The two multiple-choice exams are practised with questions, not sandboxes.
+A bank is one file, `quizzes/<exam>.yaml`:
+
+```yaml
+spec_version: 1
+exam: kcsa                             # the file must be named kcsa.yaml
+questions:
+  - id: kcsa-fundamentals-psa-enforce  # lowercase, dashes, starts with "<exam>-", unique
+    domain: kubernetes-security-fundamentals   # a domain of that exam
+    question: In which mode does a policy violation cause the Pod to be rejected?   # 15-600 characters
+    options:                           # exactly four, all different
+      - enforce
+      - audit
+      - warn
+      - deny
+    answer: 1                          # the number of the right option, 1-4
+    explanation: In enforce mode policy violations cause the Pod to be rejected. ...   # 20-800 characters
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/   # https
+```
+
+`sev quiz <exam>` shuffles the options, so the position of the right one
+in the file does not matter to the trainee; the tests still require that
+it varies. Every answer is appended to `runs.jsonl` as a `quiz` event whose
+`scenario_id` is `quiz/<exam>/<question id>`, with the chosen option in
+`detail`.
+
+The rules a question must satisfy (original wording, exactly one right
+option, an explanation the reference page supports, real distractors) are
+in [docs/exam-coverage.md](../docs/exam-coverage.md). `go test
+./internal/quiz/` loads the banks in `quizzes/` and fails on a malformed
+one, on an exam domain without a question, and on a bank whose right
+answer always sits in the same position.

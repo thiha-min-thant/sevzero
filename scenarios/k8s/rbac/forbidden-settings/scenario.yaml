@@ -20,3 +20,7 @@ hints:
   - "The container log says exactly which identity was refused and what it asked for: kubectl -n ledger logs deploy/phoenix-api"
   - "kubectl auth can-i accepts --as=system:serviceaccount:<namespace>:<name>, so you can test permissions exactly as the pod sees them."
   - "Compare the Role's resourceNames with the ConfigMaps that actually exist in the namespace. Grant no more than the pod needs."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cks/cluster-hardening
+  - ckad/application-environment-configuration-and-security

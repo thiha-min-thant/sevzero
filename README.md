@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Twenty-nine scenarios across eighteen topics, each an original incident
+Thirty-three scenarios across eighteen topics, each an original incident
 with a check that only accepts a fix a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -63,8 +63,12 @@ alone. The contract is in
 |---|---|---|---|---|
 | `k8s/config/missing-key` | fix | beginner | 15m | A container never starts because the Deployment asks the ConfigMap for a key that is not there. |
 | `k8s/config/stale-environment` | ctf | intermediate | 20m | The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
+| `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
+| `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
+| `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
+| `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/rbac/forbidden-settings` | fix | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
 | `k8s/rbac/wrong-target` | fix | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `phoenix-api` pods too. Scope the tool and its permissions; it must keep running. |
@@ -96,6 +100,37 @@ would reject (`chmod 777`, `cluster-admin`, deleting the evidence, pausing
 instead of stopping, editing the application instead of the platform...),
 and in a `ctf` scenario whether the thing that carried the flag survived
 your investigation.
+
+## Practising for the Kubestronaut exams
+
+sevzero maps its material to the six Kubestronaut exams (KCNA, KCSA, CKA,
+CKAD, CKS, and CKNE, which becomes a requirement on 15 February 2027).
+Scenarios carry the curriculum domains they rehearse; the two
+multiple-choice exams have question banks under `quizzes/`.
+
+```
+$ sev exam
+EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
+kcna  multiple-choice  90m   0          21         4/4      0%         Kubernetes and Cloud Native Associate
+kcsa  multiple-choice  90m   0          20         6/6      0%         Kubernetes and Cloud Native Security Associate
+cka   hands-on         120m  16         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  9          0          4/5      0%         Certified Kubernetes Application Developer
+cks   hands-on         120m  3          0          2/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  7          0          3/5      0%         Certified Kubernetes Network Engineer
+
+$ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
+$ sev list --exam ckne       # the scenarios to start
+$ sev quiz kcsa              # ten questions, the ones you have not answered right first
+```
+
+A scenario counts as clean once its check passed inside the time limit
+with no hint taken; a question while your latest answer is right.
+Readiness weighs the clean share of each domain like the exam does. It
+tells you when nothing here is left to learn from, not what you will score:
+[docs/exam-coverage.md](docs/exam-coverage.md) lists, competency by
+competency, what has material and what does not yet. The gaps are large
+for CKS and for the parts of CKA and CKNE that need a node shell, a
+multi-node cluster or an add-on such as a Gateway API controller.
 
 ## Prerequisites
 
@@ -153,20 +188,23 @@ make build        # -> bin/sev
 ```
 
 `sev` looks for scenarios in `./scenarios` (override with `--scenarios` or
-`SEV_SCENARIOS`), so run it from the repository root or point it at your
-copy of the `scenarios` directory.
+`SEV_SCENARIOS`) and for question banks in `./quizzes` (`--quizzes` or
+`SEV_QUIZZES`), so run it from the repository root or point it at your
+copies of those directories.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `sev list [--json]` | Scenarios available, and your active sessions. |
+| `sev list [--json] [--exam <exam>]` | Scenarios available, and your active sessions. `--exam` keeps the ones tagged for an exam. |
 | `sev start <scenario> [--no-shell] [--yes]` | Print the brief and the sandbox baseline, build the environment, break it, open a shell. Extra privileges a scenario declares are shown and must be confirmed. |
 | `sev shell` | Re-attach to the running session. |
 | `sev check [--flag sev{...}]` | Grade the fix, or the flag in a capture-the-flag scenario. Exit 0 passed, 1 not yet, 2 could not check. |
 | `sev hint [--all]` | Reveal the next hint (counted in your run record). |
 | `sev stop [--all]` | Tear the environment down. |
 | `sev validate <scenario> \| --all [--keep]` | Prove a scenario works: start, check must fail, solution must pass, stop. |
+| `sev exam [<exam>]` | The six exams, or one exam's scorecard: domains, weights, material, your state. |
+| `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Multiple-choice questions with the options shuffled; each answer is explained and referenced. Exit 0 all right, 1 not yet. |
 
 A scenario can be named by its full id, by `topic/name`, or by `name` when
 that is unambiguous. With more than one active session, pass `--session`.
@@ -180,7 +218,7 @@ Sessions and run records are stored under `~/.sevzero` (override with
 ~/.sevzero/sessions/<id>/session.json   state, timer, hints used
 ~/.sevzero/sessions/<id>/transcript.log what your shell showed
 ~/.sevzero/sessions/<id>/kubeconfig     Kubernetes sessions only
-~/.sevzero/runs.jsonl                   one line per start, check, hint, stop, validate
+~/.sevzero/runs.jsonl                   one line per start, check, hint, stop, validate, quiz answer
 ```
 
 Your `~/.kube/config` is never read or written.
@@ -208,6 +246,11 @@ capture-the-flag one. `sev validate` is the gate, locally and in CI.
 
 ## Roadmap
 
+- Exam coverage, in the order of [docs/exam-coverage.md](docs/exam-coverage.md):
+  a `task` scenario type for build-from-empty exercises, a node shell and
+  multi-node clusters, vendored add-ons (a Gateway API controller, Cilium
+  with Hubble, Falco, Trivy, kube-bench), larger question banks, a timed
+  mock exam.
 - AI agents: a scenario generator, a tutor, a reviewer that reads the
   transcript, and a solver to validate difficulty.
 - The `guided` scenario type (the schema already allows it).

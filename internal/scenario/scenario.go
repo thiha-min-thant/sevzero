@@ -14,6 +14,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/thiha-min-thant/sevzero/internal/exam"
 	"github.com/thiha-min-thant/sevzero/internal/policy"
 )
 
@@ -42,6 +43,10 @@ const (
 	FileCluster  = "cluster.yaml"
 	DirManifests = "manifests"
 )
+
+// MaxExamRefs bounds the exams list: a scenario that claims to be practice
+// for everything is practice for nothing.
+const MaxExamRefs = 6
 
 // Time limit bounds.
 const (
@@ -76,6 +81,9 @@ type Spec struct {
 	Type        string   `yaml:"type"`
 	Hints       []string `yaml:"hints"`
 	Privileges  []string `yaml:"privileges"`
+	// Exams lists the curriculum domains this scenario is practice for, as
+	// exam/domain references (internal/exam). Optional.
+	Exams []string `yaml:"exams"`
 
 	// Dir is the absolute scenario directory. Not part of the YAML.
 	Dir string `yaml:"-"`
@@ -94,6 +102,18 @@ func (s *Spec) Duration() time.Duration { return s.limit }
 
 // PrivilegeList is the parsed, validated privileges.
 func (s *Spec) PrivilegeList() []policy.Privilege { return s.privs }
+
+// PracticeFor reports whether the scenario is tagged for the exam, and with
+// which of its domains.
+func (s *Spec) PracticeFor(examID string) []string {
+	var domains []string
+	for _, ref := range s.Exams {
+		if i := strings.IndexByte(ref, '/'); i > 0 && ref[:i] == examID {
+			domains = append(domains, ref[i+1:])
+		}
+	}
+	return domains
+}
 
 // Path returns the absolute path of a file inside the scenario directory.
 func (s *Spec) Path(name string) string { return filepath.Join(s.Dir, name) }
@@ -207,6 +227,18 @@ func (s *Spec) validate() error {
 		if s.Track == TrackK8s && len(privs) > 0 {
 			add("privileges are not supported on the k8s track")
 		}
+	}
+	if len(s.Exams) > MaxExamRefs {
+		add("exams must have at most %d entries, got %d", MaxExamRefs, len(s.Exams))
+	}
+	seenRef := map[string]bool{}
+	for _, ref := range s.Exams {
+		if _, _, err := exam.SplitRef(ref); err != nil {
+			add("exams: %v", err)
+		} else if seenRef[ref] {
+			add("exams: %q is listed twice", ref)
+		}
+		seenRef[ref] = true
 	}
 
 	for _, name := range []string{FileSetup, FileCheck, FileSolution} {

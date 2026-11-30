@@ -30,3 +30,6 @@ hints:
   - "The pods are deleted, not crashing: kubectl get events -n ledger shows a Killing event per pod whose message names the author, and kubectl get pods -n ledger -w shows the rhythm. Then ask who may delete pods anywhere: kubectl get clusterrolebindings -o wide."
   - "chaoskube in gameday logs every victim (kubectl -n gameday logs deploy/chaoskube): its --labels=tier=backend matches phoenix-api as well as the canary, no flag limits it to a namespace, and its ServiceAccount is bound by a ClusterRoleBinding, so it may delete pods everywhere."
   - "Scope both: add --namespaces=gameday and --client-namespace-scope=gameday to the Deployment's args, and replace the ClusterRoleBinding with a Role and RoleBinding in gameday (pods list/delete, events create). No dry-run, no scaling down: it must keep killing the canary."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cks/cluster-hardening

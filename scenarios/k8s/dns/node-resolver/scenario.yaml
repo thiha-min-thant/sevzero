@@ -1,0 +1,28 @@
+spec_version: 1
+id: k8s/dns/node-resolver
+title: Resolves like a node, not like a pod
+description: |
+  phoenix-reporter in namespace ledger was moved to this cluster last week
+  from a host-networked setup. Its pod is Running and Ready, but every pull
+  from phoenix-api fails with "could not resolve host", while phoenix-web
+  next to it calls the same URL without trouble. The cluster DNS is
+  healthy.
+
+  Make phoenix-reporter resolve cluster names the way every other pod
+  does. The Deployment is yours to fix, but the URL it pulls from
+  (REPORT_SOURCE), its image and its command stay as they are, and a
+  hard-coded address, a hosts entry or a hand-written resolver list is not
+  a fix.
+track: k8s
+topic: dns
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "Compare what the two pods use as their resolver: kubectl -n ledger exec deploy/phoenix-reporter -- cat /etc/resolv.conf, then the same for deploy/phoenix-web."
+  - "phoenix-web's resolv.conf names the cluster DNS Service and the cluster's search domains; phoenix-reporter's is the node's. Which field of a pod spec decides that? kubectl explain pod.spec.dnsPolicy"
+  - "Set dnsPolicy to ClusterFirst in the pod template of the phoenix-reporter Deployment and let it roll out. \"Default\" is not the default: it means \"inherit the node's resolver\"."
+exams:
+  - ckne/core-infrastructure-and-cni
+  - cka/servicing-and-networking
+  - cka/troubleshooting

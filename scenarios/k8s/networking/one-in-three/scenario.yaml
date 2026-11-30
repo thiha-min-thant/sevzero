@@ -1,0 +1,28 @@
+spec_version: 1
+id: k8s/networking/one-in-three
+title: One call in three is refused
+description: |
+  In namespace ledger, phoenix-web calls the phoenix-api Service every few
+  seconds. Since the release team deployed phoenix-api-canary yesterday,
+  roughly one call in three fails with a refused connection; the others
+  answer normally. All pods are Running and Ready, and nobody changed
+  phoenix-web or the phoenix-api Deployment.
+
+  Make every call through the phoenix-api Service succeed. The canary is
+  the release team's experiment and stays as it is: its Deployment, its
+  labels, its replica count and its own Service phoenix-api-canary are not
+  to be touched, and neither are the phoenix-api and phoenix-web
+  Deployments.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "A refused connection means something answered at that address and nothing listens on that port. List who is behind the Service right now: kubectl -n ledger get endpointslices -l kubernetes.io/service-name=phoenix-api -o wide"
+  - "Match the addresses in the EndpointSlice to pods: kubectl -n ledger get pods -o wide --show-labels. One of them is not a phoenix-api pod, and it listens on another port."
+  - "The Service selects on app=phoenix-api alone, and the canary carries that label too. Narrow the Service's selector with the label only the stable pods have; do not relabel or scale anything."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/troubleshooting
+  - ckad/services-and-networking

@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/networking/default-deny-dns
+title: Locked down and lost
+description: |
+  The security team rolled out the first two NetworkPolicies in namespace
+  ledger this morning: default-deny-egress, and web-to-api, which lets
+  phoenix-web call phoenix-api on port 8080. Since then every call from
+  phoenix-web to phoenix-api fails, although the rule that allows exactly
+  that call is in place and phoenix-api is healthy.
+
+  Make phoenix-web reach phoenix-api again. The lockdown stays:
+  default-deny-egress is not to be removed or loosened, phoenix-web must
+  still be unable to reach phoenix-archive in namespace ledger-db, and
+  whatever you open must name its destination rather than open a port to
+  the world. The Deployments are not to be edited.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "kubectl -n ledger logs deploy/phoenix-web shows curl's exit code for every call (6 could not resolve, 7 refused, 28 timed out). Try the call by hand and watch where it stops: kubectl -n ledger exec deploy/phoenix-web -- curl -sv --max-time 3 http://phoenix-api.ledger.svc.cluster.local:8080/hostname"
+  - "The call uses a name. Follow what has to happen before the first packet goes to phoenix-api, and ask which of the two policies allows that: kubectl -n ledger describe networkpolicy"
+  - "Add a NetworkPolicy in ledger that allows egress on UDP and TCP port 53 to the cluster DNS pods only: a namespaceSelector for kubernetes.io/metadata.name=kube-system together with a podSelector for k8s-app=kube-dns in the same to entry."
+exams:
+  - ckne/network-security-and-policy
+  - cka/servicing-and-networking
+  - ckad/services-and-networking
+  - cks/cluster-setup
