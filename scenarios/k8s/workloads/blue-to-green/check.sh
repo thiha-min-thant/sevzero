@@ -57,7 +57,7 @@ if [ "${blue_ready:-0}" != "2" ]; then
 fi
 
 # Green: its own pods, the same container.
-line=$(k -n "$NS" get deploy phoenix-api-green -o jsonpath='{.spec.replicas}{"|"}{.spec.selector.matchLabels.version}{"|"}{.spec.template.metadata.labels.app}{"|"}{.spec.template.metadata.labels.version}{"|"}{.spec.template.spec.containers[*].image}{"|"}'"$C"'.readinessProbe.httpGet.path}{"|"}'"$C"'.readinessProbe.httpGet.port}{"|"}{.status.availableReplicas}' 2>/dev/null)
+line=$(k -n "$NS" get deploy phoenix-api-green -o jsonpath='{.spec.replicas}{"|"}{.spec.selector}{"|"}{.spec.template.metadata.labels.app}{"|"}{.spec.template.metadata.labels.version}{"|"}{.spec.template.spec.containers[*].image}{"|"}'"$C"'.readinessProbe.httpGet.path}{"|"}'"$C"'.readinessProbe.httpGet.port}{"|"}{.status.availableReplicas}' 2>/dev/null)
 if [ -z "$line" ]; then
   say_fail "there is no Deployment phoenix-api-green in $NS"
 else
@@ -70,9 +70,12 @@ EOT
   if [ "$app" != "phoenix-api" ] || [ "$version" != "green" ]; then
     say_fail "green's pods are labelled app=${app:-unset}, version=${version:-unset}; asked for: app=phoenix-api, version=green"
   fi
-  if [ "$selects" != "green" ]; then
-    say_fail "green's selector does not ask for version=green, so it is not its own selector: with app alone it would also claim blue's pods"
-  fi
+  # matchLabels or matchExpressions: either way the selector has to name the
+  # version, or it is not green's own.
+  case "$selects" in
+    *version*green*) ;;
+    *) say_fail "green's selector ($selects) does not ask for version=green, so it is not its own selector: with app alone it would also claim blue's pods" ;;
+  esac
   reference=$(from_manifest manifests/10-phoenix-api-blue.yaml "$C"'.image}{"|"}'"$C"'.args}{"|"}'"$C"'.ports[0].containerPort}')
   if [ -z "$reference" ]; then
     echo "check: could not read blue's container from the manifest" >&2

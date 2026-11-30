@@ -150,7 +150,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready` | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout` | |
-| Clusters, nodes and cluster components | | a broken kubelet, a broken static pod manifest, etcd backup and restore *(runtime: node shell)* |
+| Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest) | a broken kubelet, etcd backup and restore *(runtime: node shell)* |
 | Resource usage | | `kubectl top` *(needs metrics-server)* |
 
 ### CKAD
@@ -236,8 +236,14 @@ In the order they unblock the most curriculum weight:
    policies, a custom resource from a CRD, Helm and Kustomize, more
    Gateway API matches and filters).
 2. **A node shell and multi-node clusters** for the k8s track: kubeadm
-   upgrades, etcd restore, a kubelet that will not start, static pod
-   manifests, AppArmor and seccomp profiles, iptables and tcpdump.
+   upgrades, etcd restore, a kubelet that will not start, AppArmor and
+   seccomp profiles, iptables and tcpdump. What needs the node's files
+   but leaves its kubelet running can be done today: the scripts reach
+   the node through a pod that names its node itself and mounts the
+   directory (`control-plane/pending-forever` edits a static pod manifest
+   that way), and the trainee through `docker exec` or `kubectl debug
+   node`. What stops the kubelet cannot: nothing reaches the node through
+   the API then, and the scripts have kubectl only.
    `cluster.yaml` is already a kind configuration; `sev shell --node`
    and the security position on it are the work.
 3. **More vendored add-ons.** The first one is in:

@@ -46,6 +46,6 @@ k -n "$NS" annotate deploy phoenix-importer "ledger.internal/instance=$SEV_NONCE
 kubectl -n "$NS" rollout status deploy/phoenix-importer --timeout="$(budget 150)s" >/dev/null || die "phoenix-importer did not roll out"
 # The symptom: stuck, still Running, never restarted. About 35 s after start.
 wait_log phoenix-importer 'worker stuck' 30 || die "the importer's worker never got stuck"
-restarts=$(k -n "$NS" get pods -l app=phoenix-importer -o jsonpath='{.items[*].status.containerStatuses[0].restartCount}' 2>/dev/null)
+restarts=$(k -n "$NS" get pods -l app=phoenix-importer -o jsonpath='{.items[*].status.containerStatuses[0].restartCount}' 2>/dev/null) || true
 [ "$restarts" = "0" ] || die "the importer was restarted without any probe (restart counts: ${restarts:-none})"
 mark "the worker is stuck and nothing restarts it"

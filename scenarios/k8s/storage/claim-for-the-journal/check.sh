@@ -104,6 +104,8 @@ else
   IFS='|' read -r phase modes size class <<EOT
 $claim
 EOT
+  # 1024Mi is the same request written another way.
+  if [ "$size" = "1024Mi" ]; then size=1Gi; fi
   if [ "$modes" != '["ReadWriteOnce"]' ] || [ "$size" != "1Gi" ] || [ "$class" != "standard" ]; then
     say_fail "the claim asks for ${size:-no size}, ${modes:-no access mode}, class ${class:-unset}; asked for: 1Gi, ReadWriteOnce, standard"
   fi

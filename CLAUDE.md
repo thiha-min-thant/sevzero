@@ -139,6 +139,14 @@ needs Docker; k8s scenarios also need kind and kubectl.
   (no relay, one node). A check that singles out one pod among identical
   ones stores hashes of the others' UIDs with the nonce, never the name or
   UID of the odd one, and its FAIL lines do not name it either.
+- A k8s scenario that changes a file on the node does it from a pod that
+  names its node itself (`nodeName`, so it runs with no scheduler) and
+  mounts the directory by hostPath, and writes the new file beside the
+  watched directory before moving it in (`control-plane/pending-forever`).
+  What a static pod runs with is read from its mirror pod. Under `set -e`
+  a read that can fail while the kubelet replaces a mirror pod, and a
+  `grep -c` that may count zero, end in `|| true`. A fault that stops the
+  kubelet is out of reach: the scripts have kubectl only.
 - `kubectl rollout undo` replaces a Deployment's annotations with those of
   the ReplicaSet it returns to. A setup that marks a Deployment and then
   starts a release waits until the controller has copied the marks to the

@@ -115,9 +115,10 @@ volume=$(printf '%s' "$mount" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
 if [ -z "$volume" ]; then
   say_fail "the signer container has no volume mounted at /etc/phoenix/keys"
 else
-  source_secret=$(k -n "$NS" get deploy phoenix-signer -o jsonpath="$SPEC"'.volumes[?(@.name=="'"$volume"'")].secret.secretName}' 2>/dev/null)
+  # A secret volume, or a projected volume whose one source is the Secret.
+  source_secret=$(k -n "$NS" get deploy phoenix-signer -o jsonpath="$SPEC"'.volumes[?(@.name=="'"$volume"'")].secret.secretName}'"$SPEC"'.volumes[?(@.name=="'"$volume"'")].projected.sources[*].secret.name}' 2>/dev/null)
   if [ "$source_secret" != "phoenix-signing" ]; then
-    say_fail "the volume at /etc/phoenix/keys is not a secret volume of phoenix-signing (secretName: ${source_secret:-none})"
+    say_fail "the volume at /etc/phoenix/keys does not come from the Secret phoenix-signing, and from it alone (it comes from: ${source_secret:-something else})"
   fi
 fi
 

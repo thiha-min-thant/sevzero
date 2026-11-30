@@ -135,12 +135,13 @@ proof that the built thing works.
   so a shell loop without `trap 'exit 0' TERM` keeps its old pod
   Terminating for thirty seconds after a rollout, and the old pod still
   counts wherever the check looks at "the pods of the namespace".
-- **The pod that runs now.** `kubectl logs deploy/NAME` picks one pod, and
-  prefers the one that has been ready longest: right after a rollout that
-  is the pod being removed. A check that reads a log once takes the pod
+- **The pod that runs now.** `kubectl logs deploy/NAME` and `kubectl exec
+  deploy/NAME` pick one pod, and prefer the one that has been ready
+  longest: right after a rollout that is the pod being removed. A check
+  that reads a log once, or looks inside a container, takes the pod
   without a `deletionTimestamp` (`live_pod` in
-  `storage/claim-for-the-journal`); a check that waits for a line may
-  loop instead.
+  `storage/claim-for-the-journal` and `security/runs-as-root`); a check
+  that waits for a line may loop instead.
 - **"The caller must not miss a call."** The check counts `unreachable`
   in the caller's last 150 lines (`workloads/rolling-without-a-dip`,
   `workloads/blue-to-green`). That only holds if the log is clean to begin
@@ -191,6 +192,28 @@ route_is()   { k -n "$2" get httproute "$1" -o jsonpath="{.status.parents[*].con
   without a name opens every object of that kind there.
 - The controller is collateral: Deployment `nginx-gateway` available and
   GatewayClass `nginx` present.
+
+## The control plane's own pods
+
+- **What a static pod runs with** is in its mirror pod:
+  `kubectl -n kube-system get pod kube-scheduler-<node> -o
+  jsonpath='{.spec.containers[0].command}'`. A check that wants the
+  manifest back as it was compares a hash of that, made with the nonce
+  before the fault went in, with a hash of what runs now
+  (`control-plane/pending-forever`).
+- **Ready comes late.** A control plane component works a second after it
+  starts and is reported ready when its startup probe has passed, some ten
+  seconds later. A check waits for it in a loop; `CrashLoopBackOff` ends
+  the wait at once.
+- **One of them.** `kubectl get pods -A -l component=kube-scheduler` must
+  list the static pod and nothing else, and the leader lease
+  (`kubectl -n kube-system get lease kube-scheduler`) must be held by
+  `<node>_...`: a second scheduler in a Deployment holds it under its pod's
+  name.
+- **Reaching the node** from `setup.sh` and `solution.sh`: a pod with
+  `nodeName` set (it needs no scheduler), root, and the directory mounted
+  by hostPath. Write the new file next to a watched directory and `mv` it
+  in, so the kubelet never reads half a file; `cp -p` first keeps the mode.
 
 ## Host scripts on macOS: BSD tools are not GNU tools
 
