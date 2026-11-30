@@ -269,7 +269,7 @@ questions:
       - Privileged
       - Baseline
       - Restricted
-      - Hardened
+      - BestEffort
     answer: 3
     explanation: The standards define three policies. Privileged is entirely unrestricted, Baseline prevents known privilege escalations while staying easy to adopt, and Restricted enforces current Pod hardening best practices.
     reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
@@ -280,7 +280,7 @@ questions:
       - enforce
       - audit
       - warn
-      - deny
+      - restricted
     answer: 1
     explanation: In enforce mode policy violations cause the Pod to be rejected. audit adds an annotation to the audit log event and warn returns a user-facing warning; both still allow the Pod.
     reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/
@@ -447,7 +447,7 @@ questions:
       - bind
       - escalate
       - impersonate
-      - assume
+      - approve
     answer: 3
     explanation: The impersonate verb allows users to impersonate and gain the rights of other users in the cluster. bind and escalate are the other two verbs the RBAC good practices single out as privilege escalation risks.
     reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
