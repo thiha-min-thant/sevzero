@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Seventy-eight scenarios across twenty-six topics, each an original incident or
+Seventy-eight scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -188,8 +188,8 @@ multiple-choice exams have question banks under `quizzes/`.
 ```
 $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
-kcna  multiple-choice  90m   0          75         4/4      0%         Kubernetes and Cloud Native Associate
-kcsa  multiple-choice  90m   0          67         6/6      0%         Kubernetes and Cloud Native Security Associate
+kcna  multiple-choice  90m   0          172        4/4      0%         Kubernetes and Cloud Native Associate
+kcsa  multiple-choice  90m   0          161        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  47         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  32         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  13         0          6/6      0%         Certified Kubernetes Security Specialist
