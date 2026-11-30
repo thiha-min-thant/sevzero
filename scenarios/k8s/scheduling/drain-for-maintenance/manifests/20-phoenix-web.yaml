@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      # The caller is the witness of the maintenance, so it runs where no
+      # maintenance happens tonight: on the control plane.
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              url=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
+              # Quiet until phoenix-api answers for the first time; every call from
+              # then on is logged.
+              until [ -n "$(curl -s --max-time 3 "$url")" ]; do sleep 1; done
+              while true; do
+                host=$(curl -s --max-time 3 "$url")
+                rc=$?
+                if [ "$rc" = "0" ] && [ -n "$host" ]; then
+                  echo "$(date -u +%FT%TZ) ok: answered by $host"
+                else
+                  echo "$(date -u +%FT%TZ) phoenix-api unreachable (curl exit $rc)"
+                fi
+                sleep 1
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
