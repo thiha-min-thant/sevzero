@@ -35,6 +35,7 @@ internal/exam/           the six exams: domains, weights, competencies
 internal/quiz/           question bank loader and the ask loop
 internal/scorecard/      readiness per exam from runs.jsonl
 scenarios/<track>/<topic>/<name>/   one scenario per directory
+scenarios/k8s/_addons/<name>/       vendored software several scenarios install (gateway-api)
 quizzes/<exam>.yaml      multiple-choice questions (kcna, kcsa)
 spec/                    JSON Schema and the format document
 docs/                    design records
@@ -106,6 +107,21 @@ needs Docker; k8s scenarios also need kind and kubectl.
   of a pod the trainee will replace carry `trap 'exit 0' TERM`, or the old
   pod lingers for the whole grace period and is still "a pod in the
   namespace" when the check looks.
+- Software a scenario needs in the cluster but is not about (a Gateway API
+  controller) lives once under `scenarios/k8s/_addons/<name>/` and is
+  installed by sourcing its `install.sh` from `setup.sh` ("Add-ons" in the
+  spec). The vendored manifests are never edited by hand; a version bump
+  replaces all of them from the same upstream tags and updates the
+  checksums in the add-on's README. `check.sh` treats the add-on as
+  collateral.
+- Gateway API scenarios (`k8s/gateway/*`): the controller creates a
+  Service `<gateway>-nginx` per Gateway, which is what in-cluster callers
+  use; a Gateway or HTTPRoute that must stay untouched is graded on nonce
+  and generation 1 (annotations do not move a custom resource's
+  generation); what the controller decided is read from status
+  (`Programmed` on the Gateway, `Accepted` and `ResolvedRefs` under
+  `status.parents` of the route), and the verdict is still the caller's
+  log.
 - `kubectl rollout undo` replaces a Deployment's annotations with those of
   the ReplicaSet it returns to. A setup that marks a Deployment and then
   starts a release waits until the controller has copied the marks to the

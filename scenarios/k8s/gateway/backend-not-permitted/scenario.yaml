@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/gateway/backend-not-permitted
+title: A backend in someone else's namespace
+description: |
+  The Ledger team publishes the archive under the host
+  archive.ledger.internal through the shared Gateway wren-edge. Their
+  HTTPRoute phoenix-archive lives in namespace ledger; the Service it
+  sends to, phoenix-archive, belongs to the archive team and lives in
+  namespace ledger-db. The route is accepted by the Gateway, the archive
+  is healthy, and every request through the edge is answered with an
+  error. phoenix-web makes that request every two seconds and logs it.
+
+  The archive team has agreed to this route reaching phoenix-archive, and
+  nothing else of theirs: ledger-db also holds phoenix-vault, which must
+  stay unreachable for routes from other namespaces. Make the route work
+  on those terms. The route, the Gateway, the Services and the Deployments
+  are not to be edited or moved.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "The route is attached, so look at the other half of its status: kubectl -n ledger describe httproute phoenix-archive. Accepted says the Gateway took the route; ResolvedRefs says whether its backends may be used, and why not."
+  - "A route may only send to a Service in another namespace if the owner of that namespace allows it. The kind that says so is a ReferenceGrant, created in the namespace that is being referred to: kubectl explain referencegrant.spec."
+  - "In ledger-db: from HTTPRoutes (group gateway.networking.k8s.io) in namespace ledger, to Services (group \"\"), and name the one Service, phoenix-archive. A to entry without a name opens every Service of the namespace."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking
+  - cka/troubleshooting

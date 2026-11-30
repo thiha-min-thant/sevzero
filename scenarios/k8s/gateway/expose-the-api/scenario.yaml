@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/gateway/expose-the-api
+title: An edge for phoenix-api
+description: |
+  phoenix-api in namespace ledger can only be reached by its Service name.
+  The platform team now runs a Gateway API controller in this cluster and
+  offers the GatewayClass nginx. Expose phoenix-api through it.
+
+  Create a Gateway named phoenix-edge in ledger, of class nginx, with one
+  listener named http: protocol HTTP, port 80. Create an HTTPRoute named
+  phoenix-api in ledger, attached to that Gateway, that sends requests for
+  the host api.ledger.internal, whatever the path, to the Service
+  phoenix-api on port 8080. Requests for any other host must not reach
+  phoenix-api.
+
+  For every Gateway the controller creates a Service named
+  <gateway>-nginx in the Gateway's namespace. phoenix-web already calls
+  http://phoenix-edge-nginx.ledger.svc.cluster.local with both host names
+  every two seconds and logs what it gets. The phoenix-api Deployment and
+  Service, phoenix-web and the controller are not to be changed.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl get gatewayclass shows what the platform offers. kubectl explain gateway.spec.listeners and kubectl explain httproute.spec.rules list the fields; neither kind has a kubectl create generator, so it is a manifest."
+  - "A Gateway needs gatewayClassName and listeners (name, protocol, port). An HTTPRoute needs parentRefs (the Gateway's name), hostnames, and rules with backendRefs (a Service name and port). Without a match, a rule takes every path."
+  - "Watch both objects settle: kubectl -n ledger get gateway phoenix-edge (PROGRAMMED True, an ADDRESS) and kubectl -n ledger describe httproute phoenix-api (Accepted and ResolvedRefs True). Then kubectl -n ledger logs deploy/phoenix-web --tail=3."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking

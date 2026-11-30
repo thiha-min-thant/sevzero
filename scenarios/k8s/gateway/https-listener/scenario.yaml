@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/gateway/https-listener
+title: Nothing listens on 443
+description: |
+  In namespace ledger, the Gateway phoenix-edge publishes phoenix-api under
+  the host api.ledger.internal over plain HTTP on port 80. The PKI team has
+  issued a certificate for that host; it is in the Secret
+  api-ledger-internal-tls in ledger. phoenix-web has been switched to
+  https://api.ledger.internal and verifies the server against the PKI
+  team's CA, and every call fails, because the edge has nothing on 443.
+
+  Add a listener named https to the Gateway phoenix-edge: protocol HTTPS,
+  port 443, for the host api.ledger.internal, terminating TLS with the
+  certificate in that Secret. The HTTPRoute phoenix-api must be served on
+  it. Plain HTTP on port 80 keeps working.
+
+  The Gateway is edited in place. The Secret, the HTTPRoute, the Service
+  and the Deployments are not to be changed.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger logs deploy/phoenix-web --tail=3 shows both calls. kubectl explain gateway.spec.listeners.tls lists what an HTTPS listener needs; kubectl -n ledger get secret api-ledger-internal-tls shows the Secret's type."
+  - "A second entry under spec.listeners: name https, protocol HTTPS, port 443, hostname api.ledger.internal, and tls with mode Terminate and a certificateRefs entry that names the Secret. A Secret in the Gateway's own namespace needs no ReferenceGrant."
+  - "The route names the Gateway without a sectionName, so it attaches to every listener whose hostname it shares; it needs no change. kubectl -n ledger describe gateway phoenix-edge shows each listener's conditions and its attached routes."
+exams:
+  - ckne/network-security-and-policy
+  - cka/servicing-and-networking

@@ -69,17 +69,17 @@ jobs:
     runs-on: ubuntu-latest
     # Scenarios run serially inside sev, so the tracks run on separate
     # runners, and the k8s track (a kind cluster per scenario, about two
-    # minutes each) is dealt round-robin over three runners: "k8s 1/3" takes
-    # the 1st, 4th, 7th... id in sorted order, "k8s 2/3" the 2nd, 5th... and
-    # "k8s 3/3" the rest. A new scenario lands in a part by position, so
+    # minutes each) is dealt round-robin over four runners: "k8s 1/4" takes
+    # the 1st, 5th, 9th... id in sorted order, "k8s 2/4" the 2nd, 6th... and
+    # so on. A new scenario lands in a part by position, so
     # nothing here changes until a part outgrows the timeout (about eight
-    # scenarios take eighteen minutes); then add a part ("k8s 4/4"), never
+    # scenarios take eighteen minutes); then add a part ("k8s 5/5"), never
     # split by tool or topic.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [linux, "k8s 1/3", "k8s 2/3", "k8s 3/3"]
+        shard: [linux, "k8s 1/4", "k8s 2/4", "k8s 3/4", "k8s 4/4"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0

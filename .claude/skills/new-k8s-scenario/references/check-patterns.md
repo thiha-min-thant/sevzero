@@ -136,6 +136,29 @@ proof that the built thing works.
   Terminating for thirty seconds after a rollout, and the old pod still
   counts wherever the check looks at "the pods of the namespace".
 
+## Gateway API: status says what the controller decided, the caller says whether it works
+
+```bash
+gateway_is() { k -n "$2" get gateway "$1" -o jsonpath="{.status.conditions[?(@.type==\"$3\")].status}"; }
+route_is()   { k -n "$2" get httproute "$1" -o jsonpath="{.status.parents[*].conditions[?(@.type==\"$3\")].status}"; }
+[ "$(gateway_is phoenix-edge ledger Programmed)" = True ] || say_fail "..."
+[ "$(route_is phoenix-api ledger Accepted)" = True ]      || say_fail "..."   # NotAllowedByListeners, NoMatchingListenerHostname
+[ "$(route_is phoenix-api ledger ResolvedRefs)" = True ]  || say_fail "..."   # RefNotPermitted, BackendNotFound
+```
+
+- A Gateway or route that is not the trainee's to edit: nonce annotation
+  and `metadata.generation` 1. Annotating a custom resource does not move
+  its generation, so setup's mark leaves it at 1.
+- Count the Gateways (`kubectl get gateway -A`) when the task is to use
+  the existing one: a second Gateway of the trainee's own is the shortcut.
+- Print rules and listeners as one line each and match with `case`:
+  `{range .spec.listeners[*]}{.name}|{.port}|{.protocol}|{.hostname}|{.tls.mode}|{.tls.certificateRefs[*].name}{"\n"}{end}`.
+  Weights are a proportion: accept 9 and 1 where 90 and 10 was meant.
+- ReferenceGrants: read every grant in the namespace; a `to` entry
+  without a name opens every object of that kind there.
+- The controller is collateral: Deployment `nginx-gateway` available and
+  GatewayClass `nginx` present.
+
 ## Host scripts on macOS: BSD tools are not GNU tools
 
 k8s scripts run on the host, so a check that passes on the Ubuntu CI

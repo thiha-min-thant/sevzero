@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/gateway/route-not-allowed
+title: The route the edge will not take
+description: |
+  The platform team runs one shared Gateway for the cluster, wren-edge in
+  namespace wren. The Ledger team created the HTTPRoute phoenix-api in
+  namespace ledger to publish phoenix-api under the host
+  api.ledger.internal through that Gateway. The route was applied without
+  an error, phoenix-api is healthy, and every request for
+  api.ledger.internal through the edge is answered with 404. phoenix-web
+  makes that request every two seconds and logs the result.
+
+  Get the route served by wren-edge the way the platform team intends
+  tenants to be let in. The Gateway is theirs and is not to be edited or
+  replaced; the HTTPRoute, the Deployments and the Service stay as they
+  are, in the namespace they are in.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "An HTTPRoute that applies cleanly can still be refused by the Gateway it names. The controller writes its verdict into the route's status: kubectl -n ledger describe httproute phoenix-api, and read the conditions and their reasons."
+  - "Which routes a listener takes is the Gateway owner's decision: kubectl -n wren get gateway wren-edge -o yaml, under listeners, allowedRoutes. Compare what it asks for with kubectl get namespace ledger --show-labels."
+  - "The listener admits routes from namespaces that carry a certain label. Put that label on namespace ledger; the route's Accepted condition turns True within seconds."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking
+  - cka/troubleshooting

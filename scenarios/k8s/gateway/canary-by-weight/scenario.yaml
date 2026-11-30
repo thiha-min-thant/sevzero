@@ -1,0 +1,33 @@
+spec_version: 1
+id: k8s/gateway/canary-by-weight
+title: Ten percent to the canary
+description: |
+  In namespace ledger, the Gateway phoenix-edge publishes phoenix-api under
+  the host api.ledger.internal through the HTTPRoute phoenix-api, which
+  sends everything to the Service phoenix-api. The next build already runs
+  as phoenix-api-canary behind its own Service of that name, on port 8080,
+  and gets no traffic.
+
+  Change the HTTPRoute phoenix-api so that
+  - a request that carries the header x-release: canary always goes to
+    phoenix-api-canary;
+  - every other request goes to phoenix-api nine times in ten and to
+    phoenix-api-canary one time in ten.
+
+  phoenix-web calls the edge without the header and phoenix-qa with it,
+  once a second; both log which pod answered. The route stays the same
+  object with the same host and the same Gateway; the Gateway, the
+  Services and the Deployments are not to be changed.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl explain httproute.spec.rules shows what a rule can hold: matches (among them headers) and backendRefs, each of which takes a weight. A route can have several rules; a request takes the most specific one that matches."
+  - "Two rules. One with a header match on x-release (type Exact, value canary) and a single backendRef. One without matches whose two backendRefs carry weights in the proportion nine to one."
+  - "kubectl -n ledger edit httproute phoenix-api, then kubectl -n ledger describe httproute phoenix-api until Accepted and ResolvedRefs are True, and watch kubectl -n ledger logs -f deploy/phoenix-qa next to deploy/phoenix-web."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking
+  - ckad/application-deployment
