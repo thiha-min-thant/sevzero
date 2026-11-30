@@ -24,7 +24,7 @@ type: fix
 hints:
   - "kubectl -n ledger logs deploy/wren-operator --tail=5 shows what the operator tries and what the API server answers. An HTTP 403 names the account, the verb and the resource it was refused."
   - "A status that is a subresource is a resource of its own for RBAC: reportschedules/status. kubectl -n ledger get role,rolebinding -o yaml shows what the account wren-operator may do today."
-  - "kubectl auth can-i patch reportschedules/status -n ledger --as=system:serviceaccount:ledger:wren-operator answers yes once the Role has a rule for it; the operator tries again every five seconds."
+  - "kubectl auth can-i patch reportschedules --subresource=status -n ledger --as=system:serviceaccount:ledger:wren-operator answers yes once the Role has the rule (after a slash, can-i reads a name, not a subresource); the operator retries every five seconds."
 exams:
   - cka/cluster-architecture-installation-and-configuration
   - cka/troubleshooting
