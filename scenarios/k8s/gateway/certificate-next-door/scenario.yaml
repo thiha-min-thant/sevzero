@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/gateway/certificate-next-door
+title: HTTPS stopped when the key moved
+description: |
+  In namespace ledger, the Gateway phoenix-edge publishes phoenix-api
+  under the host api.ledger.internal, over HTTP on port 80 and over HTTPS
+  on port 443. Last night the security team moved every TLS key pair into
+  a namespace of their own, ledger-certs, and the Gateway was pointed at
+  the Secret api-ledger-internal-tls there. Since then phoenix-web, which
+  calls https://api.ledger.internal and verifies the certificate, has not
+  had one answer.
+
+  Get HTTPS on the edge working again.
+
+  The key pair stays where the security team put it, and only there. The
+  Gateway, its route, the workloads, the Secrets in ledger-certs and the
+  controller are not to be changed; ledger-certs holds another team's key
+  pair as well, which this must not open up.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "kubectl -n ledger describe gateway phoenix-edge lists the conditions of each listener. The https listener's ResolvedRefs condition names the reason in one word."
+  - "A Gateway may only use a Secret from another namespace if that namespace says so. The object that says so is a ReferenceGrant, and it lives in the namespace that owns the Secret: kubectl explain referencegrant.spec."
+  - "from: group gateway.networking.k8s.io, kind Gateway, namespace ledger. to: group \"\" (core), kind Secret, and the name of the one Secret: without a name the grant covers every Secret in ledger-certs."
+exams:
+  - ckne/network-security-and-policy

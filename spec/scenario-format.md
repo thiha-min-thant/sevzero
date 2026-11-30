@@ -113,8 +113,11 @@ is how the brief and the check are written:
 - Where the trainee edits an existing object, its identity is graded (the
   nonce annotation) and not its generation; what must stay the same (image,
   command) is compared with the manifest, read with a client-side dry run.
-  Objects the brief says to leave alone are graded as in a `fix`: nonce
-  and generation.
+  That manifest holds the one object and nothing else: `kubectl create
+  --dry-run=client -o jsonpath` prints the fields once for every object in
+  the file, and a Service behind the Deployment would add an empty second
+  answer that the live object never matches. Objects the brief says to
+  leave alone are graded as in a `fix`: nonce and generation.
 - A task can depend on time (a CronJob's first run). The check then says
   what to wait for instead of failing silently, and `solution.sh` waits
   inside its three minutes.

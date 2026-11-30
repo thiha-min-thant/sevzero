@@ -1,0 +1,33 @@
+spec_version: 1
+id: k8s/scheduling/first-in-line
+title: Batch work in the API's way
+description: |
+  The node offers two report slots (the extended resource
+  ledger.internal/slot), and the two replicas of phoenix-batch in namespace
+  ledger hold both. phoenix-api needs a slot as well: its Pod has been
+  Pending since the last deployment, and the API is down while batch work
+  that could wait keeps running.
+
+  Make the scheduler put phoenix-api first:
+
+  - create a PriorityClass named ledger-critical with a value above the
+    batch work's, which has no class;
+  - make phoenix-api's Pods use it, so that the scheduler makes room for
+    them by preempting batch work.
+
+  phoenix-api then runs, and one replica of phoenix-batch waits. No class
+  becomes the cluster's default, the system's own classes stay the
+  system's, the node keeps its two slots, and phoenix-batch is not changed
+  or scaled. phoenix-api is edited in place and keeps its image, its
+  command and its slot.
+track: k8s
+topic: scheduling
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger describe pod -l app=phoenix-api ends with the scheduler's reason. kubectl get priorityclasses lists the classes that exist, and kubectl describe node shows who holds the slots under Allocated resources."
+  - "kubectl create priorityclass NAME --value=N creates a class. A Pod asks for it with spec.priorityClassName; the priority is copied into a Pod when it is created, so Pods that exist keep the one they have."
+  - "kubectl create priorityclass ledger-critical --value=100000, then priorityClassName: ledger-critical in phoenix-api's pod template. The new Pod preempts a phoenix-batch Pod; kubectl -n ledger get events shows it."
+exams:
+  - cka/workloads-and-scheduling

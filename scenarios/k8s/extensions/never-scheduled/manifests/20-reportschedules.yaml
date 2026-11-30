@@ -1,0 +1,17 @@
+apiVersion: ledger.internal/v1
+kind: ReportSchedule
+metadata:
+  name: weekly-summary
+  namespace: ledger
+spec:
+  schedule: "0 6 * * 1"
+  format: csv
+---
+apiVersion: ledger.internal/v1
+kind: ReportSchedule
+metadata:
+  name: nightly-settlement
+  namespace: ledger
+spec:
+  schedule: "30 2 * * *"
+  format: parquet

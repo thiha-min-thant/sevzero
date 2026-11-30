@@ -1,0 +1,50 @@
+# The archive's API. It needs a fast disk, and says nothing yet about where
+# it may run. This manifest holds the Deployment alone: check.sh compares
+# the live object with it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-archive
+  namespace: ledger
+  labels:
+    app: phoenix-archive
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: phoenix-archive
+  template:
+    metadata:
+      labels:
+        app: phoenix-archive
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          args: ["netexec", "--http-port=8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
