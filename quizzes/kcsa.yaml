@@ -323,7 +323,7 @@ questions:
     question: Which Pod Security Standard is described as minimally restrictive, preventing known privilege escalations while allowing the default Pod configuration?
     options:
       - Privileged
-      - Hardened
+      - Guaranteed
       - Restricted
       - Baseline
     answer: 4
@@ -712,9 +712,9 @@ questions:
     domain: compliance-and-security-frameworks
     question: The Kubernetes project publishes a software bill of materials for each release. In which format?
     options:
-      - An OpenAPI document
-      - A Helm chart
-      - A CIS Benchmark profile
+      - OpenAPI
+      - CycloneDX
+      - SARIF
       - SPDX
     answer: 4
     explanation: The release process signs all binary artifacts, SPDX files among them. To verify the images of a release, the page reads the release's bill of materials from sbom.k8s.io and picks the image entries out by their SPDX identifiers.

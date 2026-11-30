@@ -294,12 +294,12 @@ questions:
     reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
   - id: kcna-fundamentals-node-affinity
     domain: kubernetes-fundamentals
-    question: A Pod may only run on nodes labelled disktype=ssd, and must stay unscheduled rather than land elsewhere. Which node affinity type says so?
+    question: A Pod may only run on nodes labelled disktype=ssd, and must stay unscheduled rather than land elsewhere. What expresses that?
     options:
-      - preferredDuringSchedulingIgnoredDuringExecution
-      - requiredDuringSchedulingIgnoredDuringExecution
-      - requiredDuringExecutionIgnoredDuringScheduling
-      - preferredDuringExecution
+      - Node affinity of the type preferredDuringSchedulingIgnoredDuringExecution
+      - Node affinity of the type requiredDuringSchedulingIgnoredDuringExecution
+      - Pod anti-affinity with the topology key kubernetes.io/hostname
+      - An annotation disktype=ssd on the Pod
     answer: 2
     explanation: With requiredDuringSchedulingIgnoredDuringExecution the scheduler cannot schedule the Pod unless the rule is met. With the preferred variant it tries to find a matching node and still schedules the Pod when there is none.
     reference: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
@@ -556,7 +556,7 @@ questions:
       - Events are kept in the kubelet's memory and were lost when it restarted
       - Events must be enabled with a feature gate
     answer: 2
-    explanation: The kube-apiserver flag --event-ttl sets the amount of time to retain events, and its default is one hour. For anything older you need logs or a system that stores events elsewhere.
+    explanation: The kube-apiserver flag --event-ttl sets the amount of time to retain events, and its default is one hour (1h0m0s). Events older than that are gone from the API.
     reference: https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/
   - id: kcna-orchestration-dynamic-provisioning
     domain: container-orchestration
@@ -641,12 +641,12 @@ questions:
     domain: cloud-native-application-delivery
     question: A directory holds a kustomization file and the manifests it refers to. Which command applies the resources it describes?
     options:
-      - kubectl apply -f <directory> --kustomize=false
-      - kubectl kustomize apply <directory>
+      - kubectl kustomize <directory>
+      - kubectl apply -f <directory>
       - kubectl apply -k <directory>
-      - kubectl create -R <directory>
+      - kubectl diff -k <directory>
     answer: 3
-    explanation: "kubectl supports the management of Kubernetes objects through a kustomization file: kubectl apply -k <kustomization_directory> applies the resources, and kubectl kustomize <directory> only prints them."
+    explanation: "kubectl supports the management of Kubernetes objects through a kustomization file: kubectl apply -k <kustomization_directory> applies the resources it describes. kubectl kustomize <kustomization_directory> only shows them."
     reference: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
   - id: kcna-delivery-kustomize-overlay
     domain: cloud-native-application-delivery
