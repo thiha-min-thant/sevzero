@@ -1,0 +1,33 @@
+spec_version: 1
+id: k8s/gateway/paths-and-headers
+title: Two services behind one host
+description: |
+  In namespace ledger the Gateway phoenix-edge (class nginx, one HTTP
+  listener on port 80) is up and has no routes. Behind it wait two
+  Services, phoenix-api and phoenix-archive, both on port 8080.
+
+  Create one HTTPRoute named phoenix-paths in ledger, attached to
+  phoenix-edge, for the host edge.ledger.internal:
+
+  - a path that begins with /api goes to phoenix-api. The backend must see
+    the path without /api (/hostname for /api/hostname) and the request
+    header X-Ledger-Edge with the value phoenix-edge;
+  - a GET whose path begins with /archive goes to phoenix-archive, which
+    must see the path without /archive. No other method may reach it;
+  - anything else gets no backend.
+
+  phoenix-web calls http://phoenix-edge-nginx.ledger.svc.cluster.local
+  every two seconds and logs what it gets. The Gateway, both Deployments
+  and Services, phoenix-web and the controller are not to be changed.
+track: k8s
+topic: gateway
+level: advanced
+time_limit: 15m
+type: task
+hints:
+  - "kubectl explain httproute.spec.rules.matches shows path and method; a rule with several conditions in one match needs all of them. kubectl explain httproute.spec.rules.filters lists the filter types."
+  - "Stripping a prefix is a filter of type URLRewrite with urlRewrite.path of type ReplacePrefixMatch and replacePrefixMatch /. Setting a request header is a filter of type RequestHeaderModifier with requestHeaderModifier.set (name, value)."
+  - "Two rules, each with its own matches, filters and backendRefs. kubectl -n ledger describe httproute phoenix-paths shows Accepted and ResolvedRefs; kubectl -n ledger logs deploy/phoenix-web --tail=2 shows api, header, archive, post and other."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking

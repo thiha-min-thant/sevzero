@@ -71,7 +71,7 @@ if [ "$fail" -eq 0 ]; then
     say_fail "the phoenix-api pod is still not Ready"
     kubectl -n "$NS" get pods -l app=phoenix-api 2>/dev/null || true
   fi
-  if ! kubectl -n "$NS" logs deploy/phoenix-api --tail=3 2>/dev/null | grep -q "settings loaded from ConfigMap $CM"; then
+  if ! kubectl -n "$NS" logs deploy/phoenix-api --tail=3 2>/dev/null | grep "settings loaded from ConfigMap $CM" >/dev/null; then
     say_fail "phoenix-api has not loaded its settings through the API; latest log lines:"
     kubectl -n "$NS" logs deploy/phoenix-api --tail=3 2>/dev/null || true
   fi

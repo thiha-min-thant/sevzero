@@ -12,7 +12,7 @@ SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios |
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build test test-docker fmt vet lint shellcheck hadolint schema vuln validate clean
+.PHONY: all build test test-docker fmt vet lint shellcheck pipes hadolint schema vuln validate clean
 
 all: build
 
@@ -32,7 +32,7 @@ fmt:
 vet:
 	$(GO) vet ./...
 
-lint: fmt vet shellcheck hadolint schema
+lint: fmt vet shellcheck pipes hadolint schema
 
 ## shellcheck: uses a local shellcheck when installed, otherwise the pinned image
 shellcheck:
@@ -42,6 +42,15 @@ shellcheck:
 		docker run --rm -v "$(CURDIR):/mnt:ro" $(SHELLCHECK_IMAGE) -S style $(SCRIPTS); \
 	fi
 	@echo "shellcheck: ok"
+
+## pipes: under pipefail, grep -q can leave before the writer has finished;
+## the writer dies of SIGPIPE and a pipeline that matched fails
+pipes:
+	@if grep -rnE '\|[[:space:]]*grep[[:space:]]+-[A-Za-z]*q' scenarios .claude/skills --include='*.sh'; then \
+		echo "pipes: write 'cmd | grep PATTERN >/dev/null' in the lines above; under pipefail 'cmd | grep -q' fails when grep exits before cmd has finished writing"; \
+		exit 1; \
+	fi
+	@echo "pipes: ok"
 
 hadolint:
 	@for f in $(DOCKERFILES); do \

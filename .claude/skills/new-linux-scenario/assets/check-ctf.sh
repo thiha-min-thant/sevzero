@@ -56,7 +56,7 @@ tck=$(getconf CLK_TCK)
 init_start=$(start_ticks 1)
 orig=""
 for p in $(pgrep -f "/usr/local/lib/__SVC__/__SVC__" || true); do
-  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "__SVC_ENV__=$(instance_of)"; then
+  if tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "__SVC_ENV__=$(instance_of)" >/dev/null; then
     age=$(( ($(start_ticks "$p") - init_start) / tck ))
     if [ "$age" -le "$START_WINDOW" ]; then
       orig=$p

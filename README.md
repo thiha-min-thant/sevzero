@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Fifty-nine scenarios across twenty-three topics, each an original incident or
+Sixty-four scenarios across twenty-four topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,13 +60,15 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Twenty-one scenarios are build tasks (`task`). Nothing is broken: the brief
+Twenty-six scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
-sidecar, probes, a Service, a PersistentVolumeClaim, a Secret as a value
+sidecar, a DaemonSet, probes, a Service, a NodePort, a PersistentVolume
+made by hand, a PersistentVolumeClaim, a custom resource, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a Pod
 Security policy, a NetworkPolicy, a Gateway with its routes, a weighted
-split, an HTTPS listener, an HTTP-aware Cilium policy, manifests moved off
+split, an HTTPS listener, path and method matches with filters, an
+HTTP-aware Cilium policy, manifests moved off
 removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
@@ -93,16 +95,19 @@ minutes to start.
 | `k8s/control-plane/pending-forever` | fix | intermediate | 20m | A release stays Pending with no events at all: the scheduler's static pod exits at start, on a flag that names a file that is not there. Repaired on the node, in its manifest; a second scheduler or pods placed by hand do not pass. |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
+| `k8s/extensions/schedule-a-report` | task | beginner | 8m | The cluster has a kind of its own, ReportSchedule, defined by a CustomResourceDefinition. Find out from the API what it is made of and create a second object of it, with a cron schedule, a format, an owner and a retention the definition accepts. |
 | `k8s/gateway/backend-not-permitted` | fix | intermediate | 15m | A route in one namespace sends to a Service in another, and every request through the edge fails. The owner of the Service has to grant the reference, for that one Service and no other. |
 | `k8s/gateway/canary-by-weight` | task | intermediate | 12m | Rewrite one HTTPRoute so that requests with a header always reach the canary and all others are split nine to one, without touching Gateway, Services or Deployments. |
 | `k8s/gateway/expose-the-api` | task | intermediate | 12m | Publish a Service through the cluster's Gateway API controller: a Gateway with an HTTP listener and an HTTPRoute for one host. Any other host must get 404. |
 | `k8s/gateway/https-listener` | task | intermediate | 12m | The caller moved to https and nothing listens on 443. Add an HTTPS listener to the existing Gateway that terminates TLS with the issued certificate; the caller verifies it against the CA. |
+| `k8s/gateway/paths-and-headers` | task | advanced | 15m | One HTTPRoute for two Services behind one host: `/api` to one with a request header set, `GET /archive` to the other and no other method, both with the prefix stripped, and nothing else answered. |
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
+| `k8s/networking/node-port-for-the-partner` | task | beginner | 8m | A partner reaches the nodes and nothing inside the cluster. Give phoenix-api a second Service of type NodePort on node port 30080 and leave the one inside the cluster as it is; a probe calls the node's address. |
 | `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
@@ -117,8 +122,10 @@ minutes to start.
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
+| `k8s/storage/volume-by-hand` | task | intermediate | 12m | An archive lies on the node's disk. Make a PersistentVolume for it by hand (hostPath, ReadOnlyMany, Retain, class `manual`), a claim bound to that volume and no other, and mount it read-only; the pod must show the node's INDEX. |
 | `k8s/tls/stale-bundle` | fix | intermediate | 25m | The root CA is being rotated: the gateway chains to the new root, the archive to the old. The reporter's bundle ConfigMap has one root, and the reporter mounts it in a way that never sees updates. Fix the trust and the mount; the servers are not to be touched. |
 | `k8s/upgrades/removed-api-versions` | task | intermediate | 12m | Release manifests from an old cluster use three API versions that are gone. Bring the CronJob, the PodDisruptionBudget and the Ingress in under served versions, meaning what they meant, with the ingress class moved out of its annotation. |
+| `k8s/workloads/agent-on-every-node` | task | intermediate | 12m | Three nodes, and an agent rolled out as a Deployment with one replica. Replace it with a DaemonSet of the same pod template that runs once on every node, the tainted control plane included, without touching the taint. |
 | `k8s/workloads/audit-every-minute` | task | intermediate | 12m | Create a CronJob that records once a minute which pod answers, never overlaps, is cut off after 20 seconds, never retries and keeps two successful runs and one failed. Graded on a run that completed. |
 | `k8s/workloads/blue-to-green` | task | intermediate | 12m | Bring up a green Deployment beside blue and switch the Service to it in place. Blue keeps running untouched, and the caller must not miss a call. |
 | `k8s/workloads/canary-by-replicas` | task | intermediate | 12m | Give a canary about a fifth of a Service's traffic with core objects only: a second Deployment the existing Service selects, whose selector cannot claim the stable pods. Service and stable Deployment stay untouched. |
@@ -164,10 +171,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          91         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          81         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  32         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  28         0          5/5      0%         Certified Kubernetes Application Developer
+cka   hands-on         120m  37         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  31         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  10         0          5/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  16         0          4/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  18         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

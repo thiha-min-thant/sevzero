@@ -22,7 +22,7 @@ kubectl -n "$NS" rollout status deploy/phoenix-reporter --timeout=120s >/dev/nul
 
 for _ in $(seq 1 30); do
   recent=$(kubectl -n "$NS" logs deploy/phoenix-reporter --tail=4 2>/dev/null || true)
-  if printf '%s\n' "$recent" | grep -q 'phoenix-gateway ok' && printf '%s\n' "$recent" | grep -q 'phoenix-archive ok'; then
+  if printf '%s\n' "$recent" | grep 'phoenix-gateway ok' >/dev/null && printf '%s\n' "$recent" | grep 'phoenix-archive ok' >/dev/null; then
     exit 0
   fi
   sleep 3

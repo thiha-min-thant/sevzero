@@ -37,7 +37,7 @@ EOF
 kubectl -n "$NS" wait --for=condition=Programmed gateway/phoenix-edge --timeout=120s
 
 for _ in $(seq 1 15); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep -q 'api=ok(phoenix-api-.*) other=404'; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-web --tail=1 2>/dev/null | grep 'api=ok(phoenix-api-.*) other=404' >/dev/null; then
     exit 0
   fi
   sleep 3

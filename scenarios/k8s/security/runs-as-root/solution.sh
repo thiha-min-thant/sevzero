@@ -28,7 +28,7 @@ kubectl --request-timeout=60s -n "$NS" patch deploy phoenix-reporter --type=stra
 kubectl -n "$NS" rollout status deploy/phoenix-reporter --timeout=120s
 
 for _ in $(seq 1 20); do
-  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-reporter --tail=1 2>/dev/null | grep -q 'heartbeat written as uid 10001'; then
+  if kubectl --request-timeout=20s -n "$NS" logs deploy/phoenix-reporter --tail=1 2>/dev/null | grep 'heartbeat written as uid 10001' >/dev/null; then
     exit 0
   fi
   sleep 3

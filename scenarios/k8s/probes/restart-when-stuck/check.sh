@@ -98,7 +98,7 @@ $pods
 EOT
     if [ "${restarts:-0}" -eq 0 ]; then
       say_fail "the kubelet has not restarted $pod yet. Its worker gets stuck about 35 seconds after the pod starts and the probe needs 15 more to act: check again in a minute"
-    elif ! k -n "$NS" logs "$pod" -c importer --previous 2>/dev/null | grep -q 'worker stuck'; then
+    elif ! k -n "$NS" logs "$pod" -c importer --previous 2>/dev/null | grep 'worker stuck' >/dev/null; then
       say_fail "$pod was restarted ${restarts} times, and the run before this one had not got stuck: the probes restart an importer that is loading or working"
     else
       # The restarted container loads for about 15 seconds before its

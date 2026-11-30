@@ -9,7 +9,7 @@ NS=__NS__
 # TODO: the fix (kubectl patch/delete/apply with explicit --timeout).
 
 for _ in $(seq 1 30); do
-  if kubectl -n "$NS" logs deploy/__APP__-client --tail=1 2>/dev/null | grep -q 'ok: __APP__ answered'; then
+  if kubectl -n "$NS" logs deploy/__APP__-client --tail=1 2>/dev/null | grep 'ok: __APP__ answered' >/dev/null; then
     exit 0
   fi
   sleep 3

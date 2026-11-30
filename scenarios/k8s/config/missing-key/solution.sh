@@ -9,7 +9,7 @@ kubectl -n ledger patch deploy phoenix-api --type=json \
 kubectl -n ledger rollout status deploy/phoenix-api --timeout=120s
 
 for _ in $(seq 1 20); do
-  if kubectl -n ledger logs deploy/phoenix-api --tail=1 2>/dev/null | grep -q 'LOG_LEVEL=info'; then
+  if kubectl -n ledger logs deploy/phoenix-api --tail=1 2>/dev/null | grep 'LOG_LEVEL=info' >/dev/null; then
     exit 0
   fi
   sleep 3

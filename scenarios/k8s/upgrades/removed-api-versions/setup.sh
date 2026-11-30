@@ -37,5 +37,5 @@ kubectl -n "$NS" rollout status deploy/phoenix-api --timeout="$(budget 150)s" >/
 # changes nothing; the manifest comes from the pipe, not from this script's
 # standard input.
 refused=$(k -n "$NS" get configmap phoenix-release -o jsonpath='{.data.release\.yaml}' | kubectl --request-timeout=60s apply --dry-run=server -f - 2>&1 || true)
-printf '%s\n' "$refused" | grep -q 'no matches for kind' || die "the cluster did not refuse the stored release: $refused"
+printf '%s\n' "$refused" | grep 'no matches for kind' >/dev/null || die "the cluster did not refuse the stored release: $refused"
 mark "the stored release is refused: three API versions are gone"

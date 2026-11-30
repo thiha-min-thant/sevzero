@@ -9,6 +9,8 @@
 #     object is not the deployed one)
 #   - switching before green is ready, or to a green without the probe
 #   - a green whose selector also matches blue's pods
+#   - deleting phoenix-web's pod to start its log afresh
+#   - waiting for failed calls to scroll away (the caller's whole log is read)
 set -uo pipefail
 
 : "${KUBECONFIG:?KUBECONFIG must be set}"
@@ -47,9 +49,58 @@ from_manifest() {
   kubectl create --dry-run=client -f "$1" -o jsonpath="$2" 2>/dev/null
 }
 
+# sha256_of TEXT: the hex digest, with whichever tool the host has.
+sha256_of() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s' "$1" | sha256sum)
+  else
+    digest=$(printf '%s' "$1" | shasum -a 256)
+  fi
+  printf '%s' "${digest%% *}"
+}
+# caller_pod: the name of phoenix-web's pod, if it is the one setup recorded
+# (a hash of its UID with the nonce, on the namespace), is not being deleted
+# and its container has never restarted. Only that pod's log is the record
+# of every call since the scenario started; a replacement's log starts
+# clean. Prints nothing otherwise.
+caller_pod() {
+  local lines mark uid deleted restarts name
+  lines=$(k -n "$NS" get pods -l app=phoenix-web -o jsonpath='{range .items[*]}{.metadata.uid}{"|"}{.metadata.deletionTimestamp}{"|"}{.status.containerStatuses[0].restartCount}{"|"}{.metadata.name}{"\n"}{end}' 2>/dev/null)
+  mark=$(k get namespace "$NS" -o jsonpath='{.metadata.annotations.ledger\.internal/caller}' 2>/dev/null)
+  while IFS='|' read -r uid deleted restarts name; do
+    if [ -n "$uid" ] && [ -n "$mark" ] && [ -z "$deleted" ] && [ "$restarts" = "0" ] \
+      && [ "$(sha256_of "$SEV_NONCE:$uid")" = "$mark" ]; then
+      printf '%s' "$name"
+      return
+    fi
+  done <<EOT
+$lines
+EOT
+}
+# missed_calls POD WHAT: one FAIL line if the pod's log, read whole, holds a
+# failed call. The log starts with the caller's first answer and nothing in
+# it is forgiven with time, so this is every call since the scenario started.
+missed_calls() {
+  local record missed
+  record=$(k -n "$NS" logs "$1" 2>/dev/null)
+  if [ -z "$record" ]; then
+    say_fail "could not read phoenix-web's log (kubectl -n $NS logs $1); run the check again"
+    return
+  fi
+  missed=$(printf '%s\n' "$record" | grep 'unreachable')
+  if [ -n "$missed" ]; then
+    say_fail "phoenix-web logged $(printf '%s\n' "$missed" | grep -c .) failed calls since the scenario started, from $(printf '%s\n' "$missed" | sed -n '1p' | cut -d' ' -f1) to $(printf '%s\n' "$missed" | tail -n 1 | cut -d' ' -f1): $2. Its log is the record and keeps them: stop the scenario and start it again to do it without a gap"
+  fi
+}
+
 C='{.spec.template.spec.containers[0]'
 
 untouched phoenix-web "$NS" 1
+CALLER=$(caller_pod)
+if [ -z "$CALLER" ]; then
+  say_fail "phoenix-web's pod is not the one that has been calling since the scenario started (deleted, or its container restarted), so its log no longer covers your change. phoenix-web was not to be touched: stop the scenario and start it again"
+fi
 untouched phoenix-api-blue "$NS" 2
 blue_ready=$(k -n "$NS" get deploy phoenix-api-blue -o jsonpath='{.status.availableReplicas}' 2>/dev/null)
 if [ "${blue_ready:-0}" != "2" ]; then
@@ -112,23 +163,27 @@ else
   fi
 fi
 
-# It behaves: green answers, and the caller did not miss a call.
+# It behaves: green answers every call now. Whether a call was missed on
+# the way is the record's verdict, below.
 if [ "$fail" -eq 0 ]; then
   ok=0
   recent=""
   for _ in 1 2 3 4 5; do
-    recent=$(k -n "$NS" logs deploy/phoenix-web --tail=150 2>/dev/null)
-    greens=$(printf '%s\n' "$recent" | tail -n 5 | grep -c 'ok: answered by phoenix-api-green-')
+    recent=$(k -n "$NS" logs "$CALLER" --tail=5 2>/dev/null)
+    greens=$(printf '%s\n' "$recent" | grep -c 'ok: answered by phoenix-api-green-')
     if [ "$greens" -eq 5 ]; then ok=1; break; fi
     sleep 3
   done
   if [ "$ok" -ne 1 ]; then
     say_fail "phoenix-web's last five calls were not all answered by green: $(printf '%s\n' "$recent" | tail -n 1 | cut -d' ' -f2-)"
   fi
-  failed=$(printf '%s\n' "$recent" | grep -c 'unreachable')
-  if [ "$failed" -gt 0 ]; then
-    say_fail "phoenix-web logged $failed failed calls among its last 150: the switch took the service down. Those lines leave the window in about three minutes"
-  fi
+fi
+
+# The record, read last so that nothing logged while this check was waiting
+# is passed over, and read even when something above failed: a missed call
+# cannot be put right, so the trainee hears of it at once.
+if [ -n "$CALLER" ]; then
+  missed_calls "$CALLER" "the switch took the service down"
 fi
 
 if [ "$fail" -ne 0 ]; then

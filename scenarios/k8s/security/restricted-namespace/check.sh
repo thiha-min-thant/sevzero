@@ -127,7 +127,7 @@ if [ "$fail" -eq 0 ]; then
       say_fail "$d is not fully rolled out; if its new pods are refused, the ReplicaSet says why: kubectl -n $NS describe rs -l app=$d"
     fi
   done
-  if ! k -n "$NS" logs deploy/wren-agent --tail=1 2>/dev/null | grep -q 'wren-agent: inventory sent'; then
+  if ! k -n "$NS" logs deploy/wren-agent --tail=1 2>/dev/null | grep 'wren-agent: inventory sent' >/dev/null; then
     say_fail "wren-agent is not reporting"
   fi
 fi

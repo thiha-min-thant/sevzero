@@ -60,7 +60,7 @@ if [ -z "$newest" ]; then
 fi
 killed=0
 for _ in $(seq 1 12); do
-  if k -n gameday logs "$newest" --since=60s 2>/dev/null | grep 'terminating pod' | grep -Eq ' namespace=gameday( |$)'; then
+  if k -n gameday logs "$newest" --since=60s 2>/dev/null | grep 'terminating pod' | grep -E ' namespace=gameday( |$)' >/dev/null; then
     killed=1
     break
   fi

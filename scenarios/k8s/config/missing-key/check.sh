@@ -30,14 +30,14 @@ fi
 ready=""
 for _ in $(seq 1 10); do
   ready=$(kubectl -n "$NS" get pods -l app=phoenix-api -o jsonpath='{.items[*].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
-  if printf '%s' "$ready" | grep -q True; then
+  if printf '%s' "$ready" | grep True >/dev/null; then
     break
   fi
   sleep 2
 done
-if ! printf '%s' "$ready" | grep -q True; then
+if ! printf '%s' "$ready" | grep True >/dev/null; then
   say_fail "the phoenix-api pod is still not running"
-elif ! kubectl -n "$NS" logs deploy/phoenix-api --tail=1 2>/dev/null | grep -q 'LOG_LEVEL=info'; then
+elif ! kubectl -n "$NS" logs deploy/phoenix-api --tail=1 2>/dev/null | grep 'LOG_LEVEL=info' >/dev/null; then
   say_fail "LOG_LEVEL inside the container is not the ConfigMap's value"
 fi
 

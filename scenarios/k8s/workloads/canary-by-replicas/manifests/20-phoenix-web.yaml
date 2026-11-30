@@ -28,8 +28,12 @@ spec:
             - /bin/sh
             - -c
             - |
+              url=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
+              # Quiet until phoenix-api answers for the first time; every
+              # call from then on is logged.
+              until [ -n "$(curl -s --max-time 3 "$url")" ]; do sleep 1; done
               while true; do
-                host=$(curl -s --max-time 3 http://phoenix-api.ledger.svc.cluster.local:8080/hostname)
+                host=$(curl -s --max-time 3 "$url")
                 rc=$?
                 if [ "$rc" = "0" ] && [ -n "$host" ]; then
                   echo "$(date -u +%FT%TZ) ok: answered by $host"

@@ -98,7 +98,7 @@ api_pid=""
 api_age=""
 for p in $(pgrep -f phoenix-api); do
   [ -r "/proc/$p/environ" ] || continue
-  { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -qx "LEDGER_INSTANCE=$SEV_NONCE" || continue
+  { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -x "LEDGER_INSTANCE=$SEV_NONCE" >/dev/null || continue
   started=$(start_ticks "$p") || continue
   age=$(( (started - init_start) / tck ))
   if [ -z "$api_age" ] || [ "$age" -lt "$api_age" ]; then
