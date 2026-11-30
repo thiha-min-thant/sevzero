@@ -327,6 +327,17 @@ questions:
     answer: 2
     explanation: In order to be authorized by the Node authorizer, kubelets must use a credential that identifies them as being in the system:nodes group, with a username of system:node:<nodeName>.
     reference: https://kubernetes.io/docs/reference/access-authn-authz/node/
+  - id: kcsa-components-etcd-peer-tls
+    domain: kubernetes-cluster-component-security
+    question: Which etcd flags secure the communication between the members of an etcd cluster?
+    options:
+      - "--peer-key-file and --peer-cert-file, with HTTPS as the URL scheme"
+      - "--listen-metrics-urls and --listen-client-urls"
+      - "--auto-tls alone, which also authenticates the members to each other"
+      - "--client-cert-auth and --trusted-ca-file"
+    answer: 1
+    explanation: To configure etcd with secure peer communication, specify the flags --peer-key-file and --peer-cert-file, and use HTTPS as the URL schema. --client-cert-auth and --trusted-ca-file are for the communication with clients.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -615,6 +626,39 @@ questions:
     answer: 2
     explanation: "Preventing changes to the data of an existing Secret protects you from accidental (or unwanted) updates that could cause application outages and, in clusters that use Secrets extensively, significantly reduces load on kube-apiserver: the kubelet does not need to maintain a watch on Secrets that are marked as immutable."
     reference: https://kubernetes.io/docs/concepts/configuration/secret/
+  - id: kcsa-fundamentals-psa-warn
+    domain: kubernetes-security-fundamentals
+    question: A namespace is labelled pod-security.kubernetes.io/warn=restricted and has no enforce label. What happens to a Pod that violates the Restricted standard?
+    options:
+      - It is rejected
+      - It is created, and the user who created it gets a warning
+      - It is created, and nothing is reported anywhere
+      - It is created and deleted again by the Pod Security admission controller
+    answer: 2
+    explanation: In the warn mode, policy violations trigger a user-facing warning, but are otherwise allowed. Only the enforce mode causes the Pod to be rejected; audit adds an audit annotation to the event recorded in the audit log.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - id: kcsa-fundamentals-view-role-secrets
+    domain: kubernetes-security-fundamentals
+    question: The default ClusterRole view gives read-only access to most objects in a namespace. Why does it not allow viewing Secrets?
+    options:
+      - Because Secrets are cluster-scoped and cannot be granted per namespace
+      - Because Secrets can only be read by the kubelet
+      - Because reading Secrets gives access to ServiceAccount credentials in the namespace, which would allow API access as any ServiceAccount there
+      - Because the view role is meant for nodes, not for people
+    answer: 3
+    explanation: The view role does not allow viewing Secrets, since reading the contents of Secrets enables access to ServiceAccount credentials in the namespace, which would allow API access as any ServiceAccount in the namespace (a form of privilege escalation).
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-fundamentals-serviceaccount-default-permissions
+    domain: kubernetes-security-fundamentals
+    question: Which permissions do the default RBAC policies give to a ServiceAccount in an application namespace?
+    options:
+      - Read access to everything in its own namespace
+      - The same as the ClusterRole edit, limited to its namespace
+      - Read access to the Secrets it mounts and to nothing else
+      - None beyond what the API discovery roles give
+    answer: 4
+    explanation: Default RBAC policies grant scoped permissions to control-plane components, nodes, and controllers, but grant no permissions to service accounts outside the kube-system namespace, beyond the permissions given by API discovery roles. Roles are granted to particular ServiceAccounts as needed.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -793,6 +837,28 @@ questions:
     answer: 4
     explanation: Under the Restricted policy, containers must drop ALL capabilities, and are only permitted to add back the NET_BIND_SERVICE capability.
     reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - id: kcsa-threat-system-masters
+    domain: kubernetes-threat-model
+    question: Why do the RBAC good practices advise against adding users to the group system:masters?
+    options:
+      - Because its members bypass all RBAC rights checks and always have unrestricted superuser access, which cannot be revoked by removing bindings
+      - Because its members can read Secrets but cannot be audited
+      - Because the group is removed whenever the cluster is upgraded
+      - Because the group is reserved for kubelets
+    answer: 1
+    explanation: Any user who is a member of system:masters bypasses all RBAC rights checks and will always have unrestricted superuser access, which cannot be revoked by removing RoleBindings or ClusterRoleBindings. If the cluster uses an authorization webhook, membership of the group bypasses that webhook as well.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-wildcard-permissions
+    domain: kubernetes-threat-model
+    question: A ClusterRole grants the verb * on the resource *. Beyond everything that exists in the cluster today, what does it also grant?
+    options:
+      - Root access to every node
+      - Rights to all object types that are created in the future, since Kubernetes is an extensible system
+      - The right to change the cluster's certificate authority
+      - "Nothing more: wildcards are expanded once, when the role is created"
+    answer: 2
+    explanation: Avoid providing wildcard permissions when possible, especially to all resources. As Kubernetes is an extensible system, providing wildcard access gives rights not just to all object types that currently exist in the cluster, but also to all object types which are created in the future.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -938,6 +1004,17 @@ questions:
     answer: 1
     explanation: The KMS encryption provider uses an envelope encryption scheme to encrypt data in etcd. The data is encrypted using a data encryption key (DEK). The DEKs are encrypted with a key encryption key (KEK) that is stored and managed in a remote KMS.
     reference: https://kubernetes.io/docs/tasks/administer-cluster/kms-provider/
+  - id: kcsa-platform-podsecuritypolicy-removed
+    domain: platform-security
+    question: A hardening guide tells you to write a PodSecurityPolicy. What is the state of that feature?
+    options:
+      - It is the recommended way to enforce the Pod Security Standards
+      - It is in beta and switched off by default
+      - It was deprecated in Kubernetes v1.21 and removed in v1.25; Pod Security Admission or a third-party admission plugin takes its place
+      - It was merged into NetworkPolicy
+    answer: 3
+    explanation: PodSecurityPolicy was deprecated in Kubernetes v1.21, and removed from Kubernetes in v1.25. Instead of using PodSecurityPolicy, you can enforce similar restrictions on Pods using Pod Security Admission, a 3rd party admission plugin, or both.
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-policy/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks

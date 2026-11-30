@@ -490,6 +490,28 @@ questions:
     answer: 2
     explanation: A Pod is granted a term to terminate gracefully, which defaults to 30 seconds.
     reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-fundamentals-names-per-namespace
+    domain: kubernetes-fundamentals
+    question: Two teams each want a Deployment named web in the same cluster. What makes that possible?
+    options:
+      - "Putting them into different namespaces: names of resources need to be unique within a namespace, not across namespaces"
+      - Giving the two Deployments different labels
+      - Giving the two Deployments different API versions
+      - "Nothing: a Deployment name is unique in the whole cluster"
+    answer: 1
+    explanation: Namespaces provide a scope for names. Names of resources need to be unique within a namespace, but not across namespaces. That scoping applies to namespaced objects such as Deployments and Services, not to cluster-wide objects such as Nodes or PersistentVolumes.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+  - id: kcna-fundamentals-uid
+    domain: kubernetes-fundamentals
+    question: Besides its name, every Kubernetes object has a second identifier that the system generates. Over what is that UID unique?
+    options:
+      - Over the object's namespace only
+      - Over the whole cluster
+      - Over the objects of the same kind only
+      - Over the node that stores the object
+    answer: 2
+    explanation: Every Kubernetes object has a name that is unique for that type of resource, and also a UID that is unique across your whole cluster.
+    reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -811,6 +833,39 @@ questions:
     answer: 1
     explanation: After an initial crash Kubernetes applies an exponential backoff delay for subsequent restarts. CrashLoopBackOff indicates that the backoff delay mechanism is currently in effect for a container that is in a crash loop, failing and restarting repeatedly.
     reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - id: kcna-orchestration-ingress-frozen
+    domain: container-orchestration
+    question: What does the Kubernetes documentation say about where the Ingress API is going?
+    options:
+      - It will be removed in the next minor release
+      - It is in beta and may still change incompatibly
+      - "It has been frozen: it stays generally available, and the project recommends using Gateway instead"
+      - It has replaced the Gateway API
+    answer: 3
+    explanation: "The Kubernetes project recommends using Gateway instead of Ingress. The Ingress API has been frozen: it is generally available and subject to the stability guarantees for generally available APIs."
+    reference: https://kubernetes.io/docs/concepts/services-networking/ingress/
+  - id: kcna-orchestration-readwriteoncepod
+    domain: container-orchestration
+    question: A volume must be readable and writable by exactly one Pod in the whole cluster. Which access mode says that?
+    options:
+      - ReadWriteOnce
+      - ReadWriteMany
+      - ReadOnlyMany
+      - ReadWriteOncePod
+    answer: 4
+    explanation: With ReadWriteOncePod the volume can be mounted as read-write by a single Pod; use it to ensure that only one pod across the whole cluster can read that PVC or write to it. ReadWriteOnce still allows several Pods that run on the same node.
+    reference: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - id: kcna-orchestration-configmap-updates
+    domain: container-orchestration
+    question: A ConfigMap is changed. Which Pods that use it see the new values without being restarted?
+    options:
+      - Those that mount it as a volume, though not through a subPath mount; the kubelet updates the projected keys eventually
+      - Those that read it through environment variables
+      - Those that mount single keys of it with subPath
+      - "None: a ConfigMap cannot be changed once a Pod uses it"
+    answer: 1
+    explanation: When a ConfigMap currently consumed in a volume is updated, projected keys are eventually updated as well. ConfigMaps consumed as environment variables are not updated automatically and require a pod restart, and a container using a ConfigMap as a subPath volume mount will not receive ConfigMap updates.
+    reference: https://kubernetes.io/docs/concepts/configuration/configmap/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -1011,6 +1066,17 @@ questions:
     answer: 3
     explanation: "A common set of labels allows tools to work interoperably, describing objects in a common manner that all tools can understand. Shared labels and annotations share a common prefix: app.kubernetes.io, as in app.kubernetes.io/name and app.kubernetes.io/instance."
     reference: https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/
+  - id: kcna-delivery-rollout-history
+    domain: cloud-native-application-delivery
+    question: Which command lists the revisions of a Deployment that it can be rolled back to?
+    options:
+      - kubectl get deployment <name> --revisions
+      - kubectl rollout history deployment/<name>
+      - kubectl describe replicasets --history
+      - kubectl rollout status deployment/<name>
+    answer: 2
+    explanation: kubectl rollout history deployment/<name> shows the rollout history of a Deployment, one line per revision. By default all of that history is kept, so that you can roll back at any time.
+    reference: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -1143,4 +1209,15 @@ questions:
       - As a control loop in kube-controller-manager that runs intermittently, by default every 15 seconds
     answer: 4
     explanation: Kubernetes implements horizontal pod autoscaling as a control loop that runs intermittently; it is not a continuous process. The interval is set by the --horizontal-pod-autoscaler-sync-period parameter to the kube-controller-manager, and the default interval is 15 seconds.
+    reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+  - id: kcna-architecture-hpa-needs-requests
+    domain: cloud-native-architecture
+    question: A HorizontalPodAutoscaler targets 60% CPU utilization, and a container of the Pods has no CPU request. What follows?
+    options:
+      - The autoscaler uses the container's CPU limit instead
+      - The autoscaler assumes a request of one CPU
+      - CPU utilization for the Pod is not defined, and the autoscaler takes no action for that metric
+      - The API server refuses to create the HorizontalPodAutoscaler
+    answer: 3
+    explanation: For a utilization target the controller computes usage as a percentage of the resource request of the containers. If some of the Pod's containers do not have the relevant resource request set, CPU utilization for the Pod will not be defined and the autoscaler will not take any action for that metric.
     reference: https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/

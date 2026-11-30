@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Sixty-four scenarios across twenty-four topics, each an original incident or
+Sixty-eight scenarios across twenty-six topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,13 +60,15 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Twenty-six scenarios are build tasks (`task`). Nothing is broken: the brief
+Twenty-nine scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
-sidecar, a DaemonSet, probes, a Service, a NodePort, a PersistentVolume
+sidecar, a DaemonSet, a node drained for maintenance, probes, a Service, a
+NodePort, a traffic policy, a PersistentVolume
 made by hand, a PersistentVolumeClaim, a custom resource, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a Pod
-Security policy, a NetworkPolicy, a Gateway with its routes, a weighted
+Security policy, an admission policy for image registries, a
+NetworkPolicy, a Gateway with its routes, a weighted
 split, an HTTPS listener, path and method matches with filters, an
 HTTP-aware Cilium policy, manifests moved off
 removed API versions),
@@ -110,6 +112,7 @@ minutes to start.
 | `k8s/networking/node-port-for-the-partner` | task | beginner | 8m | A partner reaches the nodes and nothing inside the cluster. Give phoenix-api a second Service of type NodePort on node port 30080 and leave the one inside the cluster as it is; a probe calls the node's address. |
 | `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
+| `k8s/networking/stay-on-the-node` | task | intermediate | 10m | An agent and a collector on each of three nodes, and a Service that spreads every collector's calls over all the agents. Change the Service so that a call stays on its node; every collector's log has to show its own node's agent. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/probes/restart-when-stuck` | task | intermediate | 12m | An importer loads slowly and its worker gets stuck once per pod. Write a startup and a liveness probe so that the kubelet restarts it when it is stuck and never while it loads. Graded on the restart that follows. |
@@ -118,11 +121,14 @@ minutes to start.
 | `k8s/rbac/wrong-target` | fix | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `phoenix-api` pods too. Scope the tool and its permissions; it must keep running. |
 | `k8s/resources/oom-every-minute` | fix | intermediate | 25m | `phoenix-api` is OOMKilled about once a minute while its own process is tiny and the limit is what it always was. A Chaos Mesh `Schedule` spawns a memory `StressChaos` with the stressor exempt from the OOM killer. Remove it; raising the limit hides it. |
 | `k8s/resources/over-quota` | fix | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
+| `k8s/scheduling/drain-for-maintenance` | task | intermediate | 12m | Take one of two workers out of service: closed to new Pods and empty but for DaemonSet pods, past a PodDisruptionBudget and a pod with an emptyDir, while a caller on the control plane must not miss a call. |
+| `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | A pod is Pending on three nodes with room to spare: the node it asks for is reserved with a taint it does not tolerate. Repaired in the pod template; removing the taint, relabelling nodes or dropping the affinity does not pass. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
 | `k8s/storage/volume-by-hand` | task | intermediate | 12m | An archive lies on the node's disk. Make a PersistentVolume for it by hand (hostPath, ReadOnlyMany, Retain, class `manual`), a claim bound to that volume and no other, and mount it read-only; the pod must show the node's INDEX. |
+| `k8s/supply-chain/only-known-registries` | task | advanced | 15m | Make the API server refuse Pods in one namespace whose images, init containers included, do not come from two registries, with a ValidatingAdmissionPolicy and its binding. Graded by asking the API server what it would admit. |
 | `k8s/tls/stale-bundle` | fix | intermediate | 25m | The root CA is being rotated: the gateway chains to the new root, the archive to the old. The reporter's bundle ConfigMap has one root, and the reporter mounts it in a way that never sees updates. Fix the trust and the mount; the servers are not to be touched. |
 | `k8s/upgrades/removed-api-versions` | task | intermediate | 12m | Release manifests from an old cluster use three API versions that are gone. Bring the CronJob, the PodDisruptionBudget and the Ingress in under served versions, meaning what they meant, with the ingress class moved out of its annotation. |
 | `k8s/workloads/agent-on-every-node` | task | intermediate | 12m | Three nodes, and an agent rolled out as a Deployment with one replica. Replace it with a DaemonSet of the same pod template that runs once on every node, the tainted control plane included, without touching the taint. |
@@ -171,10 +177,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          103        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          90         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  37         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  40         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  31         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  10         0          5/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  18         0          4/5      0%         Certified Kubernetes Network Engineer
+cks   hands-on         120m  11         0          6/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  19         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
