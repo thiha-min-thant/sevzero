@@ -233,8 +233,9 @@ else
 fi
 
 # phoenix-web must still get answers through the Service (collateral intact).
-if ! k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null | grep -q ' ok$'; then
-  say_fail "phoenix-web has not logged an ok call to phoenix-api in its last 5 lines"
+recent=$(k -n "$APP_NS" logs deploy/phoenix-web --tail=5 2>/dev/null)
+if ! printf '%s\n' "$recent" | grep -q ' ok$'; then
+  say_fail "phoenix-web has not logged an ok call to phoenix-api in its last 5 lines (latest: $(printf '%s\n' "$recent" | tail -n 1))"
 fi
 
 if [ "$fail" -ne 0 ]; then

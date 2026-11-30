@@ -1,0 +1,17 @@
+# The two health commands the importer ships. In a real image they would be
+# files in the image; a ConfigMap puts them there without building one.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: phoenix-importer-bin
+  namespace: ledger
+data:
+  started: |
+    #!/bin/sh
+    # Exits 0 once the importer has loaded the ledger.
+    test -f /run/phoenix/started
+  alive: |
+    #!/bin/sh
+    # Exits 0 while the worker's last heartbeat is younger than six seconds.
+    last=$(cat /run/phoenix/heartbeat 2>/dev/null || echo 0)
+    test $(( $(date +%s) - last )) -lt 6

@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/config/key-as-a-file
+title: A key as a file, and only that key
+description: |
+  phoenix-signer in namespace ledger signs with the key in
+  /etc/phoenix/keys/signing.key and has none: it logs that it refuses to
+  sign. The key is in the Secret phoenix-signing in ledger, under
+  signing.key. The same Secret also holds staging.key, which this
+  workload has no business seeing.
+
+  Mount the Secret in the Deployment's pod at /etc/phoenix/keys so that
+
+  - signing.key is the only file there;
+  - others cannot read it: the container must see the file with mode 440
+    (the pod's fsGroup already lets its user read it through the group);
+  - nothing of the Secret is passed in environment variables.
+
+  The Secret is not to be changed. The Deployment is edited in place; its
+  image and command stay as they are.
+track: k8s
+topic: config
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl explain pod.spec.volumes.secret: secretName, items and defaultMode. Without items every key of the Secret becomes a file; without defaultMode the files are 0644."
+  - "items with key signing.key and path signing.key projects that one key. A mode in a manifest is octal in YAML (0440) and decimal in JSON (288). kubectl -n ledger logs deploy/phoenix-signer shows what the container sees."
+  - "volumes: a secret volume (secretName phoenix-signing, defaultMode 0440, the one item); volumeMounts: that volume at /etc/phoenix/keys, readOnly. Then kubectl -n ledger rollout status deploy/phoenix-signer."
+exams:
+  - ckad/application-environment-configuration-and-security
+  - cka/workloads-and-scheduling
+  - cks/minimize-microservice-vulnerabilities

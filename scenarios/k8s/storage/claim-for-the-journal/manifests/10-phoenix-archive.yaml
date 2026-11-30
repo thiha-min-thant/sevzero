@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-archive
+  namespace: ledger
+  labels:
+    app: phoenix-archive
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-archive
+  template:
+    metadata:
+      labels:
+        app: phoenix-archive
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: archive
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              journal=/var/lib/ledger/archive/journal.log
+              before=0
+              if [ -f "$journal" ]; then before=$(wc -l < "$journal" | tr -d ' '); fi
+              echo "$(date -u +%FT%TZ) start: the journal has $before lines from before this start"
+              while true; do
+                echo "$(date -u +%FT%TZ) entry" >> "$journal"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: archive
+              mountPath: /var/lib/ledger/archive
+      volumes:
+        - name: archive
+          emptyDir: {}

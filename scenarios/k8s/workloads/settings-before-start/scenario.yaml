@@ -1,0 +1,28 @@
+spec_version: 1
+id: k8s/workloads/settings-before-start
+title: Settings that must exist before the start
+description: |
+  phoenix-api in namespace ledger reads /etc/phoenix/settings.conf once,
+  when it starts. The file does not exist, so it logs that it runs with
+  defaults. The settings are not to be baked into the image.
+
+  Give the Deployment's pod an init container named render-settings that
+  uses the image the pod already runs and writes the single line
+  mode=ledger to /etc/phoenix/settings.conf, on a volume that the api
+  container sees at /etc/phoenix. The volume belongs to the pod and is
+  empty when the pod starts (an emptyDir). The api container must only be
+  able to read it.
+
+  The api container's image and command stay exactly as they are. The
+  Deployment is edited in place.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl explain pod.spec.initContainers: they run to completion, in order, before the other containers start, and can share volumes with them. kubectl -n ledger logs deploy/phoenix-api shows what the api container found."
+  - "An emptyDir volume, mounted at /etc/phoenix in both containers: writable in the init container, readOnly in api. The init container's command can be sh -c 'echo mode=ledger > /etc/phoenix/settings.conf'."
+  - "Copy the api container's securityContext to the init container. After kubectl -n ledger rollout status deploy/phoenix-api the log should say: settings loaded: mode=ledger."
+exams:
+  - ckad/application-design-and-build

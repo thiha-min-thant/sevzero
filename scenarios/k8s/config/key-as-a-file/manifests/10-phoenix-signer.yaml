@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-signer
+  namespace: ledger
+  labels:
+    app: phoenix-signer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-signer
+  template:
+    metadata:
+      labels:
+        app: phoenix-signer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: signer
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              key=/etc/phoenix/keys/signing.key
+              while true; do
+                if [ -r "$key" ]; then
+                  print=$(sha256sum < "$key" | cut -c1-12)
+                  mode=$(stat -L -c %a "$key")
+                  count=$(ls /etc/phoenix/keys | wc -l | tr -d ' ')
+                  echo "$(date -u +%FT%TZ) signing with key $print (mode $mode, $count file(s) in /etc/phoenix/keys)"
+                elif [ -e "$key" ]; then
+                  echo "$(date -u +%FT%TZ) cannot read $key (mode $(stat -L -c %a "$key")), refusing to sign"
+                else
+                  echo "$(date -u +%FT%TZ) no signing key at $key, refusing to sign"
+                fi
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

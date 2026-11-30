@@ -1,0 +1,34 @@
+spec_version: 1
+id: k8s/upgrades/removed-api-versions
+title: Manifests from an older cluster
+description: |
+  The release manifests of phoenix-api were last applied on a much older
+  cluster. They are kept in the ConfigMap phoenix-release in namespace
+  ledger, under the key release.yaml, and on this cluster kubectl apply
+  refuses all three objects in it: their API versions are no longer
+  served.
+
+  Bring the three objects into the cluster in API versions it serves,
+  meaning what they meant before:
+
+  - the CronJob phoenix-report: same schedule, concurrency policy,
+    history limit, image and command;
+  - the PodDisruptionBudget phoenix-api: at least one phoenix-api pod
+    available;
+  - the Ingress phoenix-api: same host, path and path type, to the
+    Service phoenix-api on port 8080, with its ingress class (nginx) in
+    the field that replaced the annotation.
+
+  phoenix-api and its Service are not to be changed. The cluster has no
+  ingress controller; the Ingress only has to be admitted.
+track: k8s
+topic: upgrades
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger get configmap phoenix-release -o jsonpath='{.data.release\\.yaml}' > release.yaml gets the file. kubectl api-resources shows the group and version each kind is served in today."
+  - "CronJob and PodDisruptionBudget only change their apiVersion (batch/v1, policy/v1). The Ingress changed shape as well: kubectl explain ingress.spec.rules.http.paths.backend, and ingress.spec.ingressClassName."
+  - "networking.k8s.io/v1: backend.service.name and backend.service.port.number replace serviceName and servicePort; spec.ingressClassName: nginx replaces the kubernetes.io/ingress.class annotation, which must go."
+exams:
+  - ckad/application-observability-and-maintenance

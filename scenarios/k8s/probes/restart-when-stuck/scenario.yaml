@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/probes/restart-when-stuck
+title: A worker that gets stuck
+description: |
+  phoenix-importer in namespace ledger takes about 15 seconds to load
+  before it starts importing. It has a known bug: in every new pod the
+  worker gets stuck once, about 20 seconds after loading has finished.
+  The process stays up, does nothing, and nobody notices.
+
+  Until the bug is fixed, have the kubelet restart a stuck importer. The
+  image ships two commands for this, already in the container:
+  /opt/phoenix/bin/started exits 0 once loading has finished, and
+  /opt/phoenix/bin/alive exits 0 while the worker makes progress. Give
+  the container
+
+  - a startup probe that runs started every 5 seconds and allows 12
+    failures (a minute) before the container is restarted;
+  - a liveness probe that runs alive every 5 seconds and restarts the
+    container after 3 failures in a row.
+
+  The grader waits for the proof: a pod that was restarted once, after
+  its worker got stuck and not while it was loading. That takes about a
+  minute from the rollout. Image, command and the two commands' ConfigMap
+  stay as they are; the Deployment is edited in place.
+track: k8s
+topic: probes
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl explain pod.spec.containers.startupProbe: exec.command, periodSeconds, failureThreshold. While a startup probe has not succeeded, the liveness probe does not run at all; that is what protects a slow start."
+  - "Both probes are exec probes with a one-element command. kubectl -n ledger get pods -w shows the restart; kubectl -n ledger describe pod -l app=phoenix-importer shows which probe caused it."
+  - "startupProbe: exec [/opt/phoenix/bin/started], periodSeconds 5, failureThreshold 12. livenessProbe: exec [/opt/phoenix/bin/alive], periodSeconds 5, failureThreshold 3. kubectl -n ledger logs deploy/phoenix-importer --previous ends with: worker stuck."
+exams:
+  - ckad/application-observability-and-maintenance
+  - cka/workloads-and-scheduling

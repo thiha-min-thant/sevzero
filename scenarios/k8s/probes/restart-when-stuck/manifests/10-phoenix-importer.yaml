@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-importer
+  namespace: ledger
+  labels:
+    app: phoenix-importer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-importer
+  template:
+    metadata:
+      labels:
+        app: phoenix-importer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: importer
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              rm -f /run/phoenix/started /run/phoenix/heartbeat
+              echo "$(date -u +%FT%TZ) loading the ledger (about 15 s)"
+              sleep 15
+              touch /run/phoenix/started
+              echo "$(date -u +%FT%TZ) loaded, importing"
+              n=0
+              while true; do
+                n=$((n + 1))
+                # The known bug: once in every pod, on a cold cache, the worker stops
+                # making progress. /run/phoenix belongs to the pod, so a restarted
+                # container finds the mark and carries on.
+                if [ ! -e /run/phoenix/was-stuck ] && [ "$n" -gt 10 ]; then
+                  touch /run/phoenix/was-stuck
+                  echo "$(date -u +%FT%TZ) worker stuck"
+                  while true; do sleep 2; done
+                fi
+                date +%s > /run/phoenix/heartbeat
+                if [ $((n % 5)) -eq 0 ]; then echo "$(date -u +%FT%TZ) importing, batch $n"; fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: run
+              mountPath: /run/phoenix
+            - name: bin
+              mountPath: /opt/phoenix/bin
+              readOnly: true
+      volumes:
+        - name: run
+          emptyDir: {}
+        - name: bin
+          configMap:
+            name: phoenix-importer-bin
+            defaultMode: 0555

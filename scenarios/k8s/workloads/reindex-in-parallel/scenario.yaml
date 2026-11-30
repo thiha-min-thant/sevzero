@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/workloads/reindex-in-parallel
+title: Six runs, two at a time
+description: |
+  The archive in namespace ledger has to be reindexed in six runs, and the
+  node has room for two at a time. Create a Job named phoenix-reindex in
+  ledger that
+
+  - completes six runs in total, two in parallel;
+  - runs, with the image quay.io/curl/curl:8.22.0, the command
+    sh -c 'curl -fsS --max-time 5 http://phoenix-api.ledger.svc.cluster.local:8080/hostname && echo && sleep 4'
+    so that each run logs which pod it worked against;
+  - starts a failed run again as a new pod, at most three times for the
+    whole Job, and never restarts a container in place;
+  - is given up on as a whole after 150 seconds;
+  - is removed with its pods 10 minutes after it has finished.
+
+  The grader passes once all six runs have succeeded, so give the Job the
+  half minute it needs. phoenix-api and phoenix-web are not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger create job phoenix-reindex --image=quay.io/curl/curl:8.22.0 --dry-run=client -o yaml -- sh -c '...' writes the skeleton. kubectl explain job.spec lists the rest."
+  - "completions and parallelism: how many, and how many at once. backoffLimit counts retries, activeDeadlineSeconds bounds the Job, ttlSecondsAfterFinished cleans it up. The pod's restartPolicy decides between a new pod and a restart in place."
+  - "completions 6, parallelism 2, backoffLimit 3, activeDeadlineSeconds 150, ttlSecondsAfterFinished 600, restartPolicy Never. A Job's template cannot be edited afterwards: delete and recreate it if a field is wrong."
+exams:
+  - ckad/application-design-and-build

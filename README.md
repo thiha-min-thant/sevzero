@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Forty-eight scenarios across twenty-one topics, each an original incident or
+Fifty-eight scenarios across twenty-two topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -51,19 +51,23 @@ stress-ng, toxiproxy, libfaketime, libfiu, Chaos Mesh or chaoskube. The
 remaining scenarios are configuration mistakes, which no injector produces.
 The design is in [docs/chaos-engineering.md](docs/chaos-engineering.md).
 
-Three scenarios are capture-the-flag (`ctf`). The flag sits where an
+Four scenarios are capture-the-flag (`ctf`). The flag sits where an
 investigation leads (a deleted file a process still holds open, a loopback
 listener nobody wrote down, a value a container snapshotted before it was
-rotated), differs in every session, and is submitted with
+rotated, a certificate a server still presents and no file holds), differs
+in every session, and is submitted with
 `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Eleven scenarios are build tasks (`task`). Nothing is broken: the brief
-asks for something to be created or changed (a canary, a CronJob, a
-sidecar, a Secret, a hardened pod, a Pod Security policy, a NetworkPolicy,
-a Gateway with its routes, a weighted split, an HTTPS listener, an
-HTTP-aware Cilium policy),
+Twenty-one scenarios are build tasks (`task`). Nothing is broken: the brief
+asks for something to be created or changed (a canary, a blue/green
+switch, a rolling update strategy, a Job, a CronJob, an init container, a
+sidecar, probes, a Service, a PersistentVolumeClaim, a Secret as a value
+and as a file, a ServiceAccount with its rights, a hardened pod, a Pod
+Security policy, a NetworkPolicy, a Gateway with its routes, a weighted
+split, an HTTPS listener, an HTTP-aware Cilium policy, manifests moved off
+removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
@@ -82,6 +86,7 @@ minutes to start.
 
 | Scenario | Type | Level | Time | The incident |
 |---|---|---|---|---|
+| `k8s/config/key-as-a-file` | task | intermediate | 12m | A signer has no key. Mount one key of a Secret as a file, alone in its directory and closed to others, with nothing of the Secret in the environment. Graded on what the container sees. |
 | `k8s/config/missing-key` | fix | beginner | 15m | A container never starts because the Deployment asks the ConfigMap for a key that is not there. |
 | `k8s/config/password-in-the-spec` | task | beginner | 10m | The database password sits in clear text in a Deployment's pod template. Move the same value into a Secret and have the container read it from there; it must not stay in the template or land in a ConfigMap. |
 | `k8s/config/stale-environment` | ctf | intermediate | 20m | The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
@@ -98,20 +103,29 @@ minutes to start.
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
 | `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
+| `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
+| `k8s/probes/restart-when-stuck` | task | intermediate | 12m | An importer loads slowly and its worker gets stuck once per pod. Write a startup and a liveness probe so that the kubelet restarts it when it is stuck and never while it loads. Graded on the restart that follows. |
+| `k8s/rbac/account-for-the-reporter` | task | intermediate | 12m | Two workloads share the default ServiceAccount: the API refuses one, the other holds a token it never uses. Give the first its own account that may read pods and nothing more, and the second no token at all. |
 | `k8s/rbac/forbidden-settings` | fix | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
 | `k8s/rbac/wrong-target` | fix | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `phoenix-api` pods too. Scope the tool and its permissions; it must keep running. |
 | `k8s/resources/oom-every-minute` | fix | intermediate | 25m | `phoenix-api` is OOMKilled about once a minute while its own process is tiny and the limit is what it always was. A Chaos Mesh `Schedule` spawns a memory `StressChaos` with the stressor exempt from the OOM killer. Remove it; raising the limit hides it. |
 | `k8s/resources/over-quota` | fix | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
+| `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
 | `k8s/tls/stale-bundle` | fix | intermediate | 25m | The root CA is being rotated: the gateway chains to the new root, the archive to the old. The reporter's bundle ConfigMap has one root, and the reporter mounts it in a way that never sees updates. Fix the trust and the mount; the servers are not to be touched. |
+| `k8s/upgrades/removed-api-versions` | task | intermediate | 12m | Release manifests from an old cluster use three API versions that are gone. Bring the CronJob, the PodDisruptionBudget and the Ingress in under served versions, meaning what they meant, with the ingress class moved out of its annotation. |
 | `k8s/workloads/audit-every-minute` | task | intermediate | 12m | Create a CronJob that records once a minute which pod answers, never overlaps, is cut off after 20 seconds, never retries and keeps two successful runs and one failed. Graded on a run that completed. |
+| `k8s/workloads/blue-to-green` | task | intermediate | 12m | Bring up a green Deployment beside blue and switch the Service to it in place. Blue keeps running untouched, and the caller must not miss a call. |
 | `k8s/workloads/canary-by-replicas` | task | intermediate | 12m | Give a canary about a fifth of a Service's traffic with core objects only: a second Deployment the existing Service selects, whose selector cannot claim the stable pods. Service and stable Deployment stay untouched. |
 | `k8s/workloads/log-to-stdout` | task | intermediate | 12m | An application logs to a file, so `kubectl logs` shows nothing. Add a sidecar that follows the file on its standard output, with the volume read-only and the same restrictions as the main container. |
+| `k8s/workloads/reindex-in-parallel` | task | intermediate | 12m | Create a Job that completes six runs two at a time, retries as new pods at most three times, is given up on after 150 seconds and is cleaned up ten minutes after it finished. Graded once the six runs have succeeded. |
+| `k8s/workloads/rolling-without-a-dip` | task | intermediate | 12m | A Deployment replaces all four pods at once. Set a rolling strategy that never drops below four available nor exceeds five, make an update under it, and the caller must not log one failed call. |
 | `k8s/workloads/scheduled-pod-kill` | fix | intermediate | 25m | `phoenix-api` pods are replaced every thirty seconds without crashing. A Chaos Mesh `Schedule` in another namespace spawns a `PodChaos` on a cron. |
+| `k8s/workloads/settings-before-start` | task | intermediate | 12m | An application reads a settings file once at start and finds none. Add an init container that writes it to an emptyDir which the main container mounts read-only. |
 | `k8s/workloads/stuck-rollout` | fix | beginner | 10m | A release to an image that cannot be pulled never finished. Return the Deployment to exactly the revision before it, without deleting, pausing or scaling anything. |
 | `linux/config/invisible-character` | fix | beginner | 15m | A worker cannot resolve `localhost`. A settings file edited on a laptop carries invisible characters. |
 | `linux/disk/phantom-space` | fix | intermediate | 20m | Space keeps disappearing but `du` finds nothing: a writer holds a deleted log open. Reclaim it without restarting the writer. |
@@ -125,11 +139,11 @@ minutes to start.
 | `linux/process/gone-but-not-forgotten` | ctf | intermediate | 20m | A settlement replay is waiting on the partner; its single-use resume token was on the first line of a checkpoint file the cleanup job deleted. The run still holds it open. Recover the token without touching the run. |
 | `linux/process/runaway-logger` | fix | intermediate | 20m | A telemetry agent with a stuck debug flag is filling the disk, and something keeps restarting it. Stop it without losing the log the review needs. |
 | `linux/scheduling/works-by-hand` | fix | beginner | 15m | A scheduled job fails every time but works by hand. The scheduler's environment is not your shell's. |
+| `linux/time/three-days-behind` | fix | intermediate | 20m | A signer rejects every token as "not yet valid" while the host clock is right. QA's time-travel kit is still preloaded into the service through the env file its supervisor sources. |
 | `linux/tls/missing-intermediate` | fix | intermediate | 20m | Every pull from the gateway fails with "unable to get local issuer certificate" since its new certificate went in. The reporter trusts the root alone, by policy; the server sends its leaf and nothing else. |
 | `linux/tls/renewed-not-installed` | fix | intermediate | 20m | The gateway's certificate expired at midnight. Renewal ran a month ago and staged the new certificate and key; the install step never happened. Install the PKI team's certificate, not one of your own. |
-| `linux/tls/served-not-stored` | ctf | intermediate | 20m | The game-day certificate carried a ticket in its subject; this morning's deploy wrote the ordinary certificate back to disk and nobody restarted the gateway. The ticket lives only in what the running process presents. |
 | `linux/tls/rotated-root` | fix | intermediate | 20m | The root CA is being rotated: the gateway already chains to the new root, the archive still chains to the old one until Friday. The reporter's bundle trusts one root. Make both pulls work without restarting anything. |
-| `linux/time/three-days-behind` | fix | intermediate | 20m | A signer rejects every token as "not yet valid" while the host clock is right. QA's time-travel kit is still preloaded into the service through the env file its supervisor sources. |
+| `linux/tls/served-not-stored` | ctf | intermediate | 20m | The game-day certificate carried a ticket in its subject; this morning's deploy wrote the ordinary certificate back to disk and nobody restarted the gateway. The ticket lives only in what the running process presents. |
 
 `sev list` prints them in this order. `sev check` tells you what a reviewer
 would reject (`chmod 777`, `cluster-admin`, deleting the evidence, pausing
@@ -149,10 +163,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          21         4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          20         6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  25         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  18         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  8          0          5/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  15         0          4/5      0%         Certified Kubernetes Network Engineer
+cka   hands-on         120m  31         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  28         0          5/5      0%         Certified Kubernetes Application Developer
+cks   hands-on         120m  10         0          5/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  16         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
