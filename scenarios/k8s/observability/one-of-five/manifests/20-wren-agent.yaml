@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-agent
+  namespace: ledger
+  labels:
+    app: wren-agent
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: wren-agent
+  template:
+    metadata:
+      labels:
+        app: wren-agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                if curl -s -o /dev/null --max-time 2 http://phoenix-archive.ledger-db.svc.cluster.local:8080/hostname; then
+                  echo "$(date -u +%FT%TZ) inventory sent"
+                else
+                  echo "$(date -u +%FT%TZ) archive unreachable"
+                fi
+                if [ -e /var/run/wren/legacy-export ]; then
+                  curl -s -o /dev/null --max-time 2 http://phoenix-archive.ledger-db.svc.cluster.local:9090/export || true
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: state
+              mountPath: /var/run/wren
+      volumes:
+        - name: state
+          emptyDir: {}

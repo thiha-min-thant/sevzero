@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Forty-six scenarios across twenty topics, each an original incident or
+Forty-eight scenarios across twenty-one topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -59,10 +59,11 @@ rotated), differs in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Ten scenarios are build tasks (`task`). Nothing is broken: the brief
+Eleven scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a CronJob, a
 sidecar, a Secret, a hardened pod, a Pod Security policy, a NetworkPolicy,
-a Gateway with its routes, a weighted split, an HTTPS listener),
+a Gateway with its routes, a weighted split, an HTTPS listener, an
+HTTP-aware Cilium policy),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
@@ -72,6 +73,12 @@ The five `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
+Two scenarios, `k8s/observability/one-of-five` and
+`k8s/networking/get-hostname-only`, run on Cilium 1.20 instead of kind's
+own CNI, with Hubble for the flows
+([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
+they pull about 400 MiB of images the first time and take about two
+minutes to start.
 
 | Scenario | Type | Level | Time | The incident |
 |---|---|---|---|---|
@@ -87,9 +94,11 @@ with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
+| `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
 | `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
+| `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/rbac/forbidden-settings` | fix | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
 | `k8s/rbac/wrong-target` | fix | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `phoenix-api` pods too. Scope the tool and its permissions; it must keep running. |
@@ -142,8 +151,8 @@ kcna  multiple-choice  90m   0          21         4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          20         6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  25         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  18         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  7          0          4/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  13         0          3/5      0%         Certified Kubernetes Network Engineer
+cks   hands-on         120m  8          0          5/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  15         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
@@ -170,7 +179,7 @@ engine (or its VM on macOS) can give a session, not the laptop as a whole.
 |---|---|---|
 | CPU | 1 core for the container, 2 recommended | 2 cores available to Docker, 4 recommended |
 | Memory | 512 MiB for the container (the hard cap, swap disabled), 2 GiB available to Docker | 4 GiB available to Docker, 8 GiB recommended |
-| Disk | about 150 MiB per scenario image, on a shared Debian base | about 5 GiB: the kind node image, Chaos Mesh, the Gateway API controller and the sample workloads |
+| Disk | about 150 MiB per scenario image, on a shared Debian base | about 6 GiB: the kind node image, Chaos Mesh, the Gateway API controller, Cilium and the sample workloads |
 | Architecture | `amd64` or `arm64` | `amd64` or `arm64` |
 
 Every image is pinned by digest and multi-arch, so Apple silicon and Intel
@@ -278,8 +287,8 @@ capture-the-flag one. `sev validate` is the gate, locally and in CI.
 
 - Exam coverage, in the order of [docs/exam-coverage.md](docs/exam-coverage.md):
   more build tasks per competency, a node shell and multi-node clusters,
-  more vendored add-ons beside the Gateway API controller (Cilium with
-  Hubble, an ingress controller, Falco, Trivy, kube-bench), larger question banks, a timed
+  more scenarios on Cilium (encryption, egress, metrics), more vendored
+  add-ons (an ingress controller, Falco, Trivy, kube-bench), larger question banks, a timed
   mock exam.
 - AI agents: a scenario generator, a tutor, a reviewer that reads the
   transcript, and a solver to validate difficulty.

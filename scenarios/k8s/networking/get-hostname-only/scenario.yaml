@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/networking/get-hostname-only
+title: Only GET /hostname
+description: |
+  phoenix-api in namespace ledger answers every HTTP request from every
+  pod in the cluster. That includes its diagnostic endpoint /shell, which
+  runs a command inside the container for whoever asks.
+
+  This cluster's network is Cilium. Write a CiliumNetworkPolicy named
+  api-http in ledger that selects the phoenix-api pods and lets in exactly
+  one thing: pods labelled app=phoenix-web, on TCP port 8080, with the
+  HTTP request GET /hostname. Anything else phoenix-web sends is refused
+  with an HTTP error; any other pod gets no connection at all.
+  phoenix-api has to stay Ready.
+
+  phoenix-web and phoenix-reporter each make three requests every few
+  seconds (GET /hostname, GET /shell, POST /hostname) and log the status
+  codes, 000 meaning no answer. The Deployments and the Service are not to
+  be changed.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "A Kubernetes NetworkPolicy stops at ports. Cilium's own kind goes on to HTTP: kubectl explain ciliumnetworkpolicy.spec.ingress.toPorts, and below it rules.http, lists the fields."
+  - "endpointSelector picks the pods the policy protects. An ingress entry combines fromEndpoints (who) with toPorts (which port), and toPorts can carry rules.http with method and path. path is a regular expression that must match the whole path."
+  - "ports: port \"8080\", protocol TCP; rules: http: method GET, path /hostname. Then kubectl -n ledger logs deploy/phoenix-web --tail=2 should read 200, 403, 403 and deploy/phoenix-reporter 000 three times."
+exams:
+  - ckne/network-security-and-policy
