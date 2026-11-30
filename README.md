@@ -176,7 +176,7 @@ multiple-choice exams have question banks under `quizzes/`.
 $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          172        4/4      0%         Kubernetes and Cloud Native Associate
-kcsa  multiple-choice  90m   0          149        6/6      0%         Kubernetes and Cloud Native Security Associate
+kcsa  multiple-choice  90m   0          161        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  40         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  31         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  11         0          6/6      0%         Certified Kubernetes Security Specialist

@@ -215,6 +215,17 @@ questions:
     answer: 3
     explanation: Pods that are on different tiers of sensitivity, for example an application pod and the Kubernetes API server, should be deployed onto separate nodes. The purpose of node isolation is to prevent an application container breakout from directly providing access to applications with a higher level of sensitivity and so an easy pivot within the cluster.
     reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-overview-secrets-mounted-in-memory
+    domain: overview-of-cloud-native-security
+    question: According to the security checklist, how should Pods that need secrets get them?
+    options:
+      - Automatically mounted through volumes, preferably stored in memory, from Kubernetes Secrets that are encrypted at rest
+      - From a ConfigMap, because ConfigMaps are meant for configuration of any kind
+      - On the command line of the container, so that they are never written to disk
+      - Built into the container image, so that no API access is needed
+    answer: 1
+    explanation: Secrets required for pods should be stored within Kubernetes Secrets as opposed to alternatives such as ConfigMap, and Secret resources stored within etcd should be encrypted at rest. Pods needing secrets should have these automatically mounted through volumes, preferably stored in memory like with the emptyDir.medium option.
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -569,6 +580,28 @@ questions:
     answer: 4
     explanation: "Under improving etcd management policies, the page says: consider wiping or shredding the durable storage used by etcd once it is no longer in use. If there are multiple etcd instances, configure encrypted SSL/TLS communication between the instances to protect the Secret data in transit."
     reference: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
+  - id: kcsa-components-apiserver-etcd-certificates
+    domain: kubernetes-cluster-component-security
+    question: etcd accepts only clients with a valid certificate. With which flags is the API server given its access?
+    options:
+      - "--kubelet-client-certificate and --kubelet-client-key"
+      - "--etcd-certfile, --etcd-keyfile and --etcd-cafile"
+      - "--tls-cert-file and --tls-private-key-file"
+      - "--service-account-key-file and --service-account-signing-key-file"
+    answer: 2
+    explanation: Once etcd is configured correctly, only clients with valid certificates can access it. To give Kubernetes API servers the access, configure them with the flags --etcd-certfile, --etcd-keyfile and --etcd-cafile.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/
+  - id: kcsa-components-unsafe-sysctls
+    domain: kubernetes-cluster-component-security
+    question: A Pod asks for an unsafe sysctl that the cluster admin has not allowed on the node. What happens?
+    options:
+      - The Pod is rejected by the API server
+      - The sysctl is set anyway; unsafe sysctls only produce a warning
+      - "The Pod is scheduled, but fails to launch: unsafe sysctls are disabled by default and have to be allowed by the cluster admin on a per-node basis"
+      - The Pod stays Pending until a node allows the sysctl
+    answer: 3
+    explanation: All safe sysctls are enabled by default. All unsafe sysctls are disabled by default and must be allowed manually by the cluster admin on a per-node basis, with a flag of the kubelet. Pods with disabled unsafe sysctls will be scheduled, but will fail to launch.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -1000,6 +1033,17 @@ questions:
     answer: 1
     explanation: You can detect or limit the impact caused by Secret data being exposed, either intentionally or unintentionally, by a user with this access. The recommendations include using short-lived Secrets and implementing audit rules that alert on specific events, such as concurrent reading of multiple Secrets by a single user.
     reference: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
+  - id: kcsa-fundamentals-pss-privileged
+    domain: kubernetes-security-fundamentals
+    question: What is the Privileged policy of the Pod Security Standards, and whom is it aimed at?
+    options:
+      - A policy that prevents known privilege escalations, aimed at developers of non-critical applications
+      - A heavily restricted policy that follows current hardening best practices, aimed at security-critical applications
+      - A policy that only allows containers that run as root, aimed at legacy workloads
+      - A purposely-open, entirely unrestricted policy, typically aimed at system- and infrastructure-level workloads managed by privileged, trusted users
+    answer: 4
+    explanation: "The Privileged policy is purposely-open, and entirely unrestricted. This type of policy is typically aimed at system- and infrastructure-level workloads managed by privileged, trusted users. It is defined by an absence of restrictions: a Pod to which it applies is able to bypass typical container isolation mechanisms."
+    reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -1266,6 +1310,28 @@ questions:
     answer: 2
     explanation: In a cluster where not all users are trusted, a malicious user could create Pods at the highest possible priorities, causing other Pods to be evicted or not get scheduled. An administrator can use ResourceQuota to prevent users from creating pods at high priorities.
     reference: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+  - id: kcsa-threat-deleted-user-name-reuse
+    domain: kubernetes-threat-model
+    question: Why do the RBAC good practices call it vital to review RBAC settings periodically for redundant entries?
+    options:
+      - Because an attacker who is able to create a user account with the same name as a deleted user automatically inherits the rights that were assigned to that user
+      - Because bindings of deleted users slow the authorizer down
+      - Because the API server deletes Roles that have not been used for a year
+      - Because a RoleBinding stops working when its subject has not logged in for a month
+    answer: 1
+    explanation: It is vital to periodically review the Kubernetes RBAC settings for redundant entries and possible privilege escalations. If an attacker is able to create a user account with the same name as a deleted user, they can automatically inherit all the rights of the deleted user, especially the rights assigned to that user.
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-powerful-pods-placement
+    domain: kubernetes-threat-model
+    question: A workload needs a service account with powerful permissions. What do the RBAC good practices advise about where its Pods run?
+    options:
+      - To run one on every node, so that the token is always close to where it is needed
+      - To avoid running powerful pods alongside untrusted or publicly-exposed ones, for example with taints and tolerations, node affinity or pod anti-affinity, and to limit the number of nodes that run them
+      - To run them in the default namespace, where they are easiest to audit
+      - To run them with hostNetwork, so that NetworkPolicies do not get in their way
+    answer: 2
+    explanation: "Where a workload requires powerful permissions, the page advises to limit the number of nodes running powerful pods, and to avoid running powerful pods alongside untrusted or publicly-exposed ones: consider using taints and tolerations, NodeAffinity or PodAntiAffinity to ensure pods don't run alongside untrusted or less-trusted Pods."
+    reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -1521,6 +1587,50 @@ questions:
     answer: 3
     explanation: "The field serverTLSBootstrap: true enables the bootstrap of kubelet serving certificates by requesting them from the certificates.k8s.io API. One known limitation is that the CSRs for these certificates cannot be automatically approved by the default signer in the kube-controller-manager (kubernetes.io/kubelet-serving); this requires action from the user or a third party controller."
     reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+  - id: kcsa-platform-certificate-subject-restriction
+    domain: platform-security
+    question: What does the admission controller CertificateSubjectRestriction reject?
+    options:
+      - Certificates that are valid for more than a year
+      - Certificate requests from kubelets for their serving certificates
+      - A CertificateSigningRequest for the signer kubernetes.io/kube-apiserver-client that specifies the group system:masters
+      - Certificates whose common name does not match a ServiceAccount
+    answer: 3
+    explanation: CertificateSubjectRestriction observes creation of CertificateSigningRequest resources that have a spec.signerName of kubernetes.io/kube-apiserver-client. It rejects any request that specifies a group (or organization attribute) of system:masters.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/
+  - id: kcsa-platform-kubeadm-renew-restart
+    domain: platform-security
+    question: Certificates were renewed by hand with kubeadm certs renew. What still has to be done, and why?
+    options:
+      - "Nothing: every component reloads its certificates as soon as the files change"
+      - The nodes have to be rebooted, because the kernel caches certificates
+      - The cluster CA has to be rotated, because a renewal invalidates it
+      - The control plane Pods have to be restarted, because dynamic certificate reload is not supported for all components and certificates
+    answer: 4
+    explanation: After running the command you should restart the control plane Pods. This is required since dynamic certificate reload is currently not supported for all components and certificates. They are static Pods, managed by the local kubelet, so kubectl cannot be used to delete and restart them; a static Pod is restarted by temporarily removing its manifest file from /etc/kubernetes/manifests/.
+    reference: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/
+  - id: kcsa-platform-webhook-timeout
+    domain: platform-security
+    question: An admission webhook does not answer. How long does the API server wait by default, and what happens then?
+    options:
+      - 10 seconds; the call is then ignored or the API request rejected, depending on the failure policy
+      - 1 second; the request is then always admitted
+      - 60 seconds; the request is then always rejected
+      - Without limit; the request waits until the webhook answers
+    answer: 1
+    explanation: timeoutSeconds configures how long the API server should wait for a webhook to respond before treating the call as a failure; the value must be between 1 and 30 seconds, and the timeout for an admission webhook defaults to 10 seconds. If the timeout expires before the webhook responds, the webhook call will be ignored or the API call will be rejected based on the failure policy.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+  - id: kcsa-platform-webhook-side-effects
+    domain: platform-security
+    question: "An API request is sent with dryRun: true and matches an admission webhook that has not declared that it is free of side effects on a dry run. What happens?"
+    options:
+      - The webhook is called and its side effects happen, because admission cannot know about them
+      - The dry-run request is not sent to the webhook, and the API request fails instead
+      - The webhook is skipped, and the request is processed as if it did not exist
+      - The request is turned into a real one
+    answer: 2
+    explanation: "Webhooks with side effects must skip those side effects when dryRun: true admission requests are handled. A webhook must explicitly indicate that it will not have side effects when run with dryRun (sideEffects: None or NoneOnDryRun), or the dry-run request will not be sent to the webhook and the API request will fail instead."
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks
@@ -1653,4 +1763,26 @@ questions:
       - That they are deleted with every upgrade
     answer: 3
     explanation: "Under logs and auditing, the checklist has one item: audit logs, if enabled, are protected from general access."
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-compliance-bound-tokens
+    domain: compliance-and-security-frameworks
+    question: Which item does the security checklist have about the kind of service account token that is in use?
+    options:
+      - Tokens are stored in ConfigMaps so that they can be audited
+      - One token is shared by all Pods of a namespace
+      - The bound service account token volume is in use instead of non-expiring tokens, and tokens are not mounted in pods that do not require them
+      - Tokens are valid for at least ten years, so that workloads never lose access
+    answer: 3
+    explanation: "Under Secrets, the checklist lists: service account tokens are not mounted in pods that don't require them, and the bound service account token volume is in use instead of non-expiring tokens."
+    reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-compliance-pss-all-namespaces
+    domain: compliance-and-security-frameworks
+    question: What does the security checklist ask for with regard to the Pod Security Standards?
+    options:
+      - That the restricted policy is enforced on kube-system first
+      - That they are replaced by a PodSecurityPolicy
+      - That they are applied in warn mode only, so that no workload is ever refused
+      - That an appropriate Pod Security Standards policy is applied for all namespaces and enforced
+    answer: 4
+    explanation: "Under Pod security, the checklist lists: appropriate Pod Security Standards policy is applied for all namespaces and enforced. The standards define three policies, privileged, baseline and restricted, and can be enforced at the namespace level with the Pod Security admission, enabled by default, or by a third-party admission webhook."
     reference: https://kubernetes.io/docs/concepts/security/security-checklist/

@@ -117,12 +117,12 @@ need something the k8s runtime does not offer yet; see the last section.
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Overview of Cloud Native Security | 14% | 19 | the 4Cs by name, controls and frameworks |
-| Kubernetes Cluster Component Security | 22% | 32 | kube-proxy, container networking |
-| Kubernetes Security Fundamentals | 22% | 39 | aggregated ClusterRoles, the user-facing roles (admin, edit, view) side by side |
-| Kubernetes Threat Model | 16% | 24 | data flow, persistence |
-| Platform Security | 16% | 23 | image scanning, signature verification, observability tooling |
-| Compliance and Security Frameworks | 10% | 12 | compliance frameworks by name (NIST, PCI DSS), MITRE ATT&CK |
+| Overview of Cloud Native Security | 14% | 20 | the 4Cs by name, controls and frameworks |
+| Kubernetes Cluster Component Security | 22% | 34 | kube-proxy, container networking |
+| Kubernetes Security Fundamentals | 22% | 40 | aggregated ClusterRoles, the user-facing roles (admin, edit, view) side by side |
+| Kubernetes Threat Model | 16% | 26 | data flow, persistence |
+| Platform Security | 16% | 27 | image scanning, signature verification, observability tooling |
+| Compliance and Security Frameworks | 10% | 14 | compliance frameworks by name (NIST, PCI DSS), MITRE ATT&CK |
 
 ### CKA
 
@@ -261,9 +261,9 @@ In the order they unblock the most curriculum weight:
    kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
    which is where CKNE's "Optimizing LLM Traffic" would start.
-4. **Larger question banks.** The banks hold 172 (KCNA) and 149 (KCSA)
-   questions, nearly three papers of sixty and two and a half, so a
-   third KCSA paper still repeats part of what the first two asked. The
+4. **Larger question banks.** The banks hold 172 (KCNA) and 161 (KCSA)
+   questions, nearly three papers of sixty each, so a third paper
+   repeats little of what the first two asked. The
    real exams draw from a much larger pool; three papers' worth per exam
    is the next mark. What is left to write leans on pages outside the
    Kubernetes documentation, which is slower: every answer is checked
