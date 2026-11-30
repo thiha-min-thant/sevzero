@@ -160,6 +160,10 @@ proof that the built thing works.
   whose previous run (`kubectl logs --previous`) had reached the failure
   the probe is for (`probes/restart-when-stuck`); a probe that kills a
   healthy or a loading container leaves a previous run without it.
+  Whether the restarted container is ready again is read from the pod's
+  own `containerStatuses`, in a loop: the Deployment's status follows the
+  pod's a moment later, so just after a restart `kubectl rollout status`
+  can still report a rollout that is complete.
 - **A name that did not exist.** CoreDNS caches a negative answer for up to
   thirty seconds. A caller that was failing on a missing Service keeps
   failing that long after the Service is created; the FAIL line says so

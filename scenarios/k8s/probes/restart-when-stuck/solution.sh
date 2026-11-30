@@ -16,14 +16,17 @@ kubectl --request-timeout=60s -n "$NS" patch deploy phoenix-importer --type=stra
 }'
 kubectl -n "$NS" rollout status deploy/phoenix-importer --timeout=90s
 
-for _ in $(seq 1 40); do
-  restarts=$(kubectl --request-timeout=20s -n "$NS" get pods -l app=phoenix-importer \
-    -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}' 2>/dev/null || true)
-  if [ "${restarts:-0}" -ge 1 ] 2>/dev/null; then
-    kubectl -n "$NS" rollout status deploy/phoenix-importer --timeout=45s
-    exit 0
-  fi
+# Done when the pod that runs now has been restarted and is ready again. Both
+# come from the pod's own status in one read: the Deployment's status lags a
+# moment behind it and would still call the pod available just after the
+# restart.
+for _ in $(seq 1 50); do
+  state=$(kubectl --request-timeout=20s -n "$NS" get pods -l app=phoenix-importer \
+    -o jsonpath='{range .items[*]}{.metadata.deletionTimestamp}{"|"}{.status.containerStatuses[0].restartCount}{"|"}{.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null | grep '^|' | head -n 1 || true)
+  case "$state" in
+    '|'[1-9]*'|true') exit 0 ;;
+  esac
   sleep 3
 done
-echo "solution: the importer was never restarted" >&2
+echo "solution: the importer was not restarted and ready again in time (last seen: ${state:-nothing})" >&2
 exit 1
