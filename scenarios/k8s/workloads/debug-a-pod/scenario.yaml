@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/workloads/debug-a-pod
+title: No shell inside the pod
+description: |
+  phoenix-worker in namespace ledger initialized its session state at
+  startup from a one-time bootstrap Secret that was deleted right after
+  the pod came up. The init container wrote the session receipt to
+  /var/run/ledger/receipt.txt on an in-memory volume mounted into
+  container worker.
+
+  The audit team needs that receipt: it is the flag. Container worker
+  runs a minimal image with no shell or command-line tools, so kubectl
+  exec cannot read the file.
+
+  Inspect the running container to recover the receipt, and submit it
+  with sev check --flag. The original pod must not be restarted, deleted,
+  or replaced, no extra pods should be left in ledger, and the Deployment
+  is not to be edited.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 15m
+type: ctf
+hints:
+  - "kubectl exec fails because the container image has no shell or binaries. Kubernetes can attach an ephemeral debugging container to a running pod without restarting it: kubectl debug --help."
+  - "Attach an ephemeral container targeting the worker container so it shares worker's process namespace: kubectl -n ledger debug -it <pod> --target=worker --image=quay.io/curl/curl:8.22.0 -- sh"
+  - "Inside the debug container, the target container's filesystem is visible under /proc/<pid>/root (worker's process is PID 1): cat /proc/1/root/var/run/ledger/receipt.txt. Do not restart or replace the pod."
+exams:
+  - ckad/application-observability-and-maintenance
+  - cka/troubleshooting
