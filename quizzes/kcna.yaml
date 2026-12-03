@@ -776,6 +776,28 @@ questions:
     answer: 2
     explanation: The Runtime Specification outlines how to run a "filesystem bundle" that is unpacked on disk. How to create an OCI Image is what the Image Specification defines, and the Distribution Specification was introduced to standardize the API to distribute container images.
     reference: https://opencontainers.org/about/overview/
+  - id: kcna-fundamentals-containerd-lifecycle
+    domain: kubernetes-fundamentals
+    question: What does a container runtime daemon such as containerd manage on its host system?
+    options:
+      - "The complete container lifecycle on the host: image transfer and storage, container execution and supervision, and low-level storage and network attachments"
+      - Scheduling newly created Pods onto nodes across the cluster based on resource requests
+      - Storing all Kubernetes API objects in a distributed key-value database
+      - Compiling application source code into container images from a Git repository
+    answer: 1
+    explanation: "containerd is an industry-standard container runtime daemon that manages the complete container lifecycle of its host system: image transfer and storage, container execution and supervision, and low-level storage and network attachments. Scheduling Pods is kube-scheduler's role, and cluster state belongs to etcd."
+    reference: https://containerd.io/
+  - id: kcna-fundamentals-crio-and-runc
+    domain: kubernetes-fundamentals
+    question: When a Pod is started on a node running CRI-O, how is work split between the high-level runtime (CRI-O) and the low-level OCI runtime (such as runc)?
+    options:
+      - runc implements the Kubernetes CRI and pulls container images from the registry, then hands the unpacked layers to CRI-O to spawn processes
+      - CRI-O handles the Kubernetes CRI request, pulls and unpacks the image, and generates the OCI runtime specification, then launches an OCI-compatible runtime such as runc to run the container processes
+      - CRI-O replaces the Linux kernel for each container, while runc configures Pod networking through CNI plugins
+      - CRI-O schedules Pods onto nodes across the cluster, while runc serves the kubelet HTTPS API
+    answer: 2
+    explanation: CRI-O is an implementation of the Kubernetes CRI that enables using OCI-compatible runtimes. When the kubelet requests a Pod via CRI, CRI-O pulls the image, unpacks its root filesystem, generates an OCI runtime specification JSON file, and launches an OCI-compatible runtime such as runc to run the container processes.
+    reference: https://cri-o.io/
   # ---- Container Orchestration (28%) ----
   - id: kcna-orchestration-clusterip
     domain: container-orchestration
@@ -1306,6 +1328,28 @@ questions:
     answer: 2
     explanation: A sidecarless design moves the mesh functionality to the operating system level by using kernel features like eBPF. By doing away with per-pod proxies, this method reduces resource usage and removes unnecessary network hops.
     reference: https://glossary.cncf.io/service-mesh/
+  - id: kcna-orchestration-service-no-endpoints
+    domain: container-orchestration
+    question: Requests to a ClusterIP Service fail. Its backend Pods are Running and Ready in the same namespace, yet kubectl get endpointslices -l kubernetes.io/service-name=phoenix-api shows no endpoints. According to the Debug Services guide, what should you check next?
+    options:
+      - Whether kube-scheduler is running on the control plane
+      - Whether an Ingress resource is pointing to the Service
+      - Whether the Service's selector matches the labels on the backend Pods
+      - Whether the Service has a NodePort assigned
+    answer: 3
+    explanation: The control plane populates a Service's EndpointSlices from Pods whose labels match the Service's selector. When backend Pods are already Running and Ready in the same namespace yet no endpoints appear, the Debug Services guide checks the Service's selector against the Pods' labels with kubectl get pods -l.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+  - id: kcna-orchestration-init-container-status
+    domain: container-orchestration
+    question: When you run kubectl get pods, a Pod displays the status Init:1/2. What does that status mean?
+    options:
+      - Two init containers are running in parallel and one has exited with an error
+      - One of the Pod's two application containers is Ready and the other is still starting
+      - The Pod's init container has failed once out of a maximum of two retries
+      - The Pod has two init containers, and one of them has completed so far
+    answer: 4
+    explanation: In the Debug Init Containers guide, a Pod status of Init:N/M means the Pod has M Init Containers and N have completed so far. A failed init container appears as Init:Error or Init:CrashLoopBackOff, and init containers run sequentially rather than in parallel.
+    reference: https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/
   # ---- Cloud Native Application Delivery (16%) ----
   - id: kcna-delivery-rollout-undo
     domain: cloud-native-application-delivery
@@ -1649,6 +1693,17 @@ questions:
     answer: 1
     explanation: helm uninstall removes the release from the cluster. If you wish to keep a deletion release record, use helm uninstall --keep-history.
     reference: https://helm.sh/docs/intro/using_helm/
+  - id: kcna-delivery-ci-cd-stages
+    domain: cloud-native-application-delivery
+    question: In a CI/CD pipeline, how do continuous integration, continuous delivery, and continuous deployment relate according to the CNCF glossary?
+    options:
+      - Continuous integration merges and tests code changes first; continuous delivery automatically deploys them to an acceptance environment; continuous deployment goes further by deploying automatically into production
+      - Continuous delivery runs unit tests before code is merged; continuous integration deploys releases into production automatically
+      - Continuous deployment stops at an acceptance environment for manual sign-off, whereas continuous delivery pushes directly to production without testing
+      - Continuous integration and continuous deployment are two names for the same stage, and neither includes automated testing
+    answer: 1
+    explanation: According to the CNCF glossary, continuous integration is the first step toward continuous delivery so that code changes merge cleanly before being tested and deployed. Continuous delivery automatically deploys code changes into an acceptance environment, whereas continuous deployment deploys them into production.
+    reference: https://glossary.cncf.io/continuous-delivery/
   # ---- Cloud Native Architecture (12%) ----
   - id: kcna-architecture-horizontal-scaling
     domain: cloud-native-architecture
@@ -1903,3 +1958,36 @@ questions:
     answer: 1
     explanation: Serverless computing abstracts servers away from the user; operational management falls to the service provider, including handling physical machines and VM provisioning. Services are activated solely upon demand, which eliminates costs for unused services. Committing to a predefined capacity and being charged for continuous server availability regardless of actual use is how the glossary describes traditional Infrastructure-as-a-Service.
     reference: https://glossary.cncf.io/serverless/
+  - id: kcna-architecture-finops-phases
+    domain: cloud-native-architecture
+    question: "The FinOps Framework organises cloud cost management into three iterative phases: Inform, Optimize, and Operate. Which phase focuses on visibility, cost allocation, reporting, and forecasting?"
+    options:
+      - Optimize
+      - Inform
+      - Operate
+      - Govern
+    answer: 2
+    explanation: In the FinOps Framework, the Inform phase examines technology cost, usage, and efficiency data through allocation, reporting, analytics, and forecasting so teams understand spending and business value. Optimize identifies efficiency opportunities, and Operate implements changes to align spend with business goals.
+    reference: https://www.finops.org/framework/phases/
+  - id: kcna-architecture-gateway-personas
+    domain: cloud-native-architecture
+    question: "The Kubernetes Gateway API uses a role-oriented design with three personas: Infrastructure Provider, Cluster Operator, and Application Developer. Which persona defines application routing rules such as HTTPRoutes?"
+    options:
+      - Infrastructure Provider
+      - Cluster Operator
+      - Application Developer
+      - Security Auditor
+    answer: 3
+    explanation: "Gateway API separates concerns across three personas: the Infrastructure Provider manages underlying infrastructure and GatewayClass resources, the Cluster Operator manages clusters and Gateway resources, and the Application Developer defines application-level routing rules such as HTTPRoutes."
+    reference: https://gateway-api.sigs.k8s.io/concepts/roles-and-personas/
+  - id: kcna-architecture-opentelemetry-standard
+    domain: cloud-native-architecture
+    question: What is OpenTelemetry, and what does its documentation explicitly say it is not?
+    options:
+      - A container runtime interface for launching OCI images; it is not an observability project
+      - A time-series database and alerting server for scraping HTTP metrics; it is not a tracing standard
+      - A log storage and search backend for container output; it is not a metrics toolkit
+      - An open-source, vendor-neutral observability framework for generating, collecting, and exporting traces, metrics, and logs; it is not an observability backend
+    answer: 4
+    explanation: OpenTelemetry is an open-source, vendor- and tool-agnostic observability framework and toolkit for generating, exporting, and collecting telemetry data such as traces, metrics, and logs. Its documentation states that OpenTelemetry is not an observability backend, leaving storage and visualization to other tools.
+    reference: https://opentelemetry.io/docs/what-is-opentelemetry/
