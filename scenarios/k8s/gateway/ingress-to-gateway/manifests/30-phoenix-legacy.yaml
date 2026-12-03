@@ -1,0 +1,32 @@
+# Legacy Ingress left behind from the retired ingress controller.
+# The trainee inspects this object and migrates its TLS and routing rules to
+# Gateway API, leaving phoenix-legacy untouched until cutover completes.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: phoenix-legacy
+  namespace: ledger
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - app.ledger.internal
+      secretName: app-ledger-internal-tls
+  rules:
+    - host: app.ledger.internal
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: phoenix-api
+                port:
+                  number: 8080
+          - path: /archive/status
+            pathType: Exact
+            backend:
+              service:
+                name: phoenix-archive
+                port:
+                  number: 8080

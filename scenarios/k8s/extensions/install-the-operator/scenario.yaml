@@ -1,0 +1,39 @@
+spec_version: 1
+id: k8s/extensions/install-the-operator
+title: Install and use the operator
+description: |
+  The platform team has staged the release manifests for wren-archiver, an
+  operator that reconciles ArchiveRule objects (API group ledger.internal)
+  into archive ConfigMaps. The three staged manifests (crd.yaml, rbac.yaml
+  and operator.yaml) are stored in ConfigMap wren-archiver-release in
+  namespace wren.
+
+  Install and configure the operator, then create the first rule for it to
+  reconcile:
+
+  - Install the CustomResourceDefinition, the ServiceAccount and RBAC, and
+    Deployment wren-archiver in namespace wren from the staged manifests.
+    Configure wren-archiver so that it watches namespace ledger
+    (WATCH_NAMESPACE). Keep its image, command, service account, CRD
+    schema and least-privilege RBAC as staged.
+  - Once the API serves ArchiveRule, create an ArchiveRule named
+    settlement-cold in namespace ledger: source settlement, storage tier
+    cold, retention 90 days, and compression disabled (false).
+  - Verify that wren-archiver reconciles settlement-cold, creates ConfigMap
+    archive-settlement-cold in ledger with those settings, and records
+    Active in the rule's status.
+
+  ConfigMap wren-archiver-release in wren and Deployment phoenix-api in
+  ledger are not to be changed.
+track: k8s
+topic: extensions
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl -n wren get configmap wren-archiver-release -o jsonpath='{.data.crd\\.yaml}' (and the same for rbac.yaml and operator.yaml) extracts the staged manifests. Apply the CRD first and wait for kubectl wait --for=condition=Established crd/archiverules.ledger.internal."
+  - "operator.yaml defaults WATCH_NAMESPACE to default, while rbac.yaml grants wren-archiver access only in ledger. Set WATCH_NAMESPACE to ledger on Deployment wren-archiver, then inspect the CRD fields and defaults with kubectl explain archiverule.spec."
+  - "Check kubectl -n wren logs deploy/wren-archiver --tail=5 for reconciliation output, then confirm kubectl -n ledger get archiverules and kubectl -n ledger get configmap archive-settlement-cold -o yaml."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - ckad/application-environment-configuration-and-security

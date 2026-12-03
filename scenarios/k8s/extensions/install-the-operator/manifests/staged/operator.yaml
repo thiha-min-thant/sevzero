@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-archiver
+  namespace: wren
+  labels:
+    app: wren-archiver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-archiver
+  template:
+    metadata:
+      labels:
+        app: wren-archiver
+    spec:
+      serviceAccountName: wren-archiver
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: operator
+          image: quay.io/curl/curl:8.22.0
+          env:
+            - name: WATCH_NAMESPACE
+              value: default
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              api=https://kubernetes.default.svc
+              sa=/var/run/secrets/kubernetes.io/serviceaccount
+              ns=${WATCH_NAMESPACE:-default}
+              base="/apis/ledger.internal/v1/namespaces/$ns/archiverules"
+              say() { echo "$(date -u +%FT%TZ) wren-archiver: $*"; }
+              call() {
+                if [ "$#" -gt 2 ]; then
+                  curl -s --max-time 5 -A wren-archiver/1.0 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" \
+                    -X "$1" -H "Content-Type: $3" -d "$4" -w '\n%{http_code}' "$api$2"
+                else
+                  curl -s --max-time 5 -A wren-archiver/1.0 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" \
+                    -X "$1" -w '\n%{http_code}' "$api$2"
+                fi
+              }
+              code_of() { printf '%s\n' "$1" | tail -n 1; }
+              why() { printf '%s' "$1" | tr -d '\n' | sed -n 's/.*"message":"\(.*\)","reason".*/\1/p' | sed 's/\\"/"/g'; }
+              while true; do
+                out=$(call GET "$base")
+                if [ "$(code_of "$out")" != "200" ]; then
+                  say "cannot list archiverules in $ns (HTTP $(code_of "$out")): $(why "$out")"
+                  sleep 5
+                  continue
+                fi
+                for name in $(printf '%s' "$out" | grep -o '"name":"[a-z0-9-]*"' | cut -d'"' -f4 | sort -u); do
+                  one=$(call GET "$base/$name")
+                  flat=$(printf '%s' "$one" | tr -d '\n')
+                  spec=$(printf '%s' "$flat" | sed -n 's/.*"spec":{\([^}]*\)}.*/\1/p')
+                  source=$(printf '%s' "$spec" | sed -n 's/.*"source":"\([^"]*\)".*/\1/p')
+                  tier=$(printf '%s' "$spec" | sed -n 's/.*"storageTier":"\([^"]*\)".*/\1/p')
+                  days=$(printf '%s' "$spec" | sed -n 's/.*"retentionDays":\([0-9][0-9]*\).*/\1/p')
+                  compress=$(printf '%s' "$spec" | sed -n 's/.*"compress":\([a-z]*\).*/\1/p')
+                  gen=$(printf '%s' "$flat" | sed -n 's/.*"generation":\([0-9][0-9]*\).*/\1/p')
+                  if [ -z "$source" ] || [ -z "$tier" ] || [ -z "$days" ]; then
+                    say "$name: cannot read its spec (HTTP $(code_of "$one"))"
+                    continue
+                  fi
+                  if [ -z "$compress" ]; then compress=true; fi
+                  cm="{\"apiVersion\":\"v1\",\"kind\":\"ConfigMap\",\"metadata\":{\"name\":\"archive-$name\",\"labels\":{\"ledger.internal/archive-rule\":\"$name\",\"app.kubernetes.io/managed-by\":\"wren-archiver\"}},\"data\":{\"source\":\"$source\",\"storageTier\":\"$tier\",\"retentionDays\":\"$days\",\"compress\":\"$compress\"}}"
+                  out=$(call PATCH "/api/v1/namespaces/$ns/configmaps/archive-$name?fieldManager=wren-archiver&force=true" application/apply-patch+yaml "$cm")
+                  case "$(code_of "$out")" in
+                    200|201) ;;
+                    *) say "$name: cannot keep ConfigMap archive-$name (HTTP $(code_of "$out")): $(why "$out")"; continue ;;
+                  esac
+                  out=$(call PATCH "$base/$name/status" application/merge-patch+json "{\"status\":{\"phase\":\"Active\",\"configMap\":\"archive-$name\",\"observedGeneration\":${gen:-1}}}")
+                  case "$(code_of "$out")" in
+                    200) say "$name: ConfigMap archive-$name kept, status written" ;;
+                    *) say "$name: ConfigMap archive-$name kept, but cannot write status (HTTP $(code_of "$out")): $(why "$out")" ;;
+                  esac
+                done
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
