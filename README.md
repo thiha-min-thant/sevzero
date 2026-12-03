@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Ninety-eight scenarios across twenty-five topics, each an original incident or
+One hundred scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,13 +60,13 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Fifty-three scenarios are build tasks (`task`). Nothing is broken: the brief
+Fifty-five scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
 zones, a node affinity rule, a priority class, probes, a Service, a
 NodePort, internal and external traffic policies, kube-proxy migrated to
-nftables, a StorageClass, a
+nftables, cross-cluster service discovery with MCS, a StorageClass, a
 PersistentVolume made by hand, a PersistentVolumeClaim, a custom resource,
 an operator installed from its manifests, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
@@ -75,7 +75,8 @@ Security policy, an admission policy for image registries, a
 NetworkPolicy, multi-interface pods with Multus, a Gateway with its routes, a weighted
 split, an HTTPS listener, backend TLS verification, path and method matches
 with filters, a redirect, header and query matches with traffic mirroring,
-an Ingress migrated to Gateway API, an etcd
+an Ingress migrated to Gateway API, LLM inference pools with rate limiting,
+an etcd
 snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies,
 egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
 and node encryption, Hubble HTTP flow visibility, flow export and
@@ -86,7 +87,7 @@ how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
 leave alone still has to be left alone.
 
-The twelve `k8s/gateway` scenarios and
+The thirteen `k8s/gateway` scenarios and
 `k8s/observability/trace-through-the-edge` run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
@@ -124,11 +125,13 @@ minutes to start.
 | `k8s/gateway/expose-the-api` | task | intermediate | 12m | Publish a Service through the cluster's Gateway API controller: a Gateway with an HTTP listener and an HTTPRoute for one host. Any other host must get 404. |
 | `k8s/gateway/https-listener` | task | intermediate | 12m | The caller moved to https and nothing listens on 443. Add an HTTPS listener to the existing Gateway that terminates TLS with the issued certificate; the caller verifies it against the CA. |
 | `k8s/gateway/ingress-to-gateway` | task | intermediate | 15m | Migrate a legacy `networking.k8s.io/v1` Ingress with TLS and mixed Prefix and Exact path rules to a Gateway and HTTPRoute, leaving the legacy Ingress untouched. Graded by CA-verified HTTPS probes for both path types, unmatched paths and unmatched hosts. |
+| `k8s/gateway/llm-inference-routing` | task | advanced | 15m | With the Gateway API Inference Extension enabled on `phoenix-edge`, create `InferencePool` `phoenix-llm-large` (`failureMode: FailOpen`), an `HTTPRoute` matching `/v1/reasoning` and `X-Model-Tier: large`, and a `RateLimitPolicy` enforcing 429 burst protection without affecting `phoenix-llm-fast`. |
 | `k8s/gateway/match-and-mirror` | task | intermediate | 15m | Edit an HTTPRoute in place: route exact header and query matches to a beta Service, keep all other requests on the primary Service, and mirror default traffic to a shadow Service without returning its response. |
 | `k8s/gateway/moved-and-marked` | task | intermediate | 12m | Edit an HTTPRoute in place: a response header on everything the backend answers, and a 301 to another host for one path prefix. The caller logs the header and where the redirect points. |
 | `k8s/gateway/paths-and-headers` | task | advanced | 15m | One HTTPRoute for two Services behind one host: `/api` to one with a request header set, `GET /archive` to the other and no other method, both with the prefix stripped, and nothing else answered. |
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
+| `k8s/networking/clusterset-discovery` | task | intermediate | 12m | The cluster runs the Multi-Cluster Services API and `wren-mcs` for `clusterset.local`. Export `phoenix-api` with a `ServiceExport` so `gameday/phoenix-web` resolves `phoenix-api.ledger.svc.clusterset.local` via reconciled `ServiceImport`, keeping `phoenix-archive` unexported. |
 | `k8s/networking/clusterwide-policy-tier` | task | intermediate | 15m | Tenant namespaces `ledger` and `gameday` carry allow-all policies that let every pod reach `wren-control`. Write a `CiliumClusterwideNetworkPolicy` with explicit deny rules overriding tenant policies without blocking `wren-ops` or `phoenix-api`. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
 | `k8s/networking/egress-by-domain` | task | intermediate | 15m | `phoenix-reporter` has unrestricted egress. On Cilium, write a `CiliumNetworkPolicy` with `toFQDNs` and DNS L7 visibility allowing TCP 8080 only to `*.feeds.partner.internal` and DNS only to `kube-dns`, leaving `phoenix-web` unaffected. |
@@ -225,7 +228,7 @@ kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernete
 cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  18         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  39         0          5/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  41         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

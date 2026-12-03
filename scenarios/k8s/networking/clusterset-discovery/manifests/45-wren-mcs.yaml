@@ -1,0 +1,232 @@
+# Ledger's MCS controller and clusterset.local DNS server. setup.sh replaces
+# COREDNS_IMAGE with the cluster's own CoreDNS image so nothing extra is pulled.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wren-mcs-dns
+  namespace: wren
+data:
+  Corefile: |
+    clusterset.local:5353 {
+        errors
+        file /run/mcs/clusterset.db clusterset.local {
+            reload 2s
+        }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-mcs
+  namespace: wren
+  labels:
+    app: wren-mcs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-mcs
+  template:
+    metadata:
+      labels:
+        app: wren-mcs
+    spec:
+      serviceAccountName: wren-mcs
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: init-zone
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              printf 'clusterset.local. 5 IN SOA ns.clusterset.local. hostmaster.clusterset.local. 1 60 10 300 2\nclusterset.local. 5 IN NS ns.clusterset.local.\nns.clusterset.local. 5 IN A 10.96.53.54\n' > /run/mcs/clusterset.db
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: zone
+              mountPath: /run/mcs
+      containers:
+        - name: controller
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              api=https://kubernetes.default.svc
+              sa=/var/run/secrets/kubernetes.io/serviceaccount
+              target_ns=ledger
+              exp_base="/apis/multicluster.x-k8s.io/v1alpha1/namespaces/$target_ns/serviceexports"
+              imp_base="/apis/multicluster.x-k8s.io/v1alpha1/namespaces/$target_ns/serviceimports"
+              svc_base="/api/v1/namespaces/$target_ns/services"
+              say() { echo "$(date -u +%FT%TZ) wren-mcs: $*"; }
+              call() {
+                if [ "$#" -gt 2 ]; then
+                  curl -s --max-time 5 -A wren-mcs/1.0 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" \
+                    -X "$1" -H "Content-Type: $3" -d "$4" -w '\n%{http_code}' "$api$2"
+                else
+                  curl -s --max-time 5 -A wren-mcs/1.0 --cacert "$sa/ca.crt" -H "Authorization: Bearer $(cat "$sa/token")" \
+                    -X "$1" -w '\n%{http_code}' "$api$2"
+                fi
+              }
+              code_of() { printf '%s\n' "$1" | tail -n 1; }
+              nl='
+              '
+              serial=1
+              prev_records="__init__"
+              while true; do
+                out=$(call GET "$exp_base")
+                if [ "$(code_of "$out")" != "200" ]; then
+                  say "cannot list serviceexports in $target_ns (HTTP $(code_of "$out"))"
+                  sleep 3 &
+                  wait $!
+                  continue
+                fi
+                valid_names=" "
+                new_records=""
+                now=$(date -u +%FT%TZ)
+                for name in $(printf '%s' "$out" | grep -o '"name":"[a-z0-9-]*","namespace":"ledger"' | cut -d'"' -f4 | sort -u); do
+                  chk=$(call GET "$exp_base/$name")
+                  [ "$(code_of "$chk")" = "200" ] || continue
+                  svc=$(call GET "$svc_base/$name")
+                  if [ "$(code_of "$svc")" != "200" ]; then
+                    cond="{\"status\":{\"conditions\":[{\"type\":\"Valid\",\"status\":\"False\",\"reason\":\"NoService\",\"message\":\"Service $name not found in namespace $target_ns\",\"lastTransitionTime\":\"$now\"}]}}"
+                    call PATCH "$exp_base/$name/status" application/merge-patch+json "$cond" >/dev/null
+                    say "$name: Service not found in $target_ns"
+                    continue
+                  fi
+                  ip=$(printf '%s' "$svc" | tr -d '\n' | sed -n 's/.*"clusterIP":"\([0-9.]*\)".*/\1/p')
+                  port=$(printf '%s' "$svc" | tr -d '\n' | sed -n 's/.*"port":\([0-9][0-9]*\).*/\1/p')
+                  if [ -z "$ip" ] || [ -z "$port" ]; then
+                    cond="{\"status\":{\"conditions\":[{\"type\":\"Valid\",\"status\":\"False\",\"reason\":\"NoClusterIP\",\"message\":\"Service $name has no ClusterIP or port\",\"lastTransitionTime\":\"$now\"}]}}"
+                    call PATCH "$exp_base/$name/status" application/merge-patch+json "$cond" >/dev/null
+                    say "$name: Service has no ClusterIP or port"
+                    continue
+                  fi
+                  imp="{\"apiVersion\":\"multicluster.x-k8s.io/v1alpha1\",\"kind\":\"ServiceImport\",\"metadata\":{\"name\":\"$name\",\"namespace\":\"$target_ns\",\"labels\":{\"wren.ledger.internal/managed-by\":\"wren-mcs\"}},\"spec\":{\"type\":\"ClusterSetIP\",\"ips\":[\"$ip\"],\"ports\":[{\"name\":\"http\",\"protocol\":\"TCP\",\"port\":$port}]}}"
+                  res=$(call PATCH "$imp_base/$name?fieldManager=wren-mcs&force=true" application/apply-patch+yaml "$imp")
+                  case "$(code_of "$res")" in
+                    200|201)
+                      cond="{\"status\":{\"conditions\":[{\"type\":\"Valid\",\"status\":\"True\",\"reason\":\"Exported\",\"message\":\"exported to clusterset.local\",\"lastTransitionTime\":\"$now\"}]}}"
+                      call PATCH "$exp_base/$name/status" application/merge-patch+json "$cond" >/dev/null
+                      valid_names="$valid_names$name "
+                      new_records="${new_records}${name}.${target_ns}.svc.clusterset.local. 5 IN A ${ip}${nl}"
+                      say "$name: ServiceImport kept ($ip:$port), published ${name}.${target_ns}.svc.clusterset.local"
+                      ;;
+                    *)
+                      say "$name: cannot reconcile ServiceImport (HTTP $(code_of "$res"))"
+                      ;;
+                  esac
+                done
+                imps=$(call GET "$imp_base?labelSelector=wren.ledger.internal%2Fmanaged-by%3Dwren-mcs")
+                if [ "$(code_of "$imps")" = "200" ]; then
+                  for imp_name in $(printf '%s' "$imps" | grep -o '"name":"[a-z0-9-]*","namespace":"ledger"' | cut -d'"' -f4 | sort -u); do
+                    case "$valid_names" in
+                      *" $imp_name "*) ;;
+                      *)
+                        call DELETE "$imp_base/$imp_name" >/dev/null
+                        say "$imp_name: removed stale ServiceImport"
+                        ;;
+                    esac
+                  done
+                fi
+                if [ "$new_records" != "$prev_records" ]; then
+                  serial=$((serial + 1))
+                  {
+                    printf 'clusterset.local. 5 IN SOA ns.clusterset.local. hostmaster.clusterset.local. %s 60 10 300 2\n' "$serial"
+                    printf 'clusterset.local. 5 IN NS ns.clusterset.local.\n'
+                    printf 'ns.clusterset.local. 5 IN A 10.96.53.54\n'
+                    printf '%s' "$new_records"
+                  } > /run/mcs/clusterset.db.tmp && mv /run/mcs/clusterset.db.tmp /run/mcs/clusterset.db
+                  prev_records="$new_records"
+                  say "reloaded clusterset.local zone (serial $serial)"
+                fi
+                sleep 3 &
+                wait $!
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: zone
+              mountPath: /run/mcs
+        - name: dns
+          image: COREDNS_IMAGE
+          args: ["-conf", "/etc/coredns/Corefile"]
+          ports:
+            - name: dns-udp
+              containerPort: 5353
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 5353
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: 5353
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              add: ["NET_BIND_SERVICE"]
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/coredns
+              readOnly: true
+            - name: zone
+              mountPath: /run/mcs
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: wren-mcs-dns
+        - name: zone
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wren-mcs-dns
+  namespace: wren
+spec:
+  clusterIP: 10.96.53.54
+  selector:
+    app: wren-mcs
+  ports:
+    - name: dns-udp
+      port: 53
+      targetPort: 5353
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      targetPort: 5353
+      protocol: TCP

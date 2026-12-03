@@ -211,15 +211,15 @@ need something the k8s runtime does not offer yet; see the last section.
 | iptables, ip, tcpdump | `networking/packet-path-debug` (node packet-path debugging with `ip`, `ss` and `iptables` via `kubectl debug node`) | |
 | **Service Networking and DNS (25%)** | | |
 | L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner`, `networking/stay-on-the-node` (internalTrafficPolicy), `networking/preserve-client-ip` (externalTrafficPolicy and source addresses) | |
-| CoreDNS | `dns/stub-zone-nowhere` | |
+| CoreDNS | `dns/stub-zone-nowhere`, `networking/clusterset-discovery` (`clusterset.local` DNS forwarding and Multi-Cluster Services discovery) | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
 | kube-proxy and CNI alternatives | `networking/kube-proxy-nftables` (migrating `kube-proxy` from `iptables` to `nftables` mode and verifying kernel nftables rules and live traffic) | |
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers` (path and method matches, a URL rewrite, a request header), `gateway/moved-and-marked` (a redirect, a response header), `gateway/match-and-mirror` (header and query matches, traffic mirroring), `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
-| **Advanced Traffic Management (20%)** | `networking/egress-gateway` (CiliumEgressGatewayPolicy on a three-node cluster), `networking/expose-with-ip-pool` (routing to expose networks via Cilium LB-IPAM and L2 Announcements) | cross-cluster discovery, LLM traffic |
+| **Advanced Traffic Management (20%)** | `networking/egress-gateway` (CiliumEgressGatewayPolicy on a three-node cluster), `networking/expose-with-ip-pool` (routing to expose networks via Cilium LB-IPAM and L2 Announcements), `networking/clusterset-discovery` (cross-cluster service discovery with the Multi-Cluster Services API `ServiceExport`/`ServiceImport` and `clusterset.local`), `gateway/llm-inference-routing` (Gateway API Inference Extension `InferencePool`, header-tiered `HTTPRoute` and `RateLimitPolicy` for LLM traffic) | |
 | **Network Security and Policy (25%)** | | |
-| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules), `networking/egress-by-domain` (CiliumNetworkPolicy with `toFQDNs` and DNS L7 visibility), `networking/clusterwide-policy-tier` (cluster-wide deny tier via CiliumClusterwideNetworkPolicy overriding tenant policies) | AdminNetworkPolicy |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules), `networking/egress-by-domain` (CiliumNetworkPolicy with `toFQDNs` and DNS L7 visibility), `networking/clusterwide-policy-tier` (cluster-wide deny tier via CiliumClusterwideNetworkPolicy overriding tenant policies) | AdminNetworkPolicy *(not native in Cilium 1.20.5)* |
 | TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it), `gateway/expired-certificate` (an expired TLS Secret replaced from a staged renewal) | |
-| Node and pod encryption, pod-level authentication | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption on a three-node cluster), `gateway/backend-tls` (end-to-end TLS and backend certificate verification via Gateway API `BackendTLSPolicy`) | mutual authentication *(SPIRE)* |
+| Node and pod encryption, pod-level authentication | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption on a three-node cluster), `gateway/backend-tls` (end-to-end TLS and backend certificate verification via Gateway API `BackendTLSPolicy`) | mutual authentication *(requires external SPIRE)* |
 | **Observability (15%)** | | |
 | Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy), `observability/export-hubble-flows` (static JSON flow export with verdict and namespace allowlist) | |
 | Metrics, tracing | `observability/hubble-metrics` (Hubble Prometheus metrics server with `dns`, `drop`, `tcp` and `flow` plugins and namespace context), `observability/trace-through-the-edge` (end-to-end W3C `traceparent` propagation and OTLP/gRPC span export via `NginxProxy` and `ObservabilityPolicy` to an OpenTelemetry Collector) | |
@@ -228,7 +228,7 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and fifty-three scenarios
+1. **More build tasks.** The `task` type exists and fifty-five scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -257,12 +257,13 @@ In the order they unblock the most curriculum weight:
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
    from the released chart by a script that CI re-runs and compares. Eleven
    scenarios use it so far, including multi-node egress gateways,
-   LB-IPAM/L2 Announcements and WireGuard pod and node encryption. Still to
-   come, in the
-   same form: an ingress controller, metrics-server, Falco, Trivy and
-   kube-bench. NGINX Gateway
-   Fabric also ships an install with the Gateway API Inference Extension,
-   which is where CKNE's "Optimizing LLM Traffic" would start.
+   LB-IPAM/L2 Announcements and WireGuard pod and node encryption. Cilium
+   1.20.5 does not ship native `AdminNetworkPolicy` support and requires an
+   external SPIRE deployment for mutual authentication, so those two CKNE
+   sub-items remain open until dedicated add-ons exist. NGINX Gateway
+   Fabric's Gateway API Inference Extension is already exercised in
+   `gateway/llm-inference-routing`. Still to come, in the same form: an
+   ingress controller, metrics-server, Falco, Trivy and kube-bench.
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
    tables above, including pages outside the Kubernetes documentation

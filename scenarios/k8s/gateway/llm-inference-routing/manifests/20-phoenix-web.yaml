@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              edge=http://phoenix-edge-nginx.ledger.svc.cluster.local
+              call() {
+                out=$(curl -s --max-time 4 -H "Host: llm.ledger.internal" "$@" -w '\n%{http_code}')
+                who=$(printf '%s\n' "$out" | head -n 1)
+                code=$(printf '%s\n' "$out" | tail -n 1)
+                if [ "$code" = "200" ]; then printf 'ok(%s)' "$who"; else printf 'fail(%s)' "${code:-000}"; fi
+              }
+              burst_probe() {
+                codes=$(
+                  for _ in 1 2 3 4; do
+                    curl -s -o /dev/null --max-time 4 -H "Host: llm.ledger.internal" "$@" -w '%{http_code}\n' &
+                  done
+                  wait
+                )
+                ok_n=0
+                rl_n=0
+                err_n=0
+                for code in $codes; do
+                  case "$code" in
+                    200) ok_n=$((ok_n + 1)) ;;
+                    429) rl_n=$((rl_n + 1)) ;;
+                    *) err_n=$((err_n + 1)) ;;
+                  esac
+                done
+                printf 'ok:%d,429:%d,err:%d' "$ok_n" "$rl_n" "$err_n"
+              }
+              while true; do
+                fast=$(call "$edge/v1/chat")
+                fast_burst=$(burst_probe "$edge/v1/chat")
+                other=$(call -H "X-Model-Tier: standard" "$edge/v1/reasoning")
+                sleep 2 &
+                wait $!
+                large=$(call -H "X-Model-Tier: large" "$edge/v1/reasoning")
+                large_burst=$(burst_probe -H "X-Model-Tier: large" "$edge/v1/reasoning")
+                echo "$(date -u +%FT%TZ) fast=$fast fast_burst=$fast_burst other=$other large=$large large_burst=$large_burst"
+                sleep 3 &
+                wait $!
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
