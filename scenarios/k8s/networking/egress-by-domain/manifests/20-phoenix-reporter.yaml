@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-reporter
+  namespace: ledger
+  labels:
+    app: phoenix-reporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-reporter
+  template:
+    metadata:
+      labels:
+        app: phoenix-reporter
+    spec:
+      # Resolve 2+ dot external domain names directly without cluster search
+      # domain probes, so both wildcard ("*") and domain-scoped DNS rules work.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              probe() {
+                code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 1 --max-time 2 "$1")
+                echo "${code:-000}"
+              }
+              while true; do
+                a=$(probe http://rates.feeds.partner.internal:8080/hostname)
+                b=$(probe http://quotes.feeds.partner.internal:8080/hostname)
+                c=$(probe http://rates.feeds.partner.internal:9090/hostname)
+                d=$(probe http://admin.partner.internal:8080/hostname)
+                e=$(probe http://status.vendor.internal:8080/hostname)
+                echo "$(date -u +%FT%TZ) rates8080=$a quotes8080=$b rates9090=$c admin=$d vendor=$e"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
