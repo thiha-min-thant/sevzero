@@ -119,8 +119,8 @@ weak; fix the check, not the shortcut list. Stop the session with
 ## 5. Finish
 
 - Add the row to the README table and bump the counts in the sentence
-  above it. CI shards by track, so nothing in `.github/workflows/ci.yml`
-  changes.
+  above it. CI picks up the scenario from its directory and deals runners
+  automatically, so nothing in `.github/workflows/ci.yml` changes.
 - List the shortcuts you tried, and the FAIL line each produced, in the
   pull request (the CONTRIBUTING checklist asks for them) together with
   the `sev validate` output.
