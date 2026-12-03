@@ -1,0 +1,26 @@
+# Grants cilium-agent permission to hold coordination.k8s.io/leases in
+# kube-system for L2 announcement leader election without modifying the shared
+# Cilium add-on manifests.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cilium-l2-leases
+  namespace: kube-system
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create", "get", "update", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cilium-l2-leases
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cilium-l2-leases
+subjects:
+  - kind: ServiceAccount
+    name: cilium
+    namespace: kube-system
