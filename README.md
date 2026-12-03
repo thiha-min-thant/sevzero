@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Ninety-six scenarios across twenty-five topics, each an original incident or
+Ninety-eight scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,12 +60,13 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Fifty-one scenarios are build tasks (`task`). Nothing is broken: the brief
+Fifty-three scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
 zones, a node affinity rule, a priority class, probes, a Service, a
-NodePort, internal and external traffic policies, a StorageClass, a
+NodePort, internal and external traffic policies, kube-proxy migrated to
+nftables, a StorageClass, a
 PersistentVolume made by hand, a PersistentVolumeClaim, a custom resource,
 an operator installed from its manifests, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
@@ -78,13 +79,15 @@ an Ingress migrated to Gateway API, an etcd
 snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies,
 egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
 and node encryption, Hubble HTTP flow visibility, flow export and
-Prometheus metrics, manifests moved off removed API versions),
+Prometheus metrics, end-to-end OpenTelemetry tracing through the edge,
+manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
 leave alone still has to be left alone.
 
-The twelve `k8s/gateway` scenarios run on a Gateway API controller that
+The twelve `k8s/gateway` scenarios and
+`k8s/observability/trace-through-the-edge` run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
@@ -132,6 +135,7 @@ minutes to start.
 | `k8s/networking/egress-gateway` | task | intermediate | 15m | On a three-node Cilium cluster with Egress Gateway enabled, create a `CiliumEgressGatewayPolicy` routing only `ledger/phoenix-reporter` traffic for `198.51.100.50/32` through the `role=egress-gateway` worker while keeping other destinations and callers on their own node. |
 | `k8s/networking/expose-with-ip-pool` | task | intermediate | 15m | On a three-node Cilium cluster with LB-IPAM and L2 Announcements enabled, create a `LoadBalancer` Service `phoenix-edge`, a scoped `CiliumLoadBalancerIPPool` (`198.51.100.240/28`), and a `CiliumL2AnnouncementPolicy` for `role=edge` nodes on `eth0`, leaving `phoenix-internal` pending. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
+| `k8s/networking/kube-proxy-nftables` | task | intermediate | 15m | `kube-proxy` runs in `iptables` mode. Edit `kube-system/cm/kube-proxy` in place to switch `mode` to `nftables`, roll `ds/kube-proxy`, and verify nftables rules and live ClusterIP and NodePort traffic to `phoenix-api`. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/multi-interface-pod` | task | intermediate | 15m | With Multus installed beside kindnet and `phoenix-api` already reachable on `net1` (`192.168.50.10/24`), create `NetworkAttachmentDefinition` `ledger-storage-net` (`ptp` + `host-local`, `192.168.50.20-50`) and attach it in place to `phoenix-web` while keeping `eth0` intact. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
@@ -147,6 +151,7 @@ minutes to start.
 | `k8s/observability/http-flows` | task | intermediate | 15m | Hubble records only L3/L4 flows for `phoenix-api`. Write a `CiliumNetworkPolicy` enabling HTTP L7 visibility on port 8080 so Hubble logs allowed `GET /hostname` and `GET /healthz` from `phoenix-web` and dropped methods or paths as 403, blocking other pods. |
 | `k8s/observability/hubble-metrics` | task | intermediate | 15m | `wren-scraper` gets connection refused on port 9965. Enable Hubble's Prometheus metrics server (`:9965`) and `dns`, `drop`, `tcp`, and `flow` plugins with source namespace context in `cilium-config`, and roll `ds/cilium`. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
+| `k8s/observability/trace-through-the-edge` | task | intermediate | 15m | Tracing through Gateway `phoenix-edge` is off. Configure OTLP/gRPC export to `wren-otel` in `NginxProxy` and create `ObservabilityPolicy` `phoenix-api-tracing` (`ratio: 100`, `context: propagate`) so spans and W3C `traceparent` headers flow end to end. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/probes/restart-when-stuck` | task | intermediate | 12m | An importer loads slowly and its worker gets stuck once per pod. Write a startup and a liveness probe so that the kubelet restarts it when it is stuck and never while it loads. Graded on the restart that follows. |
 | `k8s/rbac/account-for-the-reporter` | task | intermediate | 12m | Two workloads share the default ServiceAccount: the API refuses one, the other holds a token it never uses. Give the first its own account that may read pods and nothing more, and the second no token at all. |
@@ -220,7 +225,7 @@ kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernete
 cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  18         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  37         0          5/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  39         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
