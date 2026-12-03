@@ -1,0 +1,17 @@
+# Three-node kind cluster for k8s/networking/expose-with-ip-pool: a control
+# plane (hosting the LAN client probe) and two edge workers that announce the
+# LoadBalancer IP over L2.
+# The node image is pinned by digest so every run uses the same Kubernetes.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+# kind's own CNI is left out: setup.sh installs Cilium from
+# scenarios/k8s/_addons/cilium and enables L2 Announcements.
+networking:
+  disableDefaultCNI: true
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

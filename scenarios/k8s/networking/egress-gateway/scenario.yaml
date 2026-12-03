@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/networking/egress-gateway
+title: One exit for the reporter
+description: |
+  In namespace ledger, phoenix-reporter sends audit records to an external
+  partner at 198.51.100.50:18080 and routine telemetry to
+  198.51.100.60:18080. The partner's firewall will only accept connections
+  from a fixed cluster egress node. Right now phoenix-reporter's
+  connections leave from whichever worker runs its pod.
+
+  This three-node cluster uses Cilium with Egress Gateway enabled. The
+  worker node labelled role=egress-gateway is designated as the cluster's
+  egress gateway. Create a CiliumEgressGatewayPolicy named reporter-egress
+  so that:
+
+  - only pods labelled app=phoenix-reporter in namespace ledger are
+    selected (not phoenix-web in ledger, and not the staging
+    phoenix-reporter in namespace gameday);
+  - only traffic destined for 198.51.100.50/32 is routed through the
+    egress gateway (traffic to 198.51.100.60 stays on its own node's
+    egress);
+  - matching traffic exits through the node labelled role=egress-gateway
+    using that node's IPv4 address.
+
+  Each caller logs the source IP the external endpoint sees for its
+  requests every few seconds. The Deployments, node labels, and Cilium
+  configuration are not to be changed.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Check node labels with kubectl get nodes -o wide --show-labels and caller logs with kubectl -n ledger logs deploy/phoenix-reporter --tail=3. Inspect CiliumEgressGatewayPolicy with kubectl explain ciliumegressgatewaypolicy.spec."
+  - "CiliumEgressGatewayPolicy is cluster-scoped, so pair podSelector (app: phoenix-reporter) with namespaceSelector (kubernetes.io/metadata.name: ledger) or io.kubernetes.pod.namespace: ledger, and set destinationCIDRs to [\"198.51.100.50/32\"]."
+  - "Under spec.egressGateway, set nodeSelector.matchLabels to {role: egress-gateway} (with interface: eth0 or omitted). Then ledger/phoenix-reporter logs partner=<worker2 IP> other=<worker IP> while the other callers stay on <worker IP>."
+exams:
+  - ckne/advanced-traffic-management

@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Ninety scenarios across twenty-five topics, each an original incident or
+Ninety-two scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Forty-six scenarios are build tasks (`task`). Nothing is broken: the brief
+Forty-eight scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -75,9 +75,10 @@ NetworkPolicy, a Gateway with its routes, a weighted
 split, an HTTPS listener, path and method matches with filters, a
 redirect, header and query matches with traffic mirroring, an Ingress
 migrated to Gateway API, an etcd
-snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies
-with Hubble HTTP flow visibility, flow export and Prometheus metrics,
-manifests moved off removed API versions),
+snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies,
+egress gateways, LoadBalancer IP pools with L2 announcements, Hubble HTTP
+flow visibility, flow export and Prometheus metrics, manifests moved off
+removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
@@ -87,12 +88,13 @@ The eleven `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Eight scenarios, `k8s/observability/export-hubble-flows`,
+Ten scenarios, `k8s/observability/export-hubble-flows`,
 `k8s/observability/http-flows`, `k8s/observability/hubble-metrics`,
 `k8s/observability/one-of-five`, `k8s/networking/clusterwide-policy-tier`,
-`k8s/networking/egress-by-domain`, `k8s/networking/get-hostname-only` and
-`k8s/networking/pod-cidr-split`, run on Cilium 1.20 instead of kind's own
-CNI, with Hubble for the flows
+`k8s/networking/egress-by-domain`, `k8s/networking/egress-gateway`,
+`k8s/networking/expose-with-ip-pool`, `k8s/networking/get-hostname-only`
+and `k8s/networking/pod-cidr-split`, run on Cilium 1.20 instead of kind's
+own CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
 they pull about 400 MiB of images the first time and take about two
 minutes to start.
@@ -125,6 +127,8 @@ minutes to start.
 | `k8s/networking/clusterwide-policy-tier` | task | intermediate | 15m | Tenant namespaces `ledger` and `gameday` carry allow-all policies that let every pod reach `wren-control`. Write a `CiliumClusterwideNetworkPolicy` with explicit deny rules overriding tenant policies without blocking `wren-ops` or `phoenix-api`. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
 | `k8s/networking/egress-by-domain` | task | intermediate | 15m | `phoenix-reporter` has unrestricted egress. On Cilium, write a `CiliumNetworkPolicy` with `toFQDNs` and DNS L7 visibility allowing TCP 8080 only to `*.feeds.partner.internal` and DNS only to `kube-dns`, leaving `phoenix-web` unaffected. |
+| `k8s/networking/egress-gateway` | task | intermediate | 15m | On a three-node Cilium cluster with Egress Gateway enabled, create a `CiliumEgressGatewayPolicy` routing only `ledger/phoenix-reporter` traffic for `198.51.100.50/32` through the `role=egress-gateway` worker while keeping other destinations and callers on their own node. |
+| `k8s/networking/expose-with-ip-pool` | task | intermediate | 15m | On a three-node Cilium cluster with LB-IPAM and L2 Announcements enabled, create a `LoadBalancer` Service `phoenix-edge`, a scoped `CiliumLoadBalancerIPPool` (`198.51.100.240/28`), and a `CiliumL2AnnouncementPolicy` for `role=edge` nodes on `eth0`, leaving `phoenix-internal` pending. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
@@ -208,10 +212,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  54         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  55         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  16         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  31         0          4/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  33         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

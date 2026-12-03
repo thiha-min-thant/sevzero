@@ -1,0 +1,16 @@
+# Unlabelled LoadBalancer Service that must remain pending: proves the trainee's
+# CiliumLoadBalancerIPPool and CiliumL2AnnouncementPolicy scope their
+# serviceSelector to expose=external.
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenix-internal
+  namespace: ledger
+spec:
+  type: LoadBalancer
+  selector:
+    app: phoenix-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

@@ -1,0 +1,41 @@
+spec_version: 1
+id: k8s/networking/expose-with-ip-pool
+title: Expose the API with an IP pool
+description: |
+  phoenix-api in namespace ledger is reachable inside the cluster on port
+  8080 through its ClusterIP Service phoenix-api. A second Service in
+  ledger, phoenix-internal (type LoadBalancer, with no expose label), is
+  reserved for an internal pool and must stay pending.
+
+  This three-node cluster uses Cilium with LB-IPAM and L2 Announcements
+  enabled. The two worker nodes carry the label role=edge; the control
+  plane does not. Expose phoenix-api to the external network by creating
+  three objects:
+
+  - a LoadBalancer Service named phoenix-edge in namespace ledger,
+    labelled expose=external, on TCP port 80 targeting port 8080 of the
+    phoenix-api pods (app=phoenix-api), without setting spec.externalIPs;
+  - a CiliumLoadBalancerIPPool named ledger-pool that allocates only from
+    198.51.100.240/28 and selects only Services labelled expose=external;
+  - a CiliumL2AnnouncementPolicy named ledger-l2 that announces
+    loadBalancerIPs on interface eth0 for Services labelled
+    expose=external, using only nodes labelled role=edge.
+
+  Once configured, phoenix-edge must receive an external IP from
+  198.51.100.240/28, answer HTTP GET /hostname on port 80 at that address,
+  and be announced on eth0 by an edge node while phoenix-internal stays
+  unassigned. The existing Deployments, Services phoenix-api and
+  phoenix-internal, node labels, and Cilium configuration are not to be
+  changed.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Check Cilium CRDs with kubectl api-resources | grep cilium and nodes with kubectl get nodes --show-labels. Use kubectl explain ciliumloadbalancerippool.spec and kubectl explain ciliuml2announcementpolicy.spec."
+  - "Create LoadBalancer Service phoenix-edge in ledger (label expose=external, port 80 -> 8080, selector app=phoenix-api). In CiliumLoadBalancerIPPool ledger-pool, set blocks to [{cidr: \"198.51.100.240/28\"}] and serviceSelector matchLabels {expose: external}."
+  - "In CiliumL2AnnouncementPolicy ledger-l2 (cilium.io/v2alpha1), set serviceSelector {expose: external}, nodeSelector {role: edge}, interfaces [\"^eth0$\"], and loadBalancerIPs: true; check kubectl -n kube-system get leases for cilium-l2announce-ledger.phoenix-edge."
+exams:
+  - ckne/advanced-traffic-management
+  - cka/servicing-and-networking

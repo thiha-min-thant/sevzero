@@ -34,9 +34,14 @@ ALIASES = {
     "clusterrolebinding": "clusterrolebindings", "job": "jobs", "cj": "cronjobs", "cronjob": "cronjobs",
     "netpol": "networkpolicies", "networkpolicy": "networkpolicies", "reportschedule": "reportschedules",
     "event": "events", "priorityclass": "priorityclasses", "pc": "priorityclasses",
+    "lease": "leases",
+    "ciliumegressgatewaypolicy": "ciliumegressgatewaypolicies", "cegp": "ciliumegressgatewaypolicies",
+    "ciliumloadbalancerippool": "ciliumloadbalancerippools", "ippool": "ciliumloadbalancerippools",
+    "ciliuml2announcementpolicy": "ciliuml2announcementpolicies", "l2announcement": "ciliuml2announcementpolicies",
 }
 CLUSTER = {"namespaces", "nodes", "gatewayclasses", "persistentvolumes", "storageclasses",
-           "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses"}
+           "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses",
+           "ciliumegressgatewaypolicies", "ciliumloadbalancerippools", "ciliuml2announcementpolicies"}
 
 
 def plural(kind):
