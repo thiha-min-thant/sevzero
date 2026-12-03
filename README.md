@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Eighty scenarios across twenty-five topics, each an original incident or
+Eighty-two scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,19 +60,21 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Thirty-seven scenarios are build tasks (`task`). Nothing is broken: the brief
+Thirty-nine scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
 zones, a node affinity rule, a priority class, probes, a Service, a
 NodePort, a traffic policy, a StorageClass, a PersistentVolume
-made by hand, a PersistentVolumeClaim, a custom resource, a Secret as a value
+made by hand, a PersistentVolumeClaim, a custom resource, an operator
+installed from its manifests, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
 profile from the node, a Pod
 Security policy, an admission policy for image registries, a
 NetworkPolicy, a Gateway with its routes, a weighted
 split, an HTTPS listener, path and method matches with filters, a
-redirect, header and query matches with traffic mirroring, an etcd
+redirect, header and query matches with traffic mirroring, an Ingress
+migrated to Gateway API, an etcd
 snapshot, an HTTP-aware Cilium policy, manifests moved off
 removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
@@ -80,7 +82,7 @@ how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
 leave alone still has to be left alone.
 
-The ten `k8s/gateway` scenarios run on a Gateway API controller that
+The eleven `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
@@ -101,6 +103,7 @@ minutes to start.
 | `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a snapshot of the cluster's etcd with etcd's own tools, from inside its Pod, with the endpoint and certificates its command line names. Graded by etcd's status tool: a real snapshot, at a revision that includes a ConfigMap written a moment ago. |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
+| `k8s/extensions/install-the-operator` | task | intermediate | 15m | Release manifests for an operator sit in an immutable ConfigMap. Install its CRD, least-privilege RBAC and Deployment, configure it to watch `ledger`, and create an `ArchiveRule` for it to reconcile into a ConfigMap and status. |
 | `k8s/extensions/never-scheduled` | fix | intermediate | 15m | An operator keeps a CronJob for every object of its kind and is refused when it records that in the object's status: its Role has no rule for the status subresource. Repaired in RBAC, with no more rights than that; a status written by hand does not pass. |
 | `k8s/extensions/schedule-a-report` | task | beginner | 8m | The cluster has a kind of its own, ReportSchedule, defined by a CustomResourceDefinition. Find out from the API what it is made of and create a second object of it, with a cron schedule, a format, an owner and a retention the definition accepts. |
 | `k8s/gateway/backend-not-permitted` | fix | intermediate | 15m | A route in one namespace sends to a Service in another, and every request through the edge fails. The owner of the Service has to grant the reference, for that one Service and no other. |
@@ -109,6 +112,7 @@ minutes to start.
 | `k8s/gateway/expired-certificate` | fix | intermediate | 15m | HTTPS on the edge fails because the Gateway listener's TLS Secret holds an expired certificate while plain HTTP keeps working. Replace it with the PKI team's staged renewal in place without editing the Gateway or the staged Secret. |
 | `k8s/gateway/expose-the-api` | task | intermediate | 12m | Publish a Service through the cluster's Gateway API controller: a Gateway with an HTTP listener and an HTTPRoute for one host. Any other host must get 404. |
 | `k8s/gateway/https-listener` | task | intermediate | 12m | The caller moved to https and nothing listens on 443. Add an HTTPS listener to the existing Gateway that terminates TLS with the issued certificate; the caller verifies it against the CA. |
+| `k8s/gateway/ingress-to-gateway` | task | intermediate | 15m | Migrate a legacy `networking.k8s.io/v1` Ingress with TLS and mixed Prefix and Exact path rules to a Gateway and HTTPRoute, leaving the legacy Ingress untouched. Graded by CA-verified HTTPS probes for both path types, unmatched paths and unmatched hosts. |
 | `k8s/gateway/match-and-mirror` | task | intermediate | 15m | Edit an HTTPRoute in place: route exact header and query matches to a beta Service, keep all other requests on the primary Service, and mirror default traffic to a shadow Service without returning its response. |
 | `k8s/gateway/moved-and-marked` | task | intermediate | 12m | Edit an HTTPRoute in place: a response header on everything the backend answers, and a 301 to another host for one path prefix. The caller logs the header and where the redirect points. |
 | `k8s/gateway/paths-and-headers` | task | advanced | 15m | One HTTPRoute for two Services behind one host: `/api` to one with a request header set, `GET /archive` to the other and no other method, both with the prefix stripped, and nothing else answered. |
@@ -192,10 +196,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  49         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  32         0          5/5      0%         Certified Kubernetes Application Developer
+cka   hands-on         120m  51         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  33         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  13         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  23         0          4/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  24         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
@@ -261,11 +265,11 @@ resource settings or with `colima start --cpu 4 --memory 8`.
   `kubectl` within one minor version of the pinned Kubernetes 1.37 (so
   1.36 or newer), and `bash` 3.2 or newer on the host, because the
   scenario scripts run on your machine against the session's kubeconfig
-  (the stock macOS bash is enough; `jq` is not needed). Four scenarios
+  (the stock macOS bash is enough; `jq` is not needed). Five scenarios
   mint certificates on the host and also need `openssl` (LibreSSL as
   shipped with macOS is enough): `k8s/tls/stale-bundle`,
-  `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door` and
-  `k8s/gateway/expired-certificate`.
+  `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`,
+  `k8s/gateway/expired-certificate` and `k8s/gateway/ingress-to-gateway`.
 - To run the linters locally: nothing beyond Docker. `make lint` falls
   back to pinned images for shellcheck, hadolint and the schema check when
   the binaries are not on your PATH.

@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/gateway/ingress-to-gateway
+title: From Ingress to Gateway
+description: |
+  Namespace ledger still holds a legacy Ingress named phoenix-legacy, left
+  over from an ingress controller that is no longer installed. The platform
+  team now runs a Gateway API controller in this cluster offering
+  GatewayClass nginx, and needs phoenix-legacy migrated to it.
+
+  Inspect Ingress phoenix-legacy and reproduce its routing in namespace
+  ledger with the Gateway API:
+
+  - Create a Gateway named phoenix-edge of class nginx with one listener
+    named https: protocol HTTPS, port 443, for the host and TLS Secret
+    named in phoenix-legacy (TLS mode Terminate).
+  - Create one HTTPRoute named phoenix-app, attached to phoenix-edge, for
+    that host, carrying over every path rule, its path match type and its
+    backend Service and port from phoenix-legacy. Requests for any other
+    host or path must not reach a backend.
+
+  For every Gateway the controller creates a Service named
+  <gateway>-nginx in the Gateway's namespace. phoenix-web already connects
+  to phoenix-edge-nginx on port 443 every two seconds, verifying the server
+  certificate against the PKI team's CA, and logs each probe. Keep Ingress
+  phoenix-legacy untouched until cutover is complete. The TLS Secret, the
+  Deployments, the Services and the controller are not to be changed.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl -n ledger get ingress phoenix-legacy -o yaml shows the host, the TLS Secret name and both path rules with their pathType and backend Service. kubectl get gatewayclass confirms nginx is offered."
+  - "Ingress.spec.tls moves to an HTTPS Gateway listener (port 443, hostname, tls.mode Terminate, certificateRefs). In HTTPRoute matches, Prefix becomes PathPrefix and Exact stays Exact. Use kubectl explain gateway.spec.listeners and httproute.spec.rules.matches."
+  - "Check kubectl -n ledger get gateway phoenix-edge (PROGRAMMED True), describe httproute phoenix-app (Accepted and ResolvedRefs True) and read deploy/phoenix-web logs. CoreDNS may cache the missing Service name for up to 30 seconds."
+exams:
+  - cka/servicing-and-networking
+  - ckne/service-networking-and-dns
