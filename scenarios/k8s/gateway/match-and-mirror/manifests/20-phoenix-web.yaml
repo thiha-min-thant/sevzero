@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              edge=http://phoenix-edge-nginx.ledger.svc.cluster.local
+              call() {
+                out=$(curl -s --max-time 3 -H "Host: edge.ledger.internal" "$@" -w '\n%{http_code}')
+                who=$(printf '%s\n' "$out" | head -n 1)
+                code=$(printf '%s\n' "$out" | tail -n 1)
+                if [ "$code" = "200" ]; then printf 'ok(%s)' "$who"; else printf 'fail(%s)' "${code:-000}"; fi
+              }
+              while true; do
+                base=$(call "$edge/hostname")
+                hdr=$(call -H "X-Ledger-Channel: beta" "$edge/hostname")
+                hdr_other=$(call -H "X-Ledger-Channel: alpha" "$edge/hostname")
+                qry=$(call "$edge/hostname?preview=true")
+                qry_other=$(call "$edge/hostname?preview=false")
+                echo "$(date -u +%FT%TZ) base=$base hdr=$hdr hdr_other=$hdr_other qry=$qry qry_other=$qry_other"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/gateway/match-and-mirror
+title: Header matches, query routing and traffic mirroring
+description: |
+  In namespace ledger the Gateway phoenix-edge serves the host
+  edge.ledger.internal through the HTTPRoute phoenix-api, which currently
+  sends every request to the Service phoenix-api on port 8080. Two other
+  Services are running in ledger on port 8080: phoenix-beta and
+  phoenix-shadow.
+
+  Edit the HTTPRoute phoenix-api in place so that:
+
+  - a request carrying the header X-Ledger-Channel with the exact value
+    beta goes to phoenix-beta (port 8080);
+  - a request carrying the query parameter preview with the exact value
+    true goes to phoenix-beta (port 8080);
+  - every other request still goes to phoenix-api (port 8080), and a copy
+    of those default requests is mirrored to phoenix-shadow (port 8080)
+    without returning phoenix-shadow's response to the caller.
+
+  phoenix-web calls the edge every two seconds with five probes (plain,
+  X-Ledger-Channel: beta, X-Ledger-Channel: alpha, ?preview=true,
+  ?preview=false) and logs which pod answers each. The Gateway, the
+  Deployments, the Services and the controller are not to be changed.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl explain httproute.spec.rules.matches shows headers and queryParams. Separate entries under matches are OR-ed; conditions inside one entry are AND-ed, so header and query routing need separate match entries (or separate rules)."
+  - "kubectl explain httproute.spec.rules.filters shows RequestMirror (requestMirror.backendRef with name and port). Put it on the rule that routes to phoenix-api, and do not add phoenix-shadow to backendRefs."
+  - "kubectl -n ledger describe httproute phoenix-api shows Accepted and ResolvedRefs; kubectl -n ledger logs deploy/phoenix-web --tail=2 shows all five probes, and kubectl -n ledger logs deploy/phoenix-shadow --tail=5 shows mirrored GET /hostname requests."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking

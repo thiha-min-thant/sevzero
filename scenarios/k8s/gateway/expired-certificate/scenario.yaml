@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/gateway/expired-certificate
+title: The gateway certificate expired
+description: |
+  In namespace ledger, the Gateway phoenix-edge serves api.ledger.internal
+  over HTTPS on port 443 using the Secret api-ledger-internal-tls, and over
+  plain HTTP on port 80. phoenix-web calls both every two seconds, verifying
+  HTTPS against the CA in ConfigMap ledger-edge-ca.
+
+  HTTPS calls are failing because the certificate in api-ledger-internal-tls
+  has expired. Plain HTTP on port 80 still works. The PKI team has already
+  renewed the certificate and key under the same CA and staged them in the
+  Secret api-ledger-internal-tls-next in namespace ledger.
+
+  Replace the expired certificate and key in Secret api-ledger-internal-tls
+  (type kubernetes.io/tls) with the renewed pair from
+  api-ledger-internal-tls-next so that phoenix-edge serves a valid
+  certificate again. Do not edit Gateway phoenix-edge, HTTPRoute
+  phoenix-api, ConfigMap ledger-edge-ca, Secret api-ledger-internal-tls-next,
+  the Service, the Deployments or the controller.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "kubectl -n ledger logs deploy/phoenix-web --tail=3 shows HTTPS failing with curl exit 60 while plain HTTP still answers. Inspect the TLS Secrets in ledger with kubectl -n ledger get secrets."
+  - "Decode tls.crt from api-ledger-internal-tls and api-ledger-internal-tls-next and pipe each to openssl x509 -noout -dates -subject to confirm which certificate expired and which is the valid renewal."
+  - "Copy the tls.crt and tls.key data from api-ledger-internal-tls-next into api-ledger-internal-tls (keeping type kubernetes.io/tls) without editing Gateway phoenix-edge or api-ledger-internal-tls-next. NGINX Gateway Fabric reloads the listener automatically."
+exams:
+  - ckne/network-security-and-policy
+  - cka/servicing-and-networking
