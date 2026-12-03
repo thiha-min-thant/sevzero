@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/networking/kube-proxy-nftables
+title: Switch kube-proxy to nftables mode
+description: |
+  This cluster's kube-proxy (DaemonSet kube-proxy and ConfigMap
+  kube-proxy in namespace kube-system) currently runs in iptables mode.
+
+  In namespace ledger, Deployment phoenix-api runs two pods behind two
+  Services: phoenix-api (ClusterIP, TCP port 8080 to 8080) and
+  phoenix-api-partner (NodePort, TCP port 8080 to 8080 on node port
+  30080). Deployment phoenix-web probes both Services every two seconds
+  and logs which pod answers each call.
+
+  Migrate kube-proxy from iptables mode to nftables mode:
+
+  - Edit ConfigMap kube-proxy in namespace kube-system in place so
+    config.conf sets mode to nftables while keeping the rest of
+    config.conf and kubeconfig.conf intact.
+  - Restart DaemonSet kube-proxy in namespace kube-system so its pod
+    starts with the nftables proxier and programs the cluster's Service
+    and NodePort rules in nftables (table ip kube-proxy).
+  - Verify that both ClusterIP and NodePort calls from phoenix-web to
+    phoenix-api continue to succeed.
+
+  Keep DaemonSet kube-proxy's container image, command, arguments, and
+  ConfigMap mount unchanged (do not pass --proxy-mode on the command
+  line). Do not modify the Deployments or Services in namespace ledger.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl -n kube-system get cm kube-proxy -o yaml shows config.conf (a KubeProxyConfiguration object with mode: iptables) and kubeconfig.conf. kubectl -n kube-system logs ds/kube-proxy shows which proxier kube-proxy started with."
+  - "Edit ConfigMap kube-proxy in kube-system to change mode from iptables to nftables. kube-proxy only reads config.conf at startup, so restart DaemonSet kube-proxy (kubectl -n kube-system rollout restart ds/kube-proxy) afterwards."
+  - "After rollout status ds/kube-proxy succeeds, verify logs ds/kube-proxy prints \"Using nftables Proxier\", exec ds/kube-proxy -- nft list table ip kube-proxy lists phoenix-api and 30080, and deploy/phoenix-web logs ok for clusterip and nodeport."
+exams:
+  - ckne/service-networking-and-dns

@@ -213,7 +213,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner`, `networking/stay-on-the-node` (internalTrafficPolicy), `networking/preserve-client-ip` (externalTrafficPolicy and source addresses) | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
-| kube-proxy and CNI alternatives | | kube-proxy modes *(runtime: node shell)* |
+| kube-proxy and CNI alternatives | `networking/kube-proxy-nftables` (migrating `kube-proxy` from `iptables` to `nftables` mode and verifying kernel nftables rules and live traffic) | |
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers` (path and method matches, a URL rewrite, a request header), `gateway/moved-and-marked` (a redirect, a response header), `gateway/match-and-mirror` (header and query matches, traffic mirroring), `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
 | **Advanced Traffic Management (20%)** | `networking/egress-gateway` (CiliumEgressGatewayPolicy on a three-node cluster), `networking/expose-with-ip-pool` (routing to expose networks via Cilium LB-IPAM and L2 Announcements) | cross-cluster discovery, LLM traffic |
 | **Network Security and Policy (25%)** | | |
@@ -222,13 +222,13 @@ need something the k8s runtime does not offer yet; see the last section.
 | Node and pod encryption, pod-level authentication | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption on a three-node cluster), `gateway/backend-tls` (end-to-end TLS and backend certificate verification via Gateway API `BackendTLSPolicy`) | mutual authentication *(SPIRE)* |
 | **Observability (15%)** | | |
 | Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy), `observability/export-hubble-flows` (static JSON flow export with verdict and namespace allowlist) | |
-| Metrics, tracing | `observability/hubble-metrics` (Hubble Prometheus metrics server with `dns`, `drop`, `tcp` and `flow` plugins and namespace context) | tracing end to end |
+| Metrics, tracing | `observability/hubble-metrics` (Hubble Prometheus metrics server with `dns`, `drop`, `tcp` and `flow` plugins and namespace context), `observability/trace-through-the-edge` (end-to-end W3C `traceparent` propagation and OTLP/gRPC span export via `NginxProxy` and `ObservabilityPolicy` to an OpenTelemetry Collector) | |
 
 ## What the open items need
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and fifty-one scenarios
+1. **More build tasks.** The `task` type exists and fifty-three scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -251,7 +251,8 @@ In the order they unblock the most curriculum weight:
    and the security position on it are the work.
 3. **More vendored add-ons.** The first one is in:
    `scenarios/k8s/_addons/gateway-api` holds Gateway API v1.7.0 and NGINX
-   Gateway Fabric v2.9.1 once, and the `gateway` scenarios install it
+   Gateway Fabric v2.9.1 once, and the `gateway` scenarios plus
+   `observability/trace-through-the-edge` install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
    from the released chart by a script that CI re-runs and compares. Eleven

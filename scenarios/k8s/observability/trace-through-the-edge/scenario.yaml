@@ -1,0 +1,48 @@
+spec_version: 1
+id: k8s/observability/trace-through-the-edge
+title: Trace requests through the edge
+description: |
+  In namespace ledger, Gateway phoenix-edge (GatewayClass nginx) routes
+  host edge.ledger.internal through HTTPRoute phoenix-api to Service
+  phoenix-api on port 8080. GatewayClass nginx attaches its data-plane
+  configuration through NginxProxy nginx-gateway-proxy-config in
+  namespace nginx-gateway.
+
+  In namespace wren, an OpenTelemetry Collector (Deployment and Service
+  wren-otel) listens for OTLP/gRPC spans on TCP port 4317
+  (wren-otel.wren.svc.cluster.local:4317) and logs every span it
+  receives.
+
+  phoenix-web calls /header?key=Traceparent through phoenix-edge every
+  three seconds with two probes: one without an incoming traceparent
+  header (fresh) and one carrying a W3C traceparent header (in=...,
+  logged as prop=...). Today fresh receives no traceparent header, prop
+  receives the caller's span ID unchanged, and wren-otel logs no spans.
+
+  Enable end-to-end distributed tracing through the edge:
+
+  - Edit NginxProxy nginx-gateway-proxy-config in namespace nginx-gateway
+    in place to export OpenTelemetry traces over OTLP/gRPC to
+    wren-otel.wren.svc.cluster.local:4317 (keep its existing
+    spec.kubernetes deployment and service settings).
+  - Create an ObservabilityPolicy named phoenix-api-tracing in namespace
+    ledger targeting HTTPRoute phoenix-api with ratio-based tracing at
+    100 percent (strategy: ratio, ratio: 100) and W3C trace context
+    propagation (context: propagate) so the gateway starts traces for
+    untraced requests, continues incoming traces with a new span ID, and
+    exports every span to wren-otel.
+
+  Do not modify Gateway phoenix-edge, HTTPRoute phoenix-api, the
+  Deployments, Services, or ConfigMap in ledger or wren, or the
+  nginx-gateway controller and GatewayClass nginx.
+track: k8s
+topic: observability
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl explain nginxproxy.spec.telemetry shows the OpenTelemetry exporter fields on NginxProxy nginx-gateway-proxy-config in namespace nginx-gateway; kubectl explain observabilitypolicy.spec.tracing shows the per-route tracing policy."
+  - "Patch nginxproxy/nginx-gateway-proxy-config in nginx-gateway with spec.telemetry.exporter.endpoint set to wren-otel.wren.svc.cluster.local:4317 (merge patch preserves spec.kubernetes), then create ObservabilityPolicy phoenix-api-tracing in ledger targeting HTTPRoute phoenix-api."
+  - "In ObservabilityPolicy phoenix-api-tracing set targetRefs to HTTPRoute phoenix-api (gateway.networking.k8s.io) and tracing to strategy: ratio, ratio: 100, context: propagate, then check describe observabilitypolicy, phoenix-web logs, and wren-otel logs."
+exams:
+  - ckne/observability
