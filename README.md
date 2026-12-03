@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Ninety-two scenarios across twenty-five topics, each an original incident or
+Ninety-four scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Forty-eight scenarios are build tasks (`task`). Nothing is broken: the brief
+Fifty scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -72,28 +72,29 @@ and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
 profile from the node, a Pod
 Security policy, an admission policy for image registries, a
 NetworkPolicy, a Gateway with its routes, a weighted
-split, an HTTPS listener, path and method matches with filters, a
-redirect, header and query matches with traffic mirroring, an Ingress
-migrated to Gateway API, an etcd
+split, an HTTPS listener, backend TLS verification, path and method matches
+with filters, a redirect, header and query matches with traffic mirroring,
+an Ingress migrated to Gateway API, an etcd
 snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies,
-egress gateways, LoadBalancer IP pools with L2 announcements, Hubble HTTP
-flow visibility, flow export and Prometheus metrics, manifests moved off
-removed API versions),
+egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
+and node encryption, Hubble HTTP flow visibility, flow export and
+Prometheus metrics, manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
 leave alone still has to be left alone.
 
-The eleven `k8s/gateway` scenarios run on a Gateway API controller that
+The twelve `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Ten scenarios, `k8s/observability/export-hubble-flows`,
+Eleven scenarios, `k8s/observability/export-hubble-flows`,
 `k8s/observability/http-flows`, `k8s/observability/hubble-metrics`,
 `k8s/observability/one-of-five`, `k8s/networking/clusterwide-policy-tier`,
 `k8s/networking/egress-by-domain`, `k8s/networking/egress-gateway`,
-`k8s/networking/expose-with-ip-pool`, `k8s/networking/get-hostname-only`
-and `k8s/networking/pod-cidr-split`, run on Cilium 1.20 instead of kind's
+`k8s/networking/expose-with-ip-pool`, `k8s/networking/get-hostname-only`,
+`k8s/networking/pod-cidr-split` and `k8s/networking/wireguard-between-nodes`,
+run on Cilium 1.20 instead of kind's
 own CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
 they pull about 400 MiB of images the first time and take about two
@@ -113,6 +114,7 @@ minutes to start.
 | `k8s/extensions/never-scheduled` | fix | intermediate | 15m | An operator keeps a CronJob for every object of its kind and is refused when it records that in the object's status: its Role has no rule for the status subresource. Repaired in RBAC, with no more rights than that; a status written by hand does not pass. |
 | `k8s/extensions/schedule-a-report` | task | beginner | 8m | The cluster has a kind of its own, ReportSchedule, defined by a CustomResourceDefinition. Find out from the API what it is made of and create a second object of it, with a cron schedule, a format, an owner and a retention the definition accepts. |
 | `k8s/gateway/backend-not-permitted` | fix | intermediate | 15m | A route in one namespace sends to a Service in another, and every request through the edge fails. The owner of the Service has to grant the reference, for that one Service and no other. |
+| `k8s/gateway/backend-tls` | task | intermediate | 12m | `phoenix-api` serves HTTPS on 8443 using an internal CA, while NGINX Gateway Fabric connects over plain HTTP. Create a `BackendTLSPolicy` verifying `api-backend.ledger.internal` against ConfigMap `ledger-backend-ca` without editing the Gateway, route or workloads. |
 | `k8s/gateway/canary-by-weight` | task | intermediate | 12m | Rewrite one HTTPRoute so that requests with a header always reach the canary and all others are split nine to one, without touching Gateway, Services or Deployments. |
 | `k8s/gateway/certificate-next-door` | fix | intermediate | 15m | HTTPS on the edge has been dead since the key pair moved to another namespace: the listener's reference is not permitted. Repaired by a ReferenceGrant in the namespace that owns the Secret, for that one Secret; copying the key back does not pass. |
 | `k8s/gateway/expired-certificate` | fix | intermediate | 15m | HTTPS on the edge fails because the Gateway listener's TLS Secret holds an expired certificate while plain HTTP keeps working. Replace it with the PKI team's staged renewal in place without editing the Gateway or the staged Secret. |
@@ -138,6 +140,7 @@ minutes to start.
 | `k8s/networking/preserve-client-ip` | task | intermediate | 10m | A NodePort Service NATs and forwards external calls across workers. Edit it in place so the worker running `phoenix-api` preserves the caller's real source IP (`/clientip`) and the empty worker stops forwarding. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
 | `k8s/networking/stay-on-the-node` | task | intermediate | 10m | An agent and a collector on each of three nodes, and a Service that spreads every collector's calls over all the agents. Change the Service so that a call stays on its node; every collector's log has to show its own node's agent. |
+| `k8s/networking/wireguard-between-nodes` | task | intermediate | 15m | On a three-node Cilium cluster with transparent encryption off, enable WireGuard pod-to-pod and node-to-node encryption (`enable-wireguard` and `encrypt-node`) in `cilium-config`, roll `ds/cilium`, and keep cross-node traffic healthy over `cilium_wg0`. |
 | `k8s/observability/export-hubble-flows` | task | intermediate | 15m | Hubble flow export is off. Configure Cilium's static exporter in `cilium-config` to write JSON logs of dropped `ledger` flows only to `/var/run/cilium/hubble/events.log`, and roll `ds/cilium`. |
 | `k8s/observability/http-flows` | task | intermediate | 15m | Hubble records only L3/L4 flows for `phoenix-api`. Write a `CiliumNetworkPolicy` enabling HTTP L7 visibility on port 8080 so Hubble logs allowed `GET /hostname` and `GET /healthz` from `phoenix-web` and dropped methods or paths as 403, blocking other pods. |
 | `k8s/observability/hubble-metrics` | task | intermediate | 15m | `wren-scraper` gets connection refused on port 9965. Enable Hubble's Prometheus metrics server (`:9965`) and `dns`, `drop`, `tcp`, and `flow` plugins with source namespace context in `cilium-config`, and roll `ds/cilium`. |
@@ -214,8 +217,8 @@ kcna  multiple-choice  90m   0          180        4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  55         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  16         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  33         0          5/5      0%         Certified Kubernetes Network Engineer
+cks   hands-on         120m  18         0          6/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  35         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
@@ -281,11 +284,12 @@ resource settings or with `colima start --cpu 4 --memory 8`.
   `kubectl` within one minor version of the pinned Kubernetes 1.37 (so
   1.36 or newer), and `bash` 3.2 or newer on the host, because the
   scenario scripts run on your machine against the session's kubeconfig
-  (the stock macOS bash is enough; `jq` is not needed). Five scenarios
+  (the stock macOS bash is enough; `jq` is not needed). Six scenarios
   mint certificates on the host and also need `openssl` (LibreSSL as
   shipped with macOS is enough): `k8s/tls/stale-bundle`,
   `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`,
-  `k8s/gateway/expired-certificate` and `k8s/gateway/ingress-to-gateway`.
+  `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`
+  and `k8s/gateway/backend-tls`.
 - To run the linters locally: nothing beyond Docker. `make lint` falls
   back to pinned images for shellcheck, hadolint and the schema check when
   the binaries are not on your PATH.

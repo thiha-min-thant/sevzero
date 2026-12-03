@@ -195,7 +195,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
-| Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
+| Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`) | RuntimeClass |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
@@ -219,7 +219,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Network Security and Policy (25%)** | | |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules), `networking/egress-by-domain` (CiliumNetworkPolicy with `toFQDNs` and DNS L7 visibility), `networking/clusterwide-policy-tier` (cluster-wide deny tier via CiliumClusterwideNetworkPolicy overriding tenant policies) | AdminNetworkPolicy |
 | TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it), `gateway/expired-certificate` (an expired TLS Secret replaced from a staged renewal) | |
-| Node and pod encryption, pod-level authentication | | WireGuard between nodes *(multi-node)*, mutual authentication *(SPIRE)* |
+| Node and pod encryption, pod-level authentication | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption on a three-node cluster), `gateway/backend-tls` (end-to-end TLS and backend certificate verification via Gateway API `BackendTLSPolicy`) | mutual authentication *(SPIRE)* |
 | **Observability (15%)** | | |
 | Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy), `observability/export-hubble-flows` (static JSON flow export with verdict and namespace allowlist) | |
 | Metrics, tracing | `observability/hubble-metrics` (Hubble Prometheus metrics server with `dns`, `drop`, `tcp` and `flow` plugins and namespace context) | tracing end to end |
@@ -228,7 +228,7 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and forty-eight scenarios
+1. **More build tasks.** The `task` type exists and fifty scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -239,8 +239,9 @@ In the order they unblock the most curriculum weight:
    may list workers (`workloads/agent-on-every-node` runs on a control
    plane and two of them); the `scheduling` topic,
    `networking/stay-on-the-node`, `networking/preserve-client-ip`,
-   `networking/pod-cidr-split`, `networking/egress-gateway` and
-   `networking/expose-with-ip-pool` are built on that. What needs the node's files
+   `networking/pod-cidr-split`, `networking/egress-gateway`,
+   `networking/expose-with-ip-pool` and
+   `networking/wireguard-between-nodes` are built on that. What needs the node's files
    but leaves its kubelet running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever` edits a static pod manifest
@@ -254,10 +255,10 @@ In the order they unblock the most curriculum weight:
    Gateway Fabric v2.9.1 once, and the `gateway` scenarios install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
-   from the released chart by a script that CI re-runs and compares. Ten
-   scenarios use it so far, including multi-node egress gateways and
-   LB-IPAM/L2 Announcements; node-to-node encryption also needs more than one
-   node. Still to come, in the
+   from the released chart by a script that CI re-runs and compares. Eleven
+   scenarios use it so far, including multi-node egress gateways,
+   LB-IPAM/L2 Announcements and WireGuard pod and node encryption. Still to
+   come, in the
    same form: an ingress controller, metrics-server, Falco, Trivy and
    kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
