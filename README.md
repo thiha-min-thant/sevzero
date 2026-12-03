@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Eighty-four scenarios across twenty-five topics, each an original incident or
+Eighty-six scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -51,16 +51,16 @@ stress-ng, toxiproxy, libfaketime, libfiu, Chaos Mesh or chaoskube. The
 remaining scenarios are configuration mistakes, which no injector produces.
 The design is in [docs/chaos-engineering.md](docs/chaos-engineering.md).
 
-Four scenarios are capture-the-flag (`ctf`). The flag sits where an
+Five scenarios are capture-the-flag (`ctf`). The flag sits where an
 investigation leads (a deleted file a process still holds open, a loopback
 listener nobody wrote down, a value a container snapshotted before it was
-rotated, a certificate a server still presents and no file holds), differs
-in every session, and is submitted with
-`sev check --flag`; the check still grades what the brief said to leave
+rotated, a receipt inside a shellless pod's volume, a certificate a server
+still presents and no file holds), differs in every session, and is submitted
+with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Forty-one scenarios are build tasks (`task`). Nothing is broken: the brief
+Forty-two scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -75,8 +75,8 @@ NetworkPolicy, a Gateway with its routes, a weighted
 split, an HTTPS listener, path and method matches with filters, a
 redirect, header and query matches with traffic mirroring, an Ingress
 migrated to Gateway API, an etcd
-snapshot, HTTP-aware and FQDN-aware Cilium policies, manifests moved off
-removed API versions),
+snapshot, HTTP-aware and FQDN-aware Cilium policies with Hubble HTTP flow
+visibility, manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
@@ -86,9 +86,10 @@ The eleven `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Three scenarios, `k8s/observability/one-of-five`,
-`k8s/networking/get-hostname-only` and `k8s/networking/egress-by-domain`,
-run on Cilium 1.20 instead of kind's own CNI, with Hubble for the flows
+Four scenarios, `k8s/observability/http-flows`,
+`k8s/observability/one-of-five`, `k8s/networking/get-hostname-only` and
+`k8s/networking/egress-by-domain`, run on Cilium 1.20 instead of kind's own
+CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
 they pull about 400 MiB of images the first time and take about two
 minutes to start.
@@ -128,6 +129,7 @@ minutes to start.
 | `k8s/networking/preserve-client-ip` | task | intermediate | 10m | A NodePort Service NATs and forwards external calls across workers. Edit it in place so the worker running `phoenix-api` preserves the caller's real source IP (`/clientip`) and the empty worker stops forwarding. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
 | `k8s/networking/stay-on-the-node` | task | intermediate | 10m | An agent and a collector on each of three nodes, and a Service that spreads every collector's calls over all the agents. Change the Service so that a call stays on its node; every collector's log has to show its own node's agent. |
+| `k8s/observability/http-flows` | task | intermediate | 15m | Hubble records only L3/L4 flows for `phoenix-api`. Write a `CiliumNetworkPolicy` enabling HTTP L7 visibility on port 8080 so Hubble logs allowed `GET /hostname` and `GET /healthz` from `phoenix-web` and dropped methods or paths as 403, blocking other pods. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/probes/restart-when-stuck` | task | intermediate | 12m | An importer loads slowly and its worker gets stuck once per pod. Write a startup and a liveness probe so that the kubelet restarts it when it is stuck and never while it loads. Graded on the restart that follows. |
@@ -156,6 +158,7 @@ minutes to start.
 | `k8s/workloads/audit-every-minute` | task | intermediate | 12m | Create a CronJob that records once a minute which pod answers, never overlaps, is cut off after 20 seconds, never retries and keeps two successful runs and one failed. Graded on a run that completed. |
 | `k8s/workloads/blue-to-green` | task | intermediate | 12m | Bring up a green Deployment beside blue and switch the Service to it in place. Blue keeps running untouched, and the caller must not miss a call. |
 | `k8s/workloads/canary-by-replicas` | task | intermediate | 12m | Give a canary about a fifth of a Service's traffic with core objects only: a second Deployment the existing Service selects, whose selector cannot claim the stable pods. Service and stable Deployment stay untouched. |
+| `k8s/workloads/debug-a-pod` | ctf | intermediate | 15m | An init container wrote a session receipt to an in-memory volume before its bootstrap Secret was deleted, and the running container has no shell. Recover the receipt in place with an ephemeral debug container without restarting or copying the pod. |
 | `k8s/workloads/log-to-stdout` | task | intermediate | 12m | An application logs to a file, so `kubectl logs` shows nothing. Add a sidecar that follows the file on its standard output, with the volume read-only and the same restrictions as the main container. |
 | `k8s/workloads/reindex-in-parallel` | task | intermediate | 12m | Create a Job that completes six runs two at a time, retries as new pods at most three times, is given up on after 150 seconds and is cleaned up ten minutes after it finished. Graded once the six runs have succeeded. |
 | `k8s/workloads/rolling-without-a-dip` | task | intermediate | 12m | A Deployment replaces all four pods at once. Set a rolling strategy that never drops below four available nor exceeds five, make an update under it, and the caller must not log one failed call. |
@@ -198,10 +201,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  52         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  33         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  13         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  26         0          4/5      0%         Certified Kubernetes Network Engineer
+cka   hands-on         120m  53         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
+cks   hands-on         120m  14         0          6/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  27         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

@@ -149,7 +149,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name), `storage/class-that-keeps` (a StorageClass and dynamic provisioning through it) | a claim to expand |
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready` | |
-| Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout` | |
+| Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout`, `workloads/debug-a-pod` (inspecting a shellless running container in place with `kubectl debug`) | |
 | Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest) | a broken kubelet, etcd backup and restore *(runtime: node shell)* |
 | Resource usage | | `kubectl top` *(needs metrics-server)* |
 
@@ -169,7 +169,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Application Observability and Maintenance (15%)** | | |
 | Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck` | |
 | Container logs | `workloads/log-to-stdout` | |
-| API deprecations, debugging | `upgrades/removed-api-versions` | `kubectl debug` |
+| API deprecations, debugging | `upgrades/removed-api-versions`, `workloads/debug-a-pod` (attaching an ephemeral container with `kubectl debug`) | |
 | **Application Environment, Configuration and Security (25%)** | | |
 | ConfigMaps, quotas, ServiceAccounts and RBAC | `config/missing-key`, `config/stale-environment`, `resources/over-quota`, `rbac/forbidden-settings`, `rbac/account-for-the-reporter`, `rbac/token-for-one` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | |
@@ -198,7 +198,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
-| Detecting threats in the network | `observability/one-of-five` | |
+| Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests) | |
 | Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod) | Falco *(add-on)*; an audit policy *(runtime: node shell)* |
 
 ### CKNE
@@ -221,14 +221,14 @@ need something the k8s runtime does not offer yet; see the last section.
 | TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it), `gateway/expired-certificate` (an expired TLS Secret replaced from a staged renewal) | |
 | Node and pod encryption, pod-level authentication | | WireGuard between nodes *(multi-node)*, mutual authentication *(SPIRE)* |
 | **Observability (15%)** | | |
-| Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts) | HTTP-level flows, exporting flows |
+| Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy) | exporting flows |
 | Metrics, tracing | | Hubble metrics for Prometheus; tracing end to end |
 
 ## What the open items need
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and forty-one scenarios
+1. **More build tasks.** The `task` type exists and forty-two scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -253,7 +253,7 @@ In the order they unblock the most curriculum weight:
    Gateway Fabric v2.9.1 once, and the `gateway` scenarios install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
-   from the released chart by a script that CI re-runs and compares. Three
+   from the released chart by a script that CI re-runs and compares. Four
    scenarios use it so far; CKNE's traffic-management competencies that
    Cilium serves (egress gateways, routing to expose networks) and
    node-to-node encryption need more than one node. Still to come, in the
