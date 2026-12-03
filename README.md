@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Eighty-eight scenarios across twenty-five topics, each an original incident or
+Ninety scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Forty-four scenarios are build tasks (`task`). Nothing is broken: the brief
+Forty-six scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -76,7 +76,8 @@ split, an HTTPS listener, path and method matches with filters, a
 redirect, header and query matches with traffic mirroring, an Ingress
 migrated to Gateway API, an etcd
 snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies
-with Hubble HTTP flow visibility, manifests moved off removed API versions),
+with Hubble HTTP flow visibility, flow export and Prometheus metrics,
+manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
 inside the container, what the API server admits. What the brief says to
@@ -86,7 +87,8 @@ The eleven `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Six scenarios, `k8s/observability/http-flows`,
+Eight scenarios, `k8s/observability/export-hubble-flows`,
+`k8s/observability/http-flows`, `k8s/observability/hubble-metrics`,
 `k8s/observability/one-of-five`, `k8s/networking/clusterwide-policy-tier`,
 `k8s/networking/egress-by-domain`, `k8s/networking/get-hostname-only` and
 `k8s/networking/pod-cidr-split`, run on Cilium 1.20 instead of kind's own
@@ -132,7 +134,9 @@ minutes to start.
 | `k8s/networking/preserve-client-ip` | task | intermediate | 10m | A NodePort Service NATs and forwards external calls across workers. Edit it in place so the worker running `phoenix-api` preserves the caller's real source IP (`/clientip`) and the empty worker stops forwarding. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
 | `k8s/networking/stay-on-the-node` | task | intermediate | 10m | An agent and a collector on each of three nodes, and a Service that spreads every collector's calls over all the agents. Change the Service so that a call stays on its node; every collector's log has to show its own node's agent. |
+| `k8s/observability/export-hubble-flows` | task | intermediate | 15m | Hubble flow export is off. Configure Cilium's static exporter in `cilium-config` to write JSON logs of dropped `ledger` flows only to `/var/run/cilium/hubble/events.log`, and roll `ds/cilium`. |
 | `k8s/observability/http-flows` | task | intermediate | 15m | Hubble records only L3/L4 flows for `phoenix-api`. Write a `CiliumNetworkPolicy` enabling HTTP L7 visibility on port 8080 so Hubble logs allowed `GET /hostname` and `GET /healthz` from `phoenix-web` and dropped methods or paths as 403, blocking other pods. |
+| `k8s/observability/hubble-metrics` | task | intermediate | 15m | `wren-scraper` gets connection refused on port 9965. Enable Hubble's Prometheus metrics server (`:9965`) and `dns`, `drop`, `tcp`, and `flow` plugins with source namespace context in `cilium-config`, and roll `ds/cilium`. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/probes/restart-when-stuck` | task | intermediate | 12m | An importer loads slowly and its worker gets stuck once per pod. Write a startup and a liveness probe so that the kubelet restarts it when it is stuck and never while it loads. Graded on the restart that follows. |
@@ -206,8 +210,8 @@ kcna  multiple-choice  90m   0          180        4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  54         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  15         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  29         0          4/5      0%         Certified Kubernetes Network Engineer
+cks   hands-on         120m  16         0          6/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  31         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
