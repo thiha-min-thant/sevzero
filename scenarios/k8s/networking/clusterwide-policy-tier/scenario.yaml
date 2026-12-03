@@ -1,0 +1,41 @@
+spec_version: 1
+id: k8s/networking/clusterwide-policy-tier
+title: Cluster-wide policy above tenants
+description: |
+  Platform service wren-control runs in namespace wren on TCP port 8080.
+  Tenant namespaces ledger and gameday each already carry an allow-all
+  NetworkPolicy named tenant-allow-all owned by the tenant teams, so every
+  pod in both namespaces currently reaches wren-control.
+
+  This cluster runs Cilium. Write a CiliumClusterwideNetworkPolicy named
+  wren-control-deny that uses Cilium's explicit deny rules (ingressDeny or
+  egressDeny) so that all pods in namespaces ledger and gameday are blocked
+  from reaching wren-control (labelled app=wren-control in namespace wren)
+  on TCP port 8080, overriding the tenant namespaces' allow-all policies.
+
+  Requirements:
+  - Block all pods in ledger and gameday from reaching wren-control on TCP
+    port 8080 using namespace and pod endpoint selectors (not individual
+    caller pod labels or hardcoded IP CIDRs).
+  - wren-ops in namespace wren continues to reach wren-control, and
+    wren-control stays Ready.
+  - phoenix-web in namespace ledger continues to reach phoenix-api in
+    ledger, and phoenix-api stays Ready.
+  - Leave both tenant-allow-all NetworkPolicies, all Deployments, Services,
+    and namespace labels untouched, and do not add namespace-scoped
+    NetworkPolicy or CiliumNetworkPolicy objects.
+
+  Three callers log their reachability every few seconds: wren-ops in wren,
+  phoenix-web in ledger, and phoenix-drill in gameday.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the tenant policies and caller logs: kubectl get networkpolicy -A and logs of deploy/wren-ops (wren), deploy/phoenix-web (ledger), and deploy/phoenix-drill (gameday). Additive NetworkPolicies cannot override tenant-allow-all."
+  - "CiliumClusterwideNetworkPolicy supports explicit deny rules (ingressDeny and egressDeny) that take precedence over Kubernetes NetworkPolicies. Check kubectl explain ciliumclusterwidenetworkpolicy.spec.egressDeny and .ingressDeny."
+  - "Match namespaces with io.kubernetes.pod.namespace: select ledger and gameday in endpointSelector with egressDeny toEndpoints (wren, app=wren-control) on TCP 8080, or ingressDeny on wren-control with enableDefaultDeny.ingress set to false."
+exams:
+  - ckne/network-security-and-policy
+  - cks/cluster-setup
