@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: target-ingress
+  namespace: gameday
+spec:
+  endpointSelector:
+    matchLabels:
+      app: wren-target
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: wren-probe
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

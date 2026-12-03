@@ -198,7 +198,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Isolation, pod-to-pod encryption | | RuntimeClass; Cilium or Istio *(add-on)* |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
-| Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests) | |
+| Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
 | Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod) | Falco *(add-on)*; an audit policy *(runtime: node shell)* |
 
 ### CKNE
@@ -221,14 +221,14 @@ need something the k8s runtime does not offer yet; see the last section.
 | TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it), `gateway/expired-certificate` (an expired TLS Secret replaced from a staged renewal) | |
 | Node and pod encryption, pod-level authentication | | WireGuard between nodes *(multi-node)*, mutual authentication *(SPIRE)* |
 | **Observability (15%)** | | |
-| Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy) | exporting flows |
-| Metrics, tracing | | Hubble metrics for Prometheus; tracing end to end |
+| Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy), `observability/export-hubble-flows` (static JSON flow export with verdict and namespace allowlist) | |
+| Metrics, tracing | `observability/hubble-metrics` (Hubble Prometheus metrics server with `dns`, `drop`, `tcp` and `flow` plugins and namespace context) | tracing end to end |
 
 ## What the open items need
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and forty-four scenarios
+1. **More build tasks.** The `task` type exists and forty-six scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -253,7 +253,7 @@ In the order they unblock the most curriculum weight:
    Gateway Fabric v2.9.1 once, and the `gateway` scenarios install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
-   from the released chart by a script that CI re-runs and compares. Six
+   from the released chart by a script that CI re-runs and compares. Eight
    scenarios use it so far; CKNE's traffic-management competencies that
    Cilium serves (egress gateways, routing to expose networks) and
    node-to-node encryption need more than one node. Still to come, in the

@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/observability/export-hubble-flows
+title: Export dropped flows from Hubble
+description: |
+  In namespace ledger, phoenix-web sends requests to phoenix-api on TCP
+  port 8080 (allowed) and also probes the retired port 9090, which
+  CiliumNetworkPolicy api-ingress drops. In namespace gameday, wren-probe
+  runs a separate drill against wren-target whose blocked port 9091 is
+  dropped by CiliumNetworkPolicy target-ingress.
+
+  This cluster uses Cilium with Hubble enabled, but Hubble flow export is
+  currently off. The security team needs a persistent JSON audit log on
+  the node capturing only dropped flows in namespace ledger:
+
+  - Configure Cilium's Hubble flow exporter in ConfigMap cilium-config
+    (namespace kube-system) to write JSON flow records to
+    /var/run/cilium/hubble/events.log.
+  - Configure an allowlist filter so that only DROPPED flows in namespace
+    ledger are exported. Forwarded traffic and dropped traffic from other
+    namespaces (such as gameday) must not be written to the export file.
+  - Roll DaemonSet cilium in kube-system so the running agent picks up
+    the export settings and actively writes new matching flow records to
+    /var/run/cilium/hubble/events.log.
+
+  Do not modify the Deployments, Services, or CiliumNetworkPolicies in
+  ledger or gameday, and keep Cilium and Hubble healthy.
+track: k8s
+topic: observability
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Cilium's static Hubble exporter is configured in kube-system/cilium-config. Check exact keys with: kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-agent --help | grep hubble-export"
+  - "Set hubble-export-file-path to /var/run/cilium/hubble/events.log and hubble-export-allowlist to a JSON FlowFilter matching ledger (e.g. source_pod \"ledger/\") and verdict [\"DROPPED\"]. Restart ds/cilium to apply ConfigMap changes."
+  - "Patch cilium-config with hubble-export-file-path=/var/run/cilium/hubble/events.log and hubble-export-allowlist='{\"source_pod\":[\"ledger/\"],\"verdict\":[\"DROPPED\"]}', rollout restart ds/cilium, then tail the log in cilium-agent."
+exams:
+  - ckne/observability
+  - cks/monitoring-logging-and-runtime-security
