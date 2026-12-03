@@ -108,21 +108,21 @@ need something the k8s runtime does not offer yet; see the last section.
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Kubernetes Fundamentals | 44% | 70 | what a container runtime does, low-level and high-level |
-| Container Orchestration | 28% | 48 | more troubleshooting from symptoms |
-| Cloud Native Application Delivery | 16% | 31 | the stages of a CI/CD pipeline |
-| Cloud Native Architecture | 12% | 23 | cost management, roles and personas, open standards |
+| Kubernetes Fundamentals | 44% | 72 | |
+| Container Orchestration | 28% | 50 | |
+| Cloud Native Application Delivery | 16% | 32 | |
+| Cloud Native Architecture | 12% | 26 | |
 
 ### KCSA
 
 | Domain | Weight | Questions | Open |
 |---|---|---|---|
-| Overview of Cloud Native Security | 14% | 20 | the 4Cs by name, controls and frameworks |
-| Kubernetes Cluster Component Security | 22% | 34 | kube-proxy, container networking |
-| Kubernetes Security Fundamentals | 22% | 40 | aggregated ClusterRoles, the user-facing roles (admin, edit, view) side by side |
-| Kubernetes Threat Model | 16% | 26 | data flow, persistence |
-| Platform Security | 16% | 27 | image scanning, signature verification, observability tooling |
-| Compliance and Security Frameworks | 10% | 14 | compliance frameworks by name (NIST, PCI DSS), MITRE ATT&CK |
+| Overview of Cloud Native Security | 14% | 23 | |
+| Kubernetes Cluster Component Security | 22% | 37 | |
+| Kubernetes Security Fundamentals | 22% | 42 | |
+| Kubernetes Threat Model | 16% | 29 | |
+| Platform Security | 16% | 31 | |
+| Compliance and Security Frameworks | 10% | 18 | |
 
 ### CKA
 
@@ -260,16 +260,16 @@ In the order they unblock the most curriculum weight:
    kube-bench. NGINX Gateway
    Fabric also ships an install with the Gateway API Inference Extension,
    which is where CKNE's "Optimizing LLM Traffic" would start.
-4. **Larger question banks.** The banks hold 172 (KCNA) and 161 (KCSA)
-   questions, nearly three papers of sixty each, so a third paper
-   repeats little of what the first two asked. The
-   real exams draw from a much larger pool; three papers' worth per exam
-   is the next mark. What is left to write leans on pages outside the
-   Kubernetes documentation, which is slower: every answer is checked
-   against the page it cites. KCNA has its first questions from such
-   pages (the OCI, the CNCF glossary on service meshes and serverless,
-   Argo CD, Flux, Helm, Prometheus); KCSA has none yet on NIST, PCI DSS,
-   MITRE ATT&CK, image scanners or image signing.
+4. **Larger question banks.** Both banks hold 180 questions (KCNA and
+   KCSA), three full papers of sixty each, covering the open topics in the
+   tables above, including pages outside the Kubernetes documentation
+   (containerd, CRI-O, OCI, the CNCF glossary, FinOps, Gateway API
+   personas, OpenTelemetry, Argo CD, Flux, Helm and Prometheus for KCNA;
+   the 4Cs, CIS Benchmark, Trivy, Sigstore and Cosign, Falco, NIST
+   SP 800-190 and CSF 2.0, PCI DSS and MITRE ATT&CK for Containers for
+   KCSA). The real exams draw from a larger pool, so deeper coverage per
+   domain remains open; every new question is still checked against the
+   page it cites.
 5. **Mock sittings closer to the exam.** `sev mock` exists. A hands-on
    sitting holds about six scenarios where the exam sets fifteen to
    twenty shorter tasks, each in a cluster that is already running: more

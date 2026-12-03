@@ -226,6 +226,39 @@ questions:
     answer: 1
     explanation: Secrets required for pods should be stored within Kubernetes Secrets as opposed to alternatives such as ConfigMap, and Secret resources stored within etcd should be encrypted at rest. Pods needing secrets should have these automatically mounted through volumes, preferably stored in memory like with the emptyDir.medium option.
     reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-overview-4cs-names
+    domain: overview-of-cloud-native-security
+    question: The 4C security model divides cloud native security into four concentric layers from outermost infrastructure to innermost application. What are the four Cs?
+    options:
+      - Cloud, Cluster, Container, Code
+      - Confidentiality, Control, Compliance, Cryptography
+      - Compute, Configuration, Connectivity, Credentials
+      - Create, Configure, Check, Contain
+    answer: 1
+    explanation: "The 4C security model divides cloud native security techniques into four layers: Cloud (underlying infrastructure), Cluster (Kubernetes control plane and nodes), Container (images and runtime), and Code (application source code and dependencies)."
+    reference: https://www.cncf.io/blog/2022/02/14/kubernetes-security-best-practices-definitive-guide/
+  - id: kcsa-overview-native-policy-controls
+    domain: overview-of-cloud-native-security
+    question: According to the Kubernetes Security overview, which pair of Kubernetes-native mechanisms lets you define declarative security policies for network packet filtering and API change restrictions?
+    options:
+      - ConfigMap and LimitRange
+      - NetworkPolicy and ValidatingAdmissionPolicy
+      - PodDisruptionBudget and PriorityClass
+      - Ingress and EndpointSlice
+    answer: 2
+    explanation: The Kubernetes Security overview notes that you can define security policies using Kubernetes-native mechanisms such as NetworkPolicy (declarative control over network packet filtering) and ValidatingAdmissionPolicy (declarative restrictions on what changes someone can make using the Kubernetes API), alongside preventative or detective controls from the wider ecosystem.
+    reference: https://kubernetes.io/docs/concepts/security/
+  - id: kcsa-overview-cis-benchmark
+    domain: overview-of-cloud-native-security
+    question: What does the CIS Kubernetes Benchmark provide?
+    options:
+      - A validating admission webhook that blocks container images without cryptographic signatures
+      - A container runtime that isolates untrusted Pods inside lightweight virtual machines
+      - Secure configuration guidelines for Kubernetes developed through a community consensus process
+      - A kernel eBPF agent that detects suspicious system calls at runtime
+    answer: 3
+    explanation: The CIS Kubernetes Benchmark is the product of a community consensus process and consists of secure configuration guidelines developed for Kubernetes. Runtime sandboxing, admission signature verification, and syscall detection are handled by separate tools rather than the benchmark specification.
+    reference: https://www.cisecurity.org/benchmark/kubernetes
   # ---- Kubernetes Cluster Component Security (22%) ----
   - id: kcsa-components-etcd-write
     domain: kubernetes-cluster-component-security
@@ -602,6 +635,39 @@ questions:
     answer: 3
     explanation: All safe sysctls are enabled by default. All unsafe sysctls are disabled by default and must be allowed manually by the cluster admin on a per-node basis, with a flag of the kubelet. Pods with disabled unsafe sysctls will be scheduled, but will fail to launch.
     reference: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/
+  - id: kcsa-components-kube-proxy-rbac
+    domain: kubernetes-cluster-component-security
+    question: Which built-in RBAC ClusterRole grants access to the API resources required by the kube-proxy component?
+    options:
+      - system:kube-controller-manager
+      - system:node
+      - system:kube-scheduler
+      - system:node-proxier
+    answer: 4
+    explanation: Under core component roles, the RBAC documentation defines the default ClusterRole system:node-proxier (bound by default to system:kube-proxy), which allows access to the resources required by the kube-proxy component. The other three roles serve kubelets, kube-scheduler, and kube-controller-manager.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-components-kube-proxy-metrics-bind
+    domain: kubernetes-cluster-component-security
+    question: On which address and port does kube-proxy bind its metrics server by default, keeping metrics off external network interfaces unless configured otherwise?
+    options:
+      - 127.0.0.1:10249
+      - 0.0.0.0:10249
+      - 0.0.0.0:10256
+      - 127.0.0.1:10250
+    answer: 1
+    explanation: In the kube-proxy CLI reference, --metrics-bind-address defaults to 127.0.0.1:10249, binding the metrics server to localhost rather than all interfaces (0.0.0.0:10249). Address 0.0.0.0:10256 is the default for --healthz-bind-address.
+    reference: https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/
+  - id: kcsa-components-cni-network-policies
+    domain: kubernetes-cluster-component-security
+    question: A cluster runs a basic CNI plugin that provides Pod connectivity but does not support NetworkPolicy. An administrator applies a default-deny NetworkPolicy in every namespace. What is the effect on Pod traffic?
+    options:
+      - kube-proxy blocks all cross-namespace Pod traffic until a NetworkPolicy-capable CNI plugin is installed
+      - "None: NetworkPolicies are implemented by the network plugin, so creating them without a controller that implements them has no effect"
+      - kube-apiserver rejects the NetworkPolicy objects at admission time because no network controller is present
+      - The kubelet enforces the ingress rules on each node, while egress rules are ignored
+    answer: 2
+    explanation: Network policies are implemented by the cluster's network plugin. To use NetworkPolicies, the cluster must run a networking solution that supports them; creating a NetworkPolicy resource without a controller that implements it has no effect, leaving Pod traffic unrestricted.
+    reference: https://kubernetes.io/docs/concepts/services-networking/network-policies/
   # ---- Kubernetes Security Fundamentals (22%) ----
   - id: kcsa-fundamentals-pss-restricted
     domain: kubernetes-security-fundamentals
@@ -1044,6 +1110,28 @@ questions:
     answer: 4
     explanation: "The Privileged policy is purposely-open, and entirely unrestricted. This type of policy is typically aimed at system- and infrastructure-level workloads managed by privileged, trusted users. It is defined by an absence of restrictions: a Pod to which it applies is able to bypass typical container isolation mechanisms."
     reference: https://kubernetes.io/docs/concepts/security/pod-security-standards/
+  - id: kcsa-fundamentals-aggregated-clusterroles
+    domain: kubernetes-security-fundamentals
+    question: An aggregated ClusterRole defines an aggregationRule with clusterRoleSelectors, and an administrator manually adds an extra rule under its rules field. What happens to that manual rule?
+    options:
+      - The control plane merges the manual rule permanently ahead of the aggregated rules
+      - The API server rejects the ClusterRole because rules and aggregationRule cannot be set together
+      - The control plane overwrites any manually specified values in the rules field with the combined rules from matching ClusterRoles
+      - The manual rule disables label-based aggregation until the rules field is emptied
+    answer: 3
+    explanation: The RBAC documentation cautions that the control plane overwrites any values manually specified in the rules field of an aggregated ClusterRole. To change or add permissions, you must do so in the ClusterRole objects selected by the aggregationRule.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - id: kcsa-fundamentals-user-facing-roles
+    domain: kubernetes-security-fundamentals
+    question: When bound to a namespace through a RoleBinding, how do the default user-facing ClusterRoles admin, edit, and view compare on Roles, RoleBindings, and Secrets?
+    options:
+      - admin, edit, and view all grant read access to Secrets, differing only in whether they can modify workloads
+      - admin and edit can both create RoleBindings and read Secrets; view can read Secrets but not modify them
+      - admin can modify the Namespace itself and ResourceQuotas; edit can create Roles; view can read RoleBindings
+      - admin can manage Roles, RoleBindings, and Secrets; edit can read and write Secrets but cannot view or modify Roles or RoleBindings; view cannot view Roles, RoleBindings, or Secrets
+    answer: 4
+    explanation: In the RBAC user-facing roles table, admin grants read/write access to most namespace resources including Roles, RoleBindings, and Secrets (but not writing ResourceQuotas or the Namespace itself); edit allows read/write access to most objects including Secrets, but not viewing or modifying Roles or RoleBindings; view allows read-only access to most objects, excluding Roles, RoleBindings, and Secrets.
+    reference: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
   # ---- Kubernetes Threat Model (16%) ----
   - id: kcsa-threat-impersonate
     domain: kubernetes-threat-model
@@ -1332,6 +1420,39 @@ questions:
     answer: 2
     explanation: "Where a workload requires powerful permissions, the page advises to limit the number of nodes running powerful pods, and to avoid running powerful pods alongside untrusted or publicly-exposed ones: consider using taints and tolerations, NodeAffinity or PodAntiAffinity to ensure pods don't run alongside untrusted or less-trusted Pods."
     reference: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - id: kcsa-threat-hub-and-spoke-data-flow
+    domain: kubernetes-threat-model
+    question: How does Kubernetes structure the API data flow from worker nodes and Pods to the control plane?
+    options:
+      - A hub-and-spoke pattern where all API usage from nodes and Pods terminates at the API server, and no other control plane component is designed to expose remote services
+      - A peer-to-peer pattern where each kubelet writes Pod status directly to etcd and queries kube-scheduler
+      - A multi-entry pattern where kube-controller-manager and kube-scheduler each expose HTTPS endpoints directly to worker nodes
+      - A proxy chain where Pods send API requests through kube-proxy directly to etcd
+    answer: 1
+    explanation: "Kubernetes uses a hub-and-spoke API pattern: all API usage from nodes (or the Pods they run) terminates at the API server, and none of the other control plane components are designed to expose remote services. Concentrating ingress at the API server establishes a single control-plane API trust boundary."
+    reference: https://kubernetes.io/docs/concepts/architecture/control-plane-node-communication/
+  - id: kcsa-threat-persistence-implant-image
+    domain: kubernetes-threat-model
+    question: In the MITRE ATT&CK Containers matrix, how does the Implant Internal Image technique (T1525) give an adversary persistence in a cluster?
+    options:
+      - By modifying the kubelet binary on a worker node to skip TLS verification
+      - By planting malicious code inside container images stored in an internal registry, so newly launched containers execute the payload automatically
+      - By binding the cluster-admin ClusterRole to a compromised ServiceAccount
+      - By exploiting a kernel vulnerability to break out of a running container onto the host
+    answer: 2
+    explanation: Under MITRE ATT&CK T1525 (Implant Internal Image), adversaries implant container or cloud images with malicious code to establish persistence after gaining access. Because pipelines and orchestrators pull from trusted internal registries, new containers launched from the backdoored image execute the adversary's payload.
+    reference: https://attack.mitre.org/techniques/T1525/
+  - id: kcsa-threat-persistence-orchestration-job
+    domain: kubernetes-threat-model
+    question: In the MITRE ATT&CK Containers matrix, how does an adversary use the Container Orchestration Job sub-technique (T1053.007) to maintain persistence in Kubernetes?
+    options:
+      - By intercepting unencrypted Pod-to-Pod traffic across the cluster network
+      - By mounting the host filesystem via a hostPath volume to steal kubelet private keys
+      - By abusing orchestrator scheduling objects such as CronJobs to launch containers executing malicious code on a recurring schedule or keep a set of containers running
+      - By exhausting a node's CPU and memory limits to evict neighbouring Pods
+    answer: 3
+    explanation: "Under MITRE ATT&CK T1053.007 (Scheduled Task/Job: Container Orchestration Job), adversaries abuse task scheduling in container orchestrators such as Kubernetes to launch containers executing malicious code at set times, on a recurring basis like cron, or to maintain a count of containers over time for persistence."
+    reference: https://attack.mitre.org/techniques/T1053/007/
   # ---- Platform Security (16%) ----
   - id: kcsa-platform-admission-phases
     domain: platform-security
@@ -1631,6 +1752,50 @@ questions:
     answer: 2
     explanation: "Webhooks with side effects must skip those side effects when dryRun: true admission requests are handled. A webhook must explicitly indicate that it will not have side effects when run with dryRun (sideEffects: None or NoneOnDryRun), or the dry-run request will not be sent to the webhook and the API request will fail instead."
     reference: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+  - id: kcsa-platform-trivy-container-image
+    domain: platform-security
+    question: What does Trivy inspect when scanning a container image with trivy image?
+    options:
+      - Active network packet flows between Pods across a CNI overlay
+      - Live Linux kernel system calls emitted by running containers on a Kubernetes node
+      - Cryptographic image signatures against a Certificate Authority and transparency log before admission
+      - The image's filesystem layers (OS packages and language-specific dependencies) and image metadata for issues such as known vulnerabilities and exposed secrets
+    answer: 4
+    explanation: Trivy inspects both the files inside a container image (including OS packages and language-specific dependencies) and the container image metadata to detect issues such as known vulnerabilities, exposed secrets, misconfigurations, and software licenses. Live syscall monitoring, signature verification, and packet inspection belong to other tools.
+    reference: https://trivy.dev/docs/latest/target/container-image/
+  - id: kcsa-platform-sigstore-keyless-components
+    domain: platform-security
+    question: In Sigstore's keyless signing architecture, what roles do Fulcio and Rekor play?
+    options:
+      - Fulcio is the certificate authority that issues short-lived signing certificates bound to an OIDC identity; Rekor is the immutable transparency log that records signing events
+      - Fulcio is the transparency log that records image digests; Rekor is the certificate authority that issues long-lived GPG keys
+      - Fulcio is the OCI registry that stores container images; Rekor is the scanner that inspects image layers for CVEs
+      - Fulcio is the admission controller that blocks unsigned Pods; Rekor is the CNI plugin that encrypts registry traffic
+    answer: 1
+    explanation: In Sigstore, Fulcio is a free code-signing certificate authority that validates OpenID Connect (OIDC) tokens and issues short-lived certificates binding an ephemeral key to a verified identity. Rekor is an append-only, tamper-resistant transparency log that records signing events for public auditability and verification.
+    reference: https://docs.sigstore.dev/about/overview/
+  - id: kcsa-platform-cosign-verify-identity
+    domain: platform-security
+    question: When verifying a container image signed with Cosign keyless signing, why must you pass --certificate-identity and --certificate-oidc-issuer to cosign verify?
+    options:
+      - To authenticate Cosign to the private container registry so it can pull the image layers
+      - To verify that the signature came from the expected signer identity vouched for by a trusted OpenID Connect issuer, rather than any valid Sigstore user
+      - To publish the image's digest and signature to the Rekor transparency log for the first time
+      - To request a new short-lived signing certificate from Fulcio during verification
+    answer: 2
+    explanation: For keyless verification, cosign verify requires --certificate-identity (or a regexp) to match the expected identity in the Fulcio certificate and --certificate-oidc-issuer (or a regexp) to pin the OIDC provider that vouched for it. Without both constraints, a signature from any identity on the public instance would pass.
+    reference: https://docs.sigstore.dev/cosign/verifying/verify/
+  - id: kcsa-platform-falco-runtime-detection
+    domain: platform-security
+    question: How does Falco detect unexpected runtime behaviour inside containers and on Kubernetes nodes?
+    options:
+      - It unpacks container images in a registry before deployment and checks installed packages against CVE databases
+      - It intercepts Kubernetes API requests as a validating admission webhook and rejects non-compliant Pods before scheduling
+      - It parses Linux system calls from the kernel at runtime, evaluates the event stream against a rules engine, and alerts when a rule is violated
+      - It injects a sidecar proxy into every Pod to enforce mutual TLS and Layer 7 HTTP routing rules
+    answer: 3
+    explanation: According to the Falco documentation, Falco monitors a system's activity by parsing Linux system calls from the kernel at runtime, asserting the stream against a rules engine, and alerting when a rule is violated. Admission webhooks, static image scanners, and service meshes operate at other stages.
+    reference: https://falco.org/docs/
   # ---- Compliance and Security Frameworks (10%) ----
   - id: kcsa-compliance-kube-bench
     domain: compliance-and-security-frameworks
@@ -1786,3 +1951,47 @@ questions:
     answer: 4
     explanation: "Under Pod security, the checklist lists: appropriate Pod Security Standards policy is applied for all namespaces and enforced. The standards define three policies, privileged, baseline and restricted, and can be enforced at the namespace level with the Pod Security admission, enabled by default, or by a third-party admission webhook."
     reference: https://kubernetes.io/docs/concepts/security/security-checklist/
+  - id: kcsa-compliance-nist-800-190
+    domain: compliance-and-security-frameworks
+    question: Which NIST Special Publication is the Application Container Security Guide, covering security risks and countermeasures across images, registries, orchestrators, containers, and host operating systems?
+    options:
+      - NIST SP 800-88
+      - NIST SP 800-53
+      - NIST SP 800-63
+      - NIST SP 800-190
+    answer: 4
+    explanation: "NIST SP 800-190 (Application Container Security Guide) explains the security concerns associated with container technologies and provides countermeasures structured across five components: images, registries, orchestrators, containers, and host operating systems."
+    reference: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf
+  - id: kcsa-compliance-nist-csf-2-functions
+    domain: compliance-and-security-frameworks
+    question: NIST Cybersecurity Framework (CSF) 2.0 organizes cybersecurity risk management outcomes into six high-level Functions. Which Function was added in CSF 2.0 alongside Identify, Protect, Detect, Respond, and Recover?
+    options:
+      - Govern
+      - Enforce
+      - Contain
+      - Audit
+    answer: 1
+    explanation: NIST CSF 2.0 expands the five original Functions (Identify, Protect, Detect, Respond, and Recover) to six by adding Govern, which establishes, communicates, and monitors the organization's cybersecurity risk management strategy, expectations, and policy.
+    reference: https://www.nist.gov/cyberframework
+  - id: kcsa-compliance-pci-dss-scope
+    domain: compliance-and-security-frameworks
+    question: To which entities and systems does the Payment Card Industry Data Security Standard (PCI DSS) apply?
+    options:
+      - Only banks that issue physical payment cards, excluding merchants and cloud-hosted applications
+      - All entities and system components that store, process, or transmit cardholder data or sensitive authentication data, or that can impact the security of the cardholder data environment
+      - Healthcare organizations that handle electronic protected health information in the United States
+      - Only public cloud infrastructure providers, never the containerized workloads running on top of them
+    answer: 2
+    explanation: PCI DSS applies to all entities that store, process, or transmit cardholder data or sensitive authentication data, or that could impact the security of the cardholder data environment, including merchants, processors, acquirers, issuers, and service providers.
+    reference: https://www.pcisecuritystandards.org/standards/pci-dss/
+  - id: kcsa-compliance-mitre-attack-containers
+    domain: compliance-and-security-frameworks
+    question: What does the MITRE ATT&CK Containers matrix catalogue, and how is it organized?
+    options:
+      - Known software vulnerabilities (CVEs) in container base images scored by severity
+      - Prescriptive configuration flags for kube-apiserver, etcd, and kubelet grouped into Level 1 and Level 2 profiles
+      - Adversary tactics (goals such as Initial Access, Execution, Persistence, and Privilege Escalation) and the specific techniques used against container environments and orchestrators
+      - Twelve compliance control objectives for protecting payment cardholder data
+    answer: 3
+    explanation: The MITRE ATT&CK Containers matrix maps adversary tactics (the attacker's goals such as Initial Access, Execution, Persistence, and Privilege Escalation) to the concrete techniques observed against container platforms and orchestrators such as Kubernetes. The other options describe the CIS Benchmark, CVE databases, and PCI DSS.
+    reference: https://attack.mitre.org/matrices/enterprise/containers/
