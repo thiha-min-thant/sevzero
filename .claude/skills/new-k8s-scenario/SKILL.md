@@ -156,7 +156,8 @@ shortcut means the check is too weak. `bin/sev stop --all` afterwards.
   `rbac`, `resources`, `time`...), never under a tool name: the tool is the
   mechanism. Wherever the fault is a runtime one, use the Chaos Mesh or
   chaoskube object that injects it (coverage table in
-  `docs/chaos-engineering.md`) before hand-rolling it. CI shards by track, so
-  nothing in `.github/workflows/ci.yml` changes.
+  `docs/chaos-engineering.md`) before hand-rolling it. CI picks up the
+  scenario from its directory and deals runners automatically, so nothing in
+  `.github/workflows/ci.yml` changes.
 - Put the `sev validate` output and the shortcut list with FAIL lines in
   the pull request, as the CONTRIBUTING checklist asks.
