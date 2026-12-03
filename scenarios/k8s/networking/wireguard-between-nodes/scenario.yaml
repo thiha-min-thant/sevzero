@@ -1,0 +1,39 @@
+spec_version: 1
+id: k8s/networking/wireguard-between-nodes
+title: Encrypt pod and node traffic with WireGuard
+description: |
+  This three-node cluster uses Cilium as its CNI, and transparent encryption is
+  currently disabled. In namespace ledger, phoenix-web runs on one worker node
+  and polls phoenix-api (Service phoenix-api on TCP port 8080) on the other
+  worker node every few seconds, logging api=ok(...) or api=unreachable.
+
+  Enable Cilium transparent WireGuard encryption for both pod-to-pod and
+  node-to-node traffic:
+
+  - Update ConfigMap cilium-config in namespace kube-system to set
+    enable-wireguard: "true" and encrypt-node: "true" (do not switch to IPsec
+    or zTunnel, and keep Cilium's existing enable-hubble, ipam and routing-mode
+    settings as they are).
+  - Roll out DaemonSet cilium in kube-system so every Cilium agent applies the
+    change and brings up interface cilium_wg0.
+  - Every node's running Cilium agent must report Encryption: Wireguard on
+    interface cilium_wg0 with all peer nodes connected, and both worker agents
+    must report NodeEncryption: Enabled (the control plane may remain on
+    Cilium's default OptedOut or be Enabled).
+  - Cross-node traffic from phoenix-web to phoenix-api must continue answering
+    api=ok(...) and flow over cilium_wg0.
+
+  Leave the phoenix-api and phoenix-web Deployments (and their placement on
+  separate worker nodes), Service phoenix-api, and cilium-operator untouched.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the current encryption state on each agent with kubectl -n kube-system exec <cilium-pod> -c cilium-agent -- cilium-dbg encrypt status (and cilium-dbg status), and inspect ConfigMap cilium-config in kube-system."
+  - "Patch ConfigMap cilium-config in kube-system with enable-wireguard: \"true\" and encrypt-node: \"true\", then restart DaemonSet cilium (kubectl -n kube-system rollout restart ds/cilium) because Cilium reads encryption settings at agent startup."
+  - "Wait for kubectl -n kube-system rollout status ds/cilium, verify every agent reports Encryption: Wireguard, Interface: cilium_wg0 and Number of peers: 2 (plus NodeEncryption: Enabled on both workers in cilium-dbg status), and check kubectl -n ledger logs deploy/phoenix-web --tail=3."
+exams:
+  - ckne/network-security-and-policy
+  - cks/minimize-microservice-vulnerabilities

@@ -1,0 +1,43 @@
+spec_version: 1
+id: k8s/gateway/backend-tls
+title: Verify backend TLS from the Gateway
+description: |
+  In namespace ledger, phoenix-api has been hardened to serve HTTPS only on
+  port 8443 (behind Service phoenix-api, port https/8443) using a certificate
+  issued by the Ledger internal PKI for DNS name api-backend.ledger.internal.
+  The CA certificate that signed it is published in ConfigMap
+  ledger-backend-ca under key ca.crt in namespace ledger.
+
+  Gateway phoenix-edge and HTTPRoute phoenix-api expose api.ledger.internal
+  and forward traffic to phoenix-api:8443, but no backend TLS policy is
+  configured yet. NGINX Gateway Fabric therefore sends plain HTTP to the HTTPS
+  backend, and phoenix-web logs every call failing (HTTP 400 or 502).
+
+  Create a Gateway API BackendTLSPolicy (gateway.networking.k8s.io/v1) named
+  phoenix-api-tls in namespace ledger so that the Gateway connects to
+  phoenix-api over TLS and verifies the backend's certificate against the
+  internal CA:
+
+  - Target Service phoenix-api in namespace ledger (optional sectionName:
+    https is allowed; no other targetRefs or extra BackendTLSPolicy objects).
+  - Set spec.validation.hostname to api-backend.ledger.internal.
+  - Reference ConfigMap ledger-backend-ca via spec.validation.caCertificateRefs
+    (do not use wellKnownCACertificates).
+  - Wait until the policy reports Accepted and ResolvedRefs as True and
+    phoenix-web logs healthy HTTP 200 replies (api=ok(...)) from phoenix-api.
+
+  Leave Gateway phoenix-edge, HTTPRoute phoenix-api, Service phoenix-api, the
+  phoenix-api and phoenix-web Deployments, Secret phoenix-api-backend-tls,
+  ConfigMap ledger-backend-ca, and the Gateway API controller untouched.
+track: k8s
+topic: gateway
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "Check kubectl -n ledger logs deploy/phoenix-web --tail=3 (HTTP 400 from plain HTTP hitting an HTTPS server), inspect ConfigMap ledger-backend-ca (key ca.crt), and run kubectl explain backendtlspolicy.spec."
+  - "Create BackendTLSPolicy phoenix-api-tls (gateway.networking.k8s.io/v1) in ledger targeting Service phoenix-api (group \"\"), with validation.hostname: api-backend.ledger.internal and caCertificateRefs naming ConfigMap ledger-backend-ca (group \"\")."
+  - "Verify Accepted=True and ResolvedRefs=True under status.ancestors with kubectl -n ledger describe backendtlspolicy phoenix-api-tls, then confirm kubectl -n ledger logs deploy/phoenix-web --tail=3 switches to api=ok(phoenix-api-...)."
+exams:
+  - ckne/network-security-and-policy
+  - cks/minimize-microservice-vulnerabilities
