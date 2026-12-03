@@ -1,0 +1,75 @@
+# setup.sh creates the immutable TLS Secret phoenix-api-backend-tls before
+# applying this manifest.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-api
+  namespace: ledger
+  labels:
+    app: phoenix-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-api
+  template:
+    metadata:
+      labels:
+        app: phoenix-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          args:
+            - netexec
+            - --http-port=8443
+            - --tls-cert-file=/etc/backend-tls/tls.crt
+            - --tls-private-key-file=/etc/backend-tls/tls.key
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /healthz
+              port: 8443
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: backend-tls
+              mountPath: /etc/backend-tls
+              readOnly: true
+      volumes:
+        - name: backend-tls
+          secret:
+            secretName: phoenix-api-backend-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenix-api
+  namespace: ledger
+spec:
+  selector:
+    app: phoenix-api
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
