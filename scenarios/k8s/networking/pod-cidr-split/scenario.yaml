@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/networking/pod-cidr-split
+title: Isolate a node by PodCIDR
+description: |
+  This three-node cluster runs Cilium in Kubernetes IPAM mode, so each node
+  allocates pod addresses from its own /24 PodCIDR carved out of the cluster
+  pod subnet. The worker node whose name ends in -worker2 is quarantined and
+  its pods must be cut off from phoenix-archive in namespace ledger.
+
+  Three workloads run in ledger: phoenix-archive (behind Service
+  phoenix-archive on TCP port 8080), phoenix-web-a on the healthy worker,
+  and phoenix-web-b on the quarantined -worker2 node. Both callers hit
+  phoenix-archive every few seconds and log archive=open or archive=blocked.
+
+  Inspect the cluster's pod subnet and the /24 PodCIDR allocated to the
+  -worker2 node (via the Node and CiliumNode objects). Then create a
+  Kubernetes NetworkPolicy named archive-cidr in namespace ledger that:
+  - Selects the phoenix-archive pods (app=phoenix-archive) for Ingress.
+  - Allows TCP port 8080 using an ipBlock rule whose cidr is the cluster's
+    /16 pod subnet and whose except list excludes the -worker2 node's /24
+    PodCIDR (do not use podSelector or namespaceSelector in the from rule,
+    do not allow 0.0.0.0/0, and do not exclude only a single pod /32 IP).
+  - Keeps phoenix-web-a reaching phoenix-archive, blocks phoenix-web-b, and
+    keeps phoenix-archive Ready.
+  - Leaves all Deployments, the Service, and Cilium untouched, with no extra
+    policies in ledger.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect each node's PodCIDR and Cilium IPAM allocation: kubectl get nodes -o custom-columns=NAME:.metadata.name,CIDR:.spec.podCIDR and kubectl get ciliumnodes -o custom-columns=NAME:.metadata.name,CIDRS:.spec.ipam.podCIDRs."
+  - "Check the cluster's /16 pod subnet from the node /24 CIDRs (or kube-controller-manager's --cluster-cidr flag) and confirm which pod runs on which node with kubectl -n ledger get pods -o wide."
+  - "Create NetworkPolicy archive-cidr in ledger selecting app=phoenix-archive, policyTypes [Ingress], and one ingress rule for TCP port 8080 with from: ipBlock: cidr: 10.250.0.0/16 and except: [<worker2-podCIDR>]."
+exams:
+  - ckne/core-infrastructure-and-cni
+  - cka/servicing-and-networking

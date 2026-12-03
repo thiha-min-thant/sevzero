@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-ops
+  namespace: wren
+  labels:
+    app: wren-ops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-ops
+  template:
+    metadata:
+      labels:
+        app: wren-ops
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                if curl -fsS --max-time 2 http://wren-control.wren.svc.cluster.local:8080/hostname >/dev/null 2>&1; then
+                  c=open
+                else
+                  c=blocked
+                fi
+                echo "$(date -u +%FT%TZ) control=$c"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
