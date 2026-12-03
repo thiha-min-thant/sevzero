@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-worker
+  namespace: ledger
+  labels:
+    app: phoenix-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-worker
+  template:
+    metadata:
+      labels:
+        app: phoenix-worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: bootstrap
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - cp /bootstrap/receipt /var/run/ledger/receipt.txt && chmod 444 /var/run/ledger/receipt.txt
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+            - name: runtime
+              mountPath: /var/run/ledger
+      containers:
+        - name: worker
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/ledger
+              readOnly: true
+      volumes:
+        - name: bootstrap
+          secret:
+            secretName: ledger-bootstrap
+        - name: runtime
+          emptyDir:
+            medium: Memory

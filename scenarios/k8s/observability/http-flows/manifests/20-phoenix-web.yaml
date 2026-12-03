@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                a=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://phoenix-api.ledger.svc.cluster.local:8080/hostname)
+                b=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://phoenix-api.ledger.svc.cluster.local:8080/healthz)
+                c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -X POST http://phoenix-api.ledger.svc.cluster.local:8080/hostname)
+                d=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://phoenix-api.ledger.svc.cluster.local:8080/clientip)
+                echo "$(date -u +%FT%TZ) hostname=${a:-000} healthz=${b:-000} post=${c:-000} clientip=${d:-000}"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/observability/http-flows
+title: See the HTTP inside the flows
+description: |
+  phoenix-api in namespace ledger serves HTTP on TCP port 8080. Two
+  workloads in ledger call it every few seconds: phoenix-web sends four
+  requests (GET /hostname, GET /healthz, POST /hostname, GET /clientip)
+  and phoenix-reporter sends GET /hostname; each logs the HTTP status
+  codes, 000 meaning no answer.
+
+  This cluster's network is Cilium, and Hubble records traffic flows. Its
+  CLI is in the agent pod:
+  kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe
+
+  Right now Hubble records only L3/L4 flows for phoenix-api, so
+  hubble observe --protocol http --namespace ledger shows nothing. Write
+  a CiliumNetworkPolicy named api-http-flows in namespace ledger that
+  selects the phoenix-api pods (app=phoenix-api) so that:
+
+  - Cilium inspects HTTP traffic to phoenix-api on TCP port 8080 and
+    Hubble records HTTP-level flows (method, path, status) for it.
+  - Only pods labelled app=phoenix-web may reach phoenix-api on port
+    8080, and only GET /hostname and GET /healthz are allowed.
+  - Any other HTTP method or path from phoenix-web is refused with HTTP
+    403 and logged by Hubble as a dropped HTTP flow; pods without
+    app=phoenix-web (such as phoenix-reporter) get no connection at all
+    (000).
+
+  phoenix-api must stay Ready. The Deployments and the Service are not to
+  be changed, and no other policies are to be added in ledger.
+track: k8s
+topic: observability
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Hubble only emits HTTP-level flows once an L7 HTTP rule routes an endpoint's port through Cilium's proxy. Run kubectl explain ciliumnetworkpolicy.spec.ingress.toPorts and inspect rules.http."
+  - "Set endpointSelector.matchLabels to app: phoenix-api, restrict ingress with fromEndpoints matching app: phoenix-web, and under toPorts (port \"8080\", protocol TCP) add rules.http entries for method GET with path /hostname and method GET with path /healthz."
+  - "Check hubble observe --protocol http --namespace ledger --last 20 (you should see FORWARDED 200 flows for /hostname and /healthz and DROPPED 403 flows for disallowed calls), and confirm phoenix-web logs hostname=200 healthz=200 post=403 clientip=403 while phoenix-reporter logs hostname=000."
+exams:
+  - ckne/observability
+  - cks/monitoring-logging-and-runtime-security
