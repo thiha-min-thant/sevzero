@@ -1,0 +1,39 @@
+spec_version: 1
+id: k8s/networking/packet-path-debug
+title: Packets dropped on the node
+description: |
+  After a platform maintenance window on this cluster, phoenix-web in
+  namespace ledger can no longer reach phoenix-api (Service phoenix-api on
+  TCP port 8080), while its peer Service phoenix-archive on TCP port 8080
+  continues to respond normally. phoenix-web probes both Services every few
+  seconds and logs api=ok|unreachable archive=ok|unreachable.
+
+  Inside Kubernetes the workloads, Services, Endpoints, and pod readiness
+  probes all report healthy, and no NetworkPolicies are configured. The
+  platform team also maintains a standing egress-guard rule on the node
+  (blocking 198.51.100.0/24 in the filter FORWARD chain) that must remain in
+  place.
+
+  Trace the packet path using Linux networking tools (such as ip, ss, and
+  iptables via a node debug pod) to find what is dropping traffic to
+  phoenix-api, and remove only the offending rule:
+  - Restore connectivity so phoenix-web reaches both phoenix-api and
+    phoenix-archive (api=ok archive=ok).
+  - Remove only the stray blocking rule; do not flush iptables chains, do not
+    remove the platform's 198.51.100.0/24 egress-guard rule, and keep
+    kube-proxy's rules intact.
+  - Leave all Deployments, Services, and the running phoenix-api pod
+    untouched (do not edit, scale, restart, or recreate them).
+  - Clean up any debug pods you create before running sev check.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Check Kubernetes objects first: kubectl -n ledger get pods,svc,endpoints,netpol -o wide and kubectl -n ledger logs deploy/phoenix-web --tail=5. Inside phoenix-api, confirm port 8080 is listening with kubectl -n ledger exec deploy/phoenix-api -- ss -tln."
+  - "Inspect node routes and netfilter rules via kubectl -n kube-system debug node/<node> -it --profile=sysadmin --image=registry.k8s.io/e2e-test-images/agnhost:2.57 -- chroot /host sh, then run ip route and iptables -L FORWARD -nv --line-numbers."
+  - "Delete only the single DROP rule targeting phoenix-api's pod IP on TCP 8080 (iptables -D FORWARD <num>) without flushing FORWARD or removing the 198.51.100.0/24 wren-egress-guard rule, then delete the node-debugger pod."
+exams:
+  - ckne/core-infrastructure-and-cni
+  - cka/troubleshooting
