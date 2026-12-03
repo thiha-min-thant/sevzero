@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-scraper
+  namespace: wren
+  labels:
+    app: wren-scraper
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-scraper
+  template:
+    metadata:
+      labels:
+        app: wren-scraper
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: scraper
+          image: quay.io/curl/curl:8.22.0
+          env:
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://${NODE_IP}:9965/metrics")
+                echo "$(date -u +%FT%TZ) metrics=${code:-000}"
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

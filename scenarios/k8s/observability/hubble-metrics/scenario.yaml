@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/observability/hubble-metrics
+title: Expose Hubble metrics for Prometheus
+description: |
+  In namespace ledger, phoenix-web resolves and calls phoenix-api on TCP
+  port 8080 (allowed) and also probes the retired port 9090, which
+  CiliumNetworkPolicy api-ingress drops. CiliumNetworkPolicy
+  web-dns-visibility is already in place so Hubble observes phoenix-web's
+  DNS queries. In namespace wren, wren-scraper polls the node's port 9965
+  at /metrics, which currently refuses connections because Hubble's
+  Prometheus metrics server is disabled.
+
+  Enable Hubble Prometheus metrics on Cilium so the platform team can
+  graph network health per namespace:
+
+  - Configure ConfigMap cilium-config in namespace kube-system so Hubble
+    serves Prometheus metrics on port 9965 across all interfaces (:9965)
+    for in-cluster scrapers.
+  - Enable the dns, drop, tcp, and flow Hubble metric plugins in
+    kube-system/cilium-config, each configured with source namespace
+    context so exported series distinguish traffic from namespace ledger.
+  - Roll DaemonSet cilium in kube-system so the running agent serves live
+    Prometheus metrics at http://<node-ip>:9965/metrics and wren-scraper
+    receives HTTP 200 responses with live ledger series.
+
+  Do not modify the Deployments, Services, or CiliumNetworkPolicies in
+  ledger or wren, and keep Cilium and Hubble healthy.
+track: k8s
+topic: observability
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Hubble's Prometheus server uses keys hubble-metrics-server and hubble-metrics in kube-system/cilium-config. Check flags with: kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-agent --help | grep hubble-metrics"
+  - "Plugins omit namespace labels by default. Append :sourceContext=namespace (or :labelsContext=source_namespace) to dns, drop, tcp, and flow in hubble-metrics, set hubble-metrics-server to \":9965\", and rollout restart ds/cilium."
+  - "Set hubble-metrics-server=\":9965\" and hubble-metrics=\"dns:sourceContext=namespace drop:sourceContext=namespace tcp:sourceContext=namespace flow:sourceContext=namespace\" in cilium-config, roll ds/cilium, then check wren-scraper logs."
+exams:
+  - ckne/observability

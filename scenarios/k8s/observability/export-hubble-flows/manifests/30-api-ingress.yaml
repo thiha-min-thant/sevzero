@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api-ingress
+  namespace: ledger
+spec:
+  endpointSelector:
+    matchLabels:
+      app: phoenix-api
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: phoenix-web
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
