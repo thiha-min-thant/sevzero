@@ -140,7 +140,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Autoscaling | | an HPA that never scales *(needs metrics-server)* |
 | Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance`, `scheduling/two-and-two` (a topology spread constraint that holds through a rollout), `scheduling/first-in-line` (a PriorityClass, and preemption for it), `scheduling/fast-disks-only` (a required node affinity with an expression a nodeSelector cannot say) | |
 | **Servicing and Networking (20%)** | | |
-| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node` | LoadBalancer |
+| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip` (`externalTrafficPolicy: Local` and source IP preservation) | LoadBalancer |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/expired-certificate`, `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
@@ -210,14 +210,14 @@ need something the k8s runtime does not offer yet; see the last section.
 | CNI plugins, IPAM and pod CIDRs, multi-interface pods | | each *(runtime: cluster without the default CNI)* |
 | iptables, ip, tcpdump | | *(runtime: node shell)* |
 | **Service Networking and DNS (25%)** | | |
-| L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner`, `networking/stay-on-the-node` (internalTrafficPolicy) | externalTrafficPolicy and source addresses |
+| L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner`, `networking/stay-on-the-node` (internalTrafficPolicy), `networking/preserve-client-ip` (externalTrafficPolicy and source addresses) | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Pod endpoint availability | `probes/healthy-but-not-ready` | |
 | kube-proxy and CNI alternatives | | kube-proxy modes *(runtime: node shell)* |
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers` (path and method matches, a URL rewrite, a request header), `gateway/moved-and-marked` (a redirect, a response header), `gateway/match-and-mirror` (header and query matches, traffic mirroring), `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
 | **Advanced Traffic Management (20%)** | | all of it: routing to expose networks, egress gateways, cross-cluster discovery, LLM traffic |
 | **Network Security and Policy (25%)** | | |
-| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules) | policy tiers (AdminNetworkPolicy), DNS-aware egress |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules), `networking/egress-by-domain` (CiliumNetworkPolicy with `toFQDNs` and DNS L7 visibility) | policy tiers (AdminNetworkPolicy) |
 | TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it), `gateway/expired-certificate` (an expired TLS Secret replaced from a staged renewal) | |
 | Node and pod encryption, pod-level authentication | | WireGuard between nodes *(multi-node)*, mutual authentication *(SPIRE)* |
 | **Observability (15%)** | | |
@@ -228,7 +228,7 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and thirty-nine scenarios
+1. **More build tasks.** The `task` type exists and forty-one scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -237,8 +237,9 @@ In the order they unblock the most curriculum weight:
    kubelet that will not start, AppArmor and seccomp profiles, iptables
    and tcpdump. More than one node needs nothing new: a `cluster.yaml`
    may list workers (`workloads/agent-on-every-node` runs on a control
-   plane and two of them); the `scheduling` topic and
-   `networking/stay-on-the-node` are built on that. What needs the node's files
+   plane and two of them); the `scheduling` topic,
+   `networking/stay-on-the-node` and `networking/preserve-client-ip` are
+   built on that. What needs the node's files
    but leaves its kubelet running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever` edits a static pod manifest
@@ -252,7 +253,7 @@ In the order they unblock the most curriculum weight:
    Gateway Fabric v2.9.1 once, and the `gateway` scenarios install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
-   from the released chart by a script that CI re-runs and compares. Two
+   from the released chart by a script that CI re-runs and compares. Three
    scenarios use it so far; CKNE's traffic-management competencies that
    Cilium serves (egress gateways, routing to expose networks) and
    node-to-node encryption need more than one node. Still to come, in the

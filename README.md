@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Eighty-two scenarios across twenty-five topics, each an original incident or
+Eighty-four scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,14 +60,14 @@ in every session, and is submitted with
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Thirty-nine scenarios are build tasks (`task`). Nothing is broken: the brief
+Forty-one scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
 zones, a node affinity rule, a priority class, probes, a Service, a
-NodePort, a traffic policy, a StorageClass, a PersistentVolume
-made by hand, a PersistentVolumeClaim, a custom resource, an operator
-installed from its manifests, a Secret as a value
+NodePort, internal and external traffic policies, a StorageClass, a
+PersistentVolume made by hand, a PersistentVolumeClaim, a custom resource,
+an operator installed from its manifests, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
 profile from the node, a Pod
 Security policy, an admission policy for image registries, a
@@ -75,7 +75,7 @@ NetworkPolicy, a Gateway with its routes, a weighted
 split, an HTTPS listener, path and method matches with filters, a
 redirect, header and query matches with traffic mirroring, an Ingress
 migrated to Gateway API, an etcd
-snapshot, an HTTP-aware Cilium policy, manifests moved off
+snapshot, HTTP-aware and FQDN-aware Cilium policies, manifests moved off
 removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
@@ -86,9 +86,9 @@ The eleven `k8s/gateway` scenarios run on a Gateway API controller that
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Two scenarios, `k8s/observability/one-of-five` and
-`k8s/networking/get-hostname-only`, run on Cilium 1.20 instead of kind's
-own CNI, with Hubble for the flows
+Three scenarios, `k8s/observability/one-of-five`,
+`k8s/networking/get-hostname-only` and `k8s/networking/egress-by-domain`,
+run on Cilium 1.20 instead of kind's own CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
 they pull about 400 MiB of images the first time and take about two
 minutes to start.
@@ -119,11 +119,13 @@ minutes to start.
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | The first default-deny egress policy went in with a rule that allows `phoenix-web` to call `phoenix-api`, and the call fails anyway: nothing lets the pod ask for the name. Open DNS to the cluster DNS only; the lockdown stays. |
+| `k8s/networking/egress-by-domain` | task | intermediate | 15m | `phoenix-reporter` has unrestricted egress. On Cilium, write a `CiliumNetworkPolicy` with `toFQDNs` and DNS L7 visibility allowing TCP 8080 only to `*.feeds.partner.internal` and DNS only to `kube-dns`, leaving `phoenix-web` unaffected. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
 | `k8s/networking/node-port-for-the-partner` | task | beginner | 8m | A partner reaches the nodes and nothing inside the cluster. Give phoenix-api a second Service of type NodePort on node port 30080 and leave the one inside the cluster as it is; a probe calls the node's address. |
 | `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
+| `k8s/networking/preserve-client-ip` | task | intermediate | 10m | A NodePort Service NATs and forwards external calls across workers. Edit it in place so the worker running `phoenix-api` preserves the caller's real source IP (`/clientip`) and the empty worker stops forwarding. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
 | `k8s/networking/stay-on-the-node` | task | intermediate | 10m | An agent and a collector on each of three nodes, and a Service that spreads every collector's calls over all the agents. Change the Service so that a call stays on its node; every collector's log has to show its own node's agent. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
@@ -196,10 +198,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  51         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  52         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  33         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  13         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  24         0          4/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  26         0          4/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

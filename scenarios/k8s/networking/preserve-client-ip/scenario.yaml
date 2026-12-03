@@ -1,0 +1,33 @@
+spec_version: 1
+id: k8s/networking/preserve-client-ip
+title: Keep the caller's address
+description: |
+  phoenix-api runs in namespace ledger on one of this cluster's two worker
+  nodes, behind the NodePort Service phoenix-api (TCP port 8080 to port
+  8080 on the pods, opened on node port 30080).
+
+  wren-probe runs on the control plane on the host network, standing in
+  for an external caller that reaches the cluster through the workers'
+  node port. Every few seconds it calls /clientip on both worker nodes at
+  port 30080 and logs its own address alongside the address phoenix-api
+  saw on each worker. Today both workers answer, and on both workers
+  phoenix-api sees a node's address rather than wren-probe's.
+
+  Change the Service phoenix-api in place so that external traffic
+  arriving on its node port keeps the caller's source address and is sent
+  only to pods on the node that received it (a worker with no phoenix-api
+  pod does not forward the call). Keep the Service's name, type, selector
+  and ports, including node port 30080. Do not change the Deployments
+  phoenix-api or wren-probe, or the nodes.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 10m
+type: task
+hints:
+  - "kubectl -n ledger get pods -o wide shows which worker runs phoenix-api, and kubectl -n ledger logs deploy/wren-probe --tail=5 shows the caller's own address next to what phoenix-api saw on each worker."
+  - "kubectl explain service.spec.externalTrafficPolicy describes the field that controls whether external traffic is forwarded to other nodes (and SNATted) or kept on the receiving node with the client's source IP intact."
+  - "kubectl -n ledger patch svc phoenix-api --type=merge -p '{\"spec\":{\"externalTrafficPolicy\":\"Local\"}}' updates the Service in place. After kube-proxy catches up, deploy/wren-probe's log should show its own IP on the worker running phoenix-api and unreachable on the other."
+exams:
+  - ckne/service-networking-and-dns
+  - cka/servicing-and-networking

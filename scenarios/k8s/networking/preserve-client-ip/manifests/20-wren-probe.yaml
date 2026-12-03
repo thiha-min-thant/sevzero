@@ -1,0 +1,84 @@
+# External caller stand-in: runs on the control plane's host network so its
+# source address is outside the Pod CIDR, then calls /clientip on both worker
+# nodes' node port 30080. setup.sh fills in the worker names and addresses.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-probe
+  namespace: ledger
+  labels:
+    app: wren-probe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-probe
+  template:
+    metadata:
+      labels:
+        app: wren-probe
+    spec:
+      hostNetwork: true
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          env:
+            - name: PROBE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: WORKER1_NAME
+              value: "__WORKER1_NAME__"
+            - name: WORKER1_IP
+              value: "__WORKER1_IP__"
+            - name: WORKER2_NAME
+              value: "__WORKER2_NAME__"
+            - name: WORKER2_IP
+              value: "__WORKER2_IP__"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              call() {
+                raw=$(curl -s --connect-timeout 2 --max-time 3 "http://$1:30080/clientip")
+                rc=$?
+                if [ "$rc" = "0" ] && [ -n "$raw" ]; then
+                  ip=${raw%:*}
+                  ip=${ip#[}
+                  ip=${ip%]}
+                  echo "$ip"
+                else
+                  echo "unreachable"
+                fi
+              }
+              while true; do
+                a=$(call "$WORKER1_IP")
+                b=$(call "$WORKER2_IP")
+                echo "$(date -u +%FT%TZ) from=$PROBE_IP $WORKER1_NAME=$a $WORKER2_NAME=$b"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

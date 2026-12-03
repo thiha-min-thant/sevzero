@@ -1,0 +1,40 @@
+spec_version: 1
+id: k8s/networking/egress-by-domain
+title: Egress by domain name
+description: |
+  phoenix-reporter in namespace ledger pulls partner market feeds by domain
+  name. Today its egress is unrestricted: it can reach partner admin
+  endpoints (admin.partner.internal), unrelated vendors
+  (status.vendor.internal), and retired port 9090 on the feed hosts.
+
+  This cluster's network is Cilium. Write a CiliumNetworkPolicy named
+  reporter-egress in namespace ledger that selects the phoenix-reporter
+  pods (app=phoenix-reporter) and allows only two kinds of egress:
+
+  - DNS lookups to the cluster DNS pods (k8s-app=kube-dns in namespace
+    kube-system) on port 53, with Cilium DNS visibility enabled so Cilium
+    can track the addresses resolved for domain-based rules.
+  - TCP port 8080 to any host matching the wildcard domain
+    *.feeds.partner.internal, matched by domain name rather than by IP or
+    CIDR.
+
+  All other egress from phoenix-reporter must be denied, including
+  admin.partner.internal, status.vendor.internal, and ports other than
+  8080 (such as port 9090 on rates.feeds.partner.internal).
+
+  Every few seconds phoenix-reporter logs the HTTP status codes for five
+  calls (rates8080, quotes8080, rates9090, admin, vendor; 000 means no
+  answer). phoenix-web in ledger also calls status.vendor.internal on port
+  8080 and must remain unaffected. Do not change any Deployments, CoreDNS
+  or Cilium, and do not add other network policies.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "A Kubernetes NetworkPolicy cannot match egress by hostname. CiliumNetworkPolicy supports toFQDNs, which only learns domain-to-IP mappings when the pod's DNS queries pass through Cilium's DNS proxy."
+  - "kubectl explain ciliumnetworkpolicy.spec.egress.toFQDNs and kubectl explain ciliumnetworkpolicy.spec.egress.toPorts.rules.dns list the fields. Send DNS egress to toEndpoints matching io.kubernetes.pod.namespace=kube-system and k8s-app=kube-dns on port 53."
+  - "In CiliumNetworkPolicy reporter-egress (endpointSelector app=phoenix-reporter), add two egress rules: port 53/ANY to kube-dns with rules.dns matchPattern \"*\", and toFQDNs matchPattern \"*.feeds.partner.internal\" with toPorts 8080/TCP."
+exams:
+  - ckne/network-security-and-policy
