@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              edge=http://phoenix-edge-nginx.ledger.svc.cluster.local
+              call() {
+                out=$(curl -s --max-time 3 -H "Host: edge.ledger.internal" "$@" -w '\n%{http_code}')
+                code=$(printf '%s\n' "$out" | tail -n 1)
+                body=$(printf '%s\n' "$out" | sed '$d' | tr -d '\r\n')
+                if [ "$code" != "200" ]; then
+                  printf 'fail(%s)' "${code:-000}"
+                elif [ -z "$body" ]; then
+                  printf 'none'
+                else
+                  printf '%s' "$body"
+                fi
+              }
+              while true; do
+                fresh=$(call "$edge/header?key=Traceparent")
+                in_tid=$(tr -d '-' </proc/sys/kernel/random/uuid)
+                in_sid=$(tr -d '-' </proc/sys/kernel/random/uuid | cut -c1-16)
+                prop=$(call -H "traceparent: 00-${in_tid}-${in_sid}-01" "$edge/header?key=Traceparent")
+                echo "$(date -u +%FT%TZ) fresh=$fresh in=${in_tid}/${in_sid} prop=$prop"
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

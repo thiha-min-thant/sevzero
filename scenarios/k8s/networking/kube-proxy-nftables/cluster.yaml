@@ -1,0 +1,10 @@
+# Single-node kind cluster for k8s/networking/kube-proxy-nftables.
+# The node image is pinned by digest and kubeProxyMode is pinned to iptables
+# so every run starts from the same Kubernetes and proxy mode.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  kubeProxyMode: iptables
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
