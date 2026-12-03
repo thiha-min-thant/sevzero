@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: gameday
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                out=$(curl -s --max-time 3 -w '\n%{http_code}' http://phoenix-api.ledger.svc.clusterset.local:8080/hostname)
+                rc=$?
+                who=$(printf '%s\n' "$out" | head -n 1)
+                code=$(printf '%s\n' "$out" | tail -n 1)
+                if [ "$code" = "200" ]; then api="ok($who)"; else api="fail(curl $rc)"; fi
+
+                code=$(curl -s -o /dev/null --max-time 3 -w '%{http_code}' http://phoenix-archive.ledger.svc.clusterset.local:8080/hostname)
+                rc=$?
+                if [ "$code" = "200" ]; then archive=ok; else archive="fail(curl $rc)"; fi
+
+                code=$(curl -s -o /dev/null --max-time 3 -w '%{http_code}' http://phoenix-api.ledger.svc.cluster.local:8080/hostname)
+                rc=$?
+                if [ "$code" = "200" ]; then cluster=ok; else cluster="fail(curl $rc)"; fi
+
+                echo "$(date -u +%FT%TZ) api=$api archive=$archive cluster=$cluster"
+                sleep 4 &
+                wait $!
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

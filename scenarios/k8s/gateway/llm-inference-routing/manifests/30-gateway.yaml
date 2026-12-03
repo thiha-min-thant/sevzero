@@ -1,0 +1,55 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: phoenix-edge
+  namespace: ledger
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: phoenix-llm-fast
+  namespace: ledger
+spec:
+  selector:
+    matchLabels:
+      app: phoenix-llm-fast
+  targetPorts:
+    - number: 8080
+  endpointPickerRef:
+    name: phoenix-epp-fast
+    port:
+      number: 9002
+    failureMode: FailOpen
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: phoenix-llm-fast
+  namespace: ledger
+spec:
+  parentRefs:
+    - name: phoenix-edge
+  hostnames:
+    - llm.ledger.internal
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /hostname
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: phoenix-llm-fast
+          port: 8080

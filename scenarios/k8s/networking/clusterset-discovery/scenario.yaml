@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/networking/clusterset-discovery
+title: Cross-cluster service discovery with MCS
+description: |
+  The platform team has installed the Kubernetes Multi-Cluster Services
+  (MCS) API (multicluster.x-k8s.io/v1alpha1: ServiceExport and
+  ServiceImport) and runs the wren-mcs controller in namespace wren, which
+  reconciles exported Services in namespace ledger into ClusterSetIP
+  ServiceImports and publishes their DNS records under clusterset.local.
+
+  Namespace ledger runs two Services on port 8080: phoenix-api and
+  phoenix-archive. Neither is exported yet. Namespace gameday runs
+  phoenix-web, which calls
+  http://phoenix-api.ledger.svc.clusterset.local:8080/hostname and
+  http://phoenix-archive.ledger.svc.clusterset.local:8080/hostname every
+  four seconds and logs each result; both currently fail to resolve
+  (NXDOMAIN).
+
+  Using the Multi-Cluster Services API:
+
+  - Export phoenix-api so that wren-mcs creates a ClusterSetIP
+    ServiceImport for phoenix-api in ledger and publishes
+    phoenix-api.ledger.svc.clusterset.local, allowing phoenix-web to
+    resolve and reach phoenix-api over its clusterset.local name.
+  - Keep phoenix-archive unexported so that
+    phoenix-archive.ledger.svc.clusterset.local continues to return
+    NXDOMAIN.
+
+  Do not create ServiceImport objects by hand, and do not change CoreDNS,
+  wren-mcs, the MCS CRDs, the Services or any Deployment.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl api-resources --api-group=multicluster.x-k8s.io shows the MCS API resources (ServiceExport and ServiceImport). In the MCS API, exporting a Service means creating a ServiceExport with the exact same name and namespace as the Service."
+  - "Create a ServiceExport (apiVersion: multicluster.x-k8s.io/v1alpha1, kind: ServiceExport) named phoenix-api in namespace ledger. Leave phoenix-archive unexported, and let wren-mcs create the matching ServiceImport."
+  - "Check kubectl -n ledger get serviceexport,serviceimport and kubectl -n ledger describe serviceexport phoenix-api for Valid=True, then inspect kubectl -n gameday logs deploy/phoenix-web --tail=2 until api=ok(phoenix-api-...) and archive=fail(curl 6)."
+exams:
+  - ckne/advanced-traffic-management
+  - ckne/service-networking-and-dns

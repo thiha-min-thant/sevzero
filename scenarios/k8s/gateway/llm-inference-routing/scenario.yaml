@@ -1,0 +1,52 @@
+spec_version: 1
+id: k8s/gateway/llm-inference-routing
+title: LLM inference pools and rate limiting
+description: |
+  Namespace ledger runs Gateway phoenix-edge (GatewayClass nginx, HTTP
+  port 80) with the Gateway API Inference Extension
+  (inference.networking.k8s.io/v1) enabled on the controller.
+
+  Two model-server Deployments run in ledger on port 8080 without regular
+  Services: phoenix-llm-fast (2 replicas, label app=phoenix-llm-fast) is
+  already served by InferencePool phoenix-llm-fast and HTTPRoute
+  phoenix-llm-fast for host llm.ledger.internal on PathPrefix /v1/chat
+  (rewritten to /hostname); phoenix-llm-large (1 replica, label
+  app=phoenix-llm-large) is not yet exposed. Two Endpoint Picker Services
+  are staged on port 9002: phoenix-epp-fast and phoenix-epp-large
+  (neither backs live endpoints yet, so pools must set
+  failureMode: FailOpen).
+
+  Configure tiered LLM inference routing and burst protection in ledger:
+
+  - Create InferencePool phoenix-llm-large (inference.networking.k8s.io/v1)
+    selecting app=phoenix-llm-large on target port 8080, referencing
+    Endpoint Picker Service phoenix-epp-large on port 9002 with
+    failureMode: FailOpen.
+  - Create HTTPRoute phoenix-llm-large attached to phoenix-edge for host
+    llm.ledger.internal matching PathPrefix /v1/reasoning and exact
+    header X-Model-Tier: large, rewriting the full path to /hostname, and
+    routing to InferencePool phoenix-llm-large (group
+    inference.networking.k8s.io, kind InferencePool, port 8080).
+  - Create RateLimitPolicy phoenix-llm-large-limit
+    (gateway.nginx.org/v1alpha1) targeting only HTTPRoute phoenix-llm-large
+    with local rule 1r/s, burst 1, noDelay true, a client key (e.g.
+    $binary_remote_addr), dryRun off and rejectCode 429.
+
+  phoenix-web probes /v1/chat and /v1/reasoning on phoenix-edge-nginx
+  (fast, fast burst, /v1/reasoning with X-Model-Tier: standard,
+  /v1/reasoning with X-Model-Tier: large, and a 4-request parallel burst)
+  and logs each outcome. Do not create a regular Service for
+  phoenix-llm-large, and do not change Gateway phoenix-edge,
+  phoenix-llm-fast resources, the EPP Services, Deployments, CRD or
+  controller.
+track: k8s
+topic: gateway
+level: advanced
+time_limit: 15m
+type: task
+hints:
+  - "Inspect kubectl -n ledger get inferencepool phoenix-llm-fast -o yaml and kubectl -n ledger get httproute phoenix-llm-fast -o yaml as working examples of InferencePool (inference.networking.k8s.io/v1) and URLRewrite to /hostname."
+  - "kubectl explain inferencepool.spec shows selector.matchLabels, targetPorts and endpointPickerRef (failureMode: FailOpen). In HTTPRoute phoenix-llm-large, match PathPrefix /v1/reasoning + exact header X-Model-Tier: large, and point backendRefs to InferencePool."
+  - "kubectl explain ratelimitpolicy.spec shows targetRefs (group gateway.networking.k8s.io, kind HTTPRoute, name phoenix-llm-large) and rateLimit (rejectCode: 429, local.rules with key, rate: 1r/s, burst: 1, noDelay: true). Watch kubectl -n ledger logs deploy/phoenix-web --tail=2."
+exams:
+  - ckne/advanced-traffic-management
