@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-Ninety-four scenarios across twenty-five topics, each an original incident or
+Ninety-six scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Fifty scenarios are build tasks (`task`). Nothing is broken: the brief
+Fifty-one scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -71,7 +71,7 @@ an operator installed from its manifests, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
 profile from the node, a Pod
 Security policy, an admission policy for image registries, a
-NetworkPolicy, a Gateway with its routes, a weighted
+NetworkPolicy, multi-interface pods with Multus, a Gateway with its routes, a weighted
 split, an HTTPS listener, backend TLS verification, path and method matches
 with filters, a redirect, header and query matches with traffic mirroring,
 an Ingress migrated to Gateway API, an etcd
@@ -133,9 +133,11 @@ minutes to start.
 | `k8s/networking/expose-with-ip-pool` | task | intermediate | 15m | On a three-node Cilium cluster with LB-IPAM and L2 Announcements enabled, create a `LoadBalancer` Service `phoenix-edge`, a scoped `CiliumLoadBalancerIPPool` (`198.51.100.240/28`), and a `CiliumL2AnnouncementPolicy` for `role=edge` nodes on `eth0`, leaving `phoenix-internal` pending. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
+| `k8s/networking/multi-interface-pod` | task | intermediate | 15m | With Multus installed beside kindnet and `phoenix-api` already reachable on `net1` (`192.168.50.10/24`), create `NetworkAttachmentDefinition` `ledger-storage-net` (`ptp` + `host-local`, `192.168.50.20-50`) and attach it in place to `phoenix-web` while keeping `eth0` intact. |
 | `k8s/networking/no-endpoints` | fix | beginner | 15m | A Service forwards nothing because its selector does not match the pods it is meant for. |
 | `k8s/networking/node-port-for-the-partner` | task | beginner | 8m | A partner reaches the nodes and nothing inside the cluster. Give phoenix-api a second Service of type NodePort on node port 30080 and leave the one inside the cluster as it is; a probe calls the node's address. |
 | `k8s/networking/one-in-three` | fix | intermediate | 20m | One call in three to `phoenix-api` is refused since a canary was deployed: the Service's selector takes in the canary, which listens on another port. Narrow the Service; the canary is not to be touched. |
+| `k8s/networking/packet-path-debug` | fix | intermediate | 20m | `phoenix-web` cannot reach `phoenix-api` while `phoenix-archive` stays healthy and Kubernetes objects look clean. Trace the packet path on the node with `ip`, `ss` and `iptables` and remove only the stray `FORWARD` drop rule without flushing chains or removing the standing egress guard. |
 | `k8s/networking/pod-cidr-split` | task | intermediate | 15m | On a three-node Cilium cluster with per-node `/24` PodCIDRs, inspect the cluster pod subnet and quarantined worker's PodCIDR and write an `ipBlock` `NetworkPolicy` blocking only pods on the quarantined node from `phoenix-archive`. |
 | `k8s/networking/preserve-client-ip` | task | intermediate | 10m | A NodePort Service NATs and forwards external calls across workers. Edit it in place so the worker running `phoenix-api` preserves the caller's real source IP (`/clientip`) and the empty worker stops forwarding. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
@@ -215,10 +217,10 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  55         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  18         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  35         0          5/5      0%         Certified Kubernetes Network Engineer
+ckne  hands-on         120m  37         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start

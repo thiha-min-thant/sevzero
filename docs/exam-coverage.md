@@ -148,7 +148,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Storage (10%)** | | |
 | PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name), `storage/class-that-keeps` (a StorageClass and dynamic provisioning through it) | a claim to expand |
 | **Troubleshooting (30%)** | | |
-| Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready` | |
+| Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready`, `networking/packet-path-debug` (tracing and removing a stray node `iptables` `FORWARD` rule via `kubectl debug node`) | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout`, `workloads/debug-a-pod` (inspecting a shellless running container in place with `kubectl debug`) | |
 | Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest) | a broken kubelet, etcd backup and restore *(runtime: node shell)* |
 | Resource usage | | `kubectl top` *(needs metrics-server)* |
@@ -207,8 +207,8 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Core Infrastructure and CNI (15%)** | | |
 | Pod connectivity (DNS, pod-to-pod) | `dns/node-resolver` | |
-| CNI plugins, IPAM and pod CIDRs, multi-interface pods | `networking/pod-cidr-split` (Cilium Kubernetes IPAM, per-node `/24` PodCIDRs and `ipBlock` exclusion on a three-node cluster) | multi-interface pods *(runtime: Multus)* |
-| iptables, ip, tcpdump | | *(runtime: node shell)* |
+| CNI plugins, IPAM and pod CIDRs, multi-interface pods | `networking/pod-cidr-split` (Cilium Kubernetes IPAM, per-node `/24` PodCIDRs and `ipBlock` exclusion on a three-node cluster), `networking/multi-interface-pod` (Multus thin CNI `NetworkAttachmentDefinition` attaching secondary `net1` with `ptp` + `host-local`) | |
+| iptables, ip, tcpdump | `networking/packet-path-debug` (node packet-path debugging with `ip`, `ss` and `iptables` via `kubectl debug node`) | |
 | **Service Networking and DNS (25%)** | | |
 | L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api` (session affinity), `networking/node-port-for-the-partner`, `networking/stay-on-the-node` (internalTrafficPolicy), `networking/preserve-client-ip` (externalTrafficPolicy and source addresses) | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
@@ -228,24 +228,23 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and fifty scenarios
+1. **More build tasks.** The `task` type exists and fifty-one scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
    but the current runtime (a claim to expand, Helm and Kustomize).
 2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
-   kubelet that will not start, AppArmor and seccomp profiles, iptables
-   and tcpdump. More than one node needs nothing new: a `cluster.yaml`
+   kubelet that will not start, and AppArmor profiles. More than one node needs nothing new: a `cluster.yaml`
    may list workers (`workloads/agent-on-every-node` runs on a control
    plane and two of them); the `scheduling` topic,
    `networking/stay-on-the-node`, `networking/preserve-client-ip`,
    `networking/pod-cidr-split`, `networking/egress-gateway`,
    `networking/expose-with-ip-pool` and
    `networking/wireguard-between-nodes` are built on that. What needs the node's files
-   but leaves its kubelet running can be done today: the scripts reach
+   or netfilter tables while its kubelet stays running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever` edits a static pod manifest
-   that way), and the trainee through `docker exec` or `kubectl debug
+   that way; `networking/packet-path-debug` inspects node `iptables` through `kubectl debug node`), and the trainee through `docker exec` or `kubectl debug
    node`. What stops the kubelet cannot: nothing reaches the node through
    the API then, and the scripts have kubectl only.
    `cluster.yaml` is already a kind configuration; `sev shell --node`

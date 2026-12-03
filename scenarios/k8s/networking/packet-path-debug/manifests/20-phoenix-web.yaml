@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                if curl -fsS --max-time 2 http://phoenix-api:8080/hostname >/dev/null 2>&1; then
+                  a=ok
+                else
+                  a=unreachable
+                fi
+                if curl -fsS --max-time 2 http://phoenix-archive:8080/hostname >/dev/null 2>&1; then
+                  r=ok
+                else
+                  r=unreachable
+                fi
+                echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) api=$a archive=$r"
+                sleep 3 &
+                wait $!
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

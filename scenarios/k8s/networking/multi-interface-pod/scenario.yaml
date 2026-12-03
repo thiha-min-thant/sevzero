@@ -1,0 +1,44 @@
+spec_version: 1
+id: k8s/networking/multi-interface-pod
+title: Attach a secondary pod interface
+description: |
+  This cluster runs Multus CNI alongside the default cluster CNI (kindnet),
+  with the ptp and host-local CNI plugins installed on the node. In namespace
+  ledger, phoenix-api already has a secondary interface net1 at
+  192.168.50.10/24 on the pre-existing NetworkAttachmentDefinition
+  storage-peer, in addition to its primary eth0 interface behind Service
+  phoenix-api (TCP port 8080).
+
+  Deployment phoenix-web in namespace ledger currently has only its primary
+  eth0 interface. Every few seconds it sends an HTTP request to
+  http://phoenix-api:8080/hostname over primary networking and an HTTP
+  request bound to interface net1 toward http://192.168.50.10:8080/hostname,
+  logging primary=ok|unreachable storage=ok|unreachable.
+
+  Complete the multi-interface network attachment in namespace ledger:
+  - Create a NetworkAttachmentDefinition named ledger-storage-net in
+    namespace ledger using CNI plugin ptp (cniVersion 0.3.1) with host-local
+    IPAM on subnet 192.168.50.0/24 and address range 192.168.50.20 through
+    192.168.50.50.
+  - Attach ledger-storage-net to Deployment phoenix-web in place via its pod
+    template annotation (k8s.v1.cni.cncf.io/networks) so its pod gets
+    secondary interface net1 in 192.168.50.20-192.168.50.50 while keeping its
+    primary eth0 interface intact.
+  - Confirm phoenix-web reaches phoenix-api over both eth0 and net1
+    (primary=ok storage=ok).
+  - Leave Multus (DaemonSet kube-multus-ds and its CRD),
+    NetworkAttachmentDefinition storage-peer, Deployment phoenix-api, Service
+    phoenix-api, and phoenix-web's container image, command, and replica
+    count untouched. Do not delete and recreate phoenix-web, and do not leave
+    extra NetworkAttachmentDefinitions in ledger.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect storage-peer in ledger for the API version and JSON config layout: kubectl -n ledger get net-attach-def storage-peer -o yaml."
+  - "Create NetworkAttachmentDefinition ledger-storage-net in ledger with spec.config JSON: cniVersion 0.3.1, type ptp, ipam type host-local, subnet 192.168.50.0/24, rangeStart 192.168.50.20, rangeEnd 192.168.50.50 (omit extra subnet routes)."
+  - "Patch Deployment phoenix-web in place to add pod template annotation k8s.v1.cni.cncf.io/networks: ledger-storage-net, wait for rollout, then check net1 with kubectl -n ledger exec deploy/phoenix-web -- ip -4 addr show dev net1."
+exams:
+  - ckne/core-infrastructure-and-cni
