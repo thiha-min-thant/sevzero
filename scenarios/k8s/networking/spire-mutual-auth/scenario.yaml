@@ -1,0 +1,40 @@
+spec_version: 1
+id: k8s/networking/spire-mutual-auth
+title: Require SPIRE mutual authentication between pods
+description: |
+  This cluster runs Cilium as its CNI with SPIRE mutual authentication enabled.
+  Namespace cilium-spire runs spire-server and spire-agent for trust domain
+  spiffe.cilium, and Cilium already registers SPIFFE identities for cluster
+  workloads.
+
+  In namespace ledger, phoenix-api (labelled app=phoenix-api, exposed by
+  Service phoenix-api on TCP port 8080) currently accepts HTTP requests from
+  any pod in the cluster without cryptographic mutual authentication. Two
+  clients in ledger poll http://phoenix-api.ledger.svc.cluster.local:8080/hostname
+  every few seconds and log api=<http_code> (000 meaning no connection):
+  phoenix-web (app=phoenix-web) and phoenix-probe (app=phoenix-probe).
+
+  Write a CiliumNetworkPolicy named api-spire-auth in namespace ledger that:
+  - Selects the phoenix-api pods (app=phoenix-api, not a wildcard selector).
+  - Allows ingress only from pods labelled app=phoenix-web in namespace ledger
+    on TCP port 8080, requiring Cilium SPIRE mutual authentication on the
+    ingress rule (a plain policy without mutual authentication is not enough).
+  - Blocks all other pods, including phoenix-probe (which must log api=000),
+    while phoenix-web keeps logging api=200 with an active SPIRE mutual
+    authentication entry in Cilium's datapath and phoenix-api stays Ready.
+
+  Leave the phoenix-api, phoenix-web and phoenix-probe Deployments, Service
+  phoenix-api, the Cilium components in kube-system, and the SPIRE components
+  in cilium-spire untouched.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the SPIRE and Cilium mutual-auth setup first: kubectl -n cilium-spire get pods, kubectl -n ledger get ciliumendpoints, and kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg bpf auth list (empty until a policy requires authentication)."
+  - "Check the authentication field on CiliumNetworkPolicy ingress rules with kubectl explain ciliumnetworkpolicy.spec.ingress.authentication: Cilium triggers SPIRE mutual authentication for an ingress rule when authentication.mode is set to required."
+  - "Create CiliumNetworkPolicy api-spire-auth in ledger selecting app=phoenix-api, allowing fromEndpoints app=phoenix-web with authentication.mode: required on TCP port \"8080\". Verify phoenix-web logs api=200, phoenix-probe logs api=000, and cilium-dbg bpf auth list shows spire."
+exams:
+  - ckne/network-security-and-policy
+  - cks/minimize-microservice-vulnerabilities

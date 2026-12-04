@@ -38,10 +38,13 @@ ALIASES = {
     "ciliumegressgatewaypolicy": "ciliumegressgatewaypolicies", "cegp": "ciliumegressgatewaypolicies",
     "ciliumloadbalancerippool": "ciliumloadbalancerippools", "ippool": "ciliumloadbalancerippools",
     "ciliuml2announcementpolicy": "ciliuml2announcementpolicies", "l2announcement": "ciliuml2announcementpolicies",
+    "adminnetworkpolicy": "adminnetworkpolicies", "anp": "adminnetworkpolicies",
+    "baselineadminnetworkpolicy": "baselineadminnetworkpolicies", "banp": "baselineadminnetworkpolicies",
 }
 CLUSTER = {"namespaces", "nodes", "gatewayclasses", "persistentvolumes", "storageclasses",
            "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses",
-           "ciliumegressgatewaypolicies", "ciliumloadbalancerippools", "ciliuml2announcementpolicies"}
+           "ciliumegressgatewaypolicies", "ciliumloadbalancerippools", "ciliuml2announcementpolicies",
+           "adminnetworkpolicies", "baselineadminnetworkpolicies"}
 
 
 def plural(kind):
@@ -90,6 +93,8 @@ GROUPS = {"deployments": "apps", "daemonsets": "apps", "statefulsets": "apps", "
           "cronjobs": "batch", "jobs": "batch", "roles": "rbac.authorization.k8s.io",
           "rolebindings": "rbac.authorization.k8s.io", "clusterroles": "rbac.authorization.k8s.io",
           "clusterrolebindings": "rbac.authorization.k8s.io", "networkpolicies": "networking.k8s.io",
+          "adminnetworkpolicies": "policy.networking.k8s.io",
+          "baselineadminnetworkpolicies": "policy.networking.k8s.io",
           "reportschedules": "ledger.internal"}
 
 

@@ -1,0 +1,45 @@
+spec_version: 1
+id: k8s/networking/admin-policy-tiers
+title: Admin and baseline policy tiers
+description: |
+  This cluster enforces Kubernetes Network Policy API (`policy.networking.k8s.io/v1alpha1`)
+  tiers via `kube-network-policies` (`AdminNetworkPolicy`, standard `NetworkPolicy`,
+  and `BaselineAdminNetworkPolicy`).
+
+  Platform namespace `wren` runs `wren-billing` (`app=wren-billing`) and
+  `wren-status` (`app=wren-status`) on TCP port 8080, plus caller `wren-ops`.
+  Tenant namespace `ledger` runs `phoenix-api` (TCP 8080) and caller `phoenix-web`,
+  and carries an allow-all `NetworkPolicy` named `tenant-allow-all`. Tenant
+  namespace `gameday` runs caller `phoenix-drill` with no namespace `NetworkPolicy`.
+  Every caller currently reaches `wren-billing`, `wren-status`, and `phoenix-api`.
+
+  Configure the two cluster-scoped policy tiers:
+  1. Create an `AdminNetworkPolicy` named `platform-guard` whose subject selects
+     all pods in tenant namespaces `ledger` and `gameday` (via
+     `kubernetes.io/metadata.name`, excluding `wren` and `kube-system`, without
+     targeting individual caller pods or IP CIDRs) with egress rules that:
+     - `Deny` egress to `wren-billing` (`app=wren-billing` in `wren`) on TCP 8080,
+       overriding `ledger`'s `tenant-allow-all` policy.
+     - `Pass` egress to `wren-status` (`app=wren-status` in `wren`) on TCP 8080,
+       delegating to namespace `NetworkPolicy` so `ledger` keeps access while
+       `gameday` falls through to the baseline.
+  2. Create a `BaselineAdminNetworkPolicy` named `default` whose subject selects
+     all pods in `ledger` and `gameday` (same namespace selector rules) with a
+     baseline `Deny` egress rule to namespace `wren` on TCP 8080, leaving DNS and
+     non-`wren` traffic (such as `phoenix-drill` to `phoenix-api`) open.
+
+  Leave `tenant-allow-all` in `ledger`, all Deployments, Services, namespace
+  labels, and `kube-network-policies` untouched, and do not add extra
+  `AdminNetworkPolicy` or namespace `NetworkPolicy` objects.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the cluster policies and caller logs: kubectl get anp,banp,netpol -A and logs of deploy/wren-ops (wren), deploy/phoenix-web (ledger), and deploy/phoenix-drill (gameday). Notice ledger has tenant-allow-all while gameday has no NetworkPolicy."
+  - "Evaluation order is AdminNetworkPolicy (Tier 1) -> NetworkPolicy (Tier 2) -> BaselineAdminNetworkPolicy (Tier 3). Check kubectl explain adminnetworkpolicy.spec and kubectl explain baselineadminnetworkpolicy.spec."
+  - "In ANP platform-guard (priority 10), select kubernetes.io/metadata.name In [ledger, gameday] with egress Deny to wren/app=wren-billing and Pass to wren/app=wren-status (TCP 8080). In BANP default, use the same subject with egress Deny to namespace wren."
+exams:
+  - ckne/network-security-and-policy
+  - cks/cluster-setup

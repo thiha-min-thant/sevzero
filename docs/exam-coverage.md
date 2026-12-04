@@ -185,7 +185,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Competency | Covered by | Open |
 |---|---|---|
 | **Cluster Setup (15%)** | | |
-| Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier` (cluster-wide explicit deny policy overriding tenant allow-all policies) | |
+| Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier` (cluster-wide explicit deny policy overriding tenant allow-all policies), `networking/admin-policy-tiers` (three-tier `AdminNetworkPolicy` Deny/Pass and `BaselineAdminNetworkPolicy` via `kube-network-policies`) | |
 | CIS benchmark, Ingress TLS, node metadata, binary verification | | each *(kube-bench and an ingress controller; runtime: node shell)* |
 | **Cluster Hardening (15%)** | | |
 | RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one) | |
@@ -195,7 +195,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
-| Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`) | RuntimeClass |
+| Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`), `networking/spire-mutual-auth` (SPIRE 1.15.5 + Cilium 1.20.5 pod-level mutual authentication) | RuntimeClass |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
@@ -217,9 +217,9 @@ need something the k8s runtime does not offer yet; see the last section.
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers` (path and method matches, a URL rewrite, a request header), `gateway/moved-and-marked` (a redirect, a response header), `gateway/match-and-mirror` (header and query matches, traffic mirroring), `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
 | **Advanced Traffic Management (20%)** | `networking/egress-gateway` (CiliumEgressGatewayPolicy on a three-node cluster), `networking/expose-with-ip-pool` (routing to expose networks via Cilium LB-IPAM and L2 Announcements), `networking/clusterset-discovery` (cross-cluster service discovery with the Multi-Cluster Services API `ServiceExport`/`ServiceImport` and `clusterset.local`), `gateway/llm-inference-routing` (Gateway API Inference Extension `InferencePool`, header-tiered `HTTPRoute` and `RateLimitPolicy` for LLM traffic) | |
 | **Network Security and Policy (25%)** | | |
-| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules), `networking/egress-by-domain` (CiliumNetworkPolicy with `toFQDNs` and DNS L7 visibility), `networking/clusterwide-policy-tier` (cluster-wide deny tier via CiliumClusterwideNetworkPolicy overriding tenant policies) | AdminNetworkPolicy *(not native in Cilium 1.20.5)* |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/get-hostname-only` (CiliumNetworkPolicy with HTTP rules), `networking/egress-by-domain` (CiliumNetworkPolicy with `toFQDNs` and DNS L7 visibility), `networking/clusterwide-policy-tier` (cluster-wide deny tier via CiliumClusterwideNetworkPolicy overriding tenant policies), `networking/admin-policy-tiers` (three-tier `AdminNetworkPolicy` Deny/Pass + `BaselineAdminNetworkPolicy` via `kube-network-policies`) | |
 | TLS certificates for the Gateway API | `gateway/https-listener`, `gateway/certificate-next-door` (a certificate in another namespace, and the ReferenceGrant for it), `gateway/expired-certificate` (an expired TLS Secret replaced from a staged renewal) | |
-| Node and pod encryption, pod-level authentication | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption on a three-node cluster), `gateway/backend-tls` (end-to-end TLS and backend certificate verification via Gateway API `BackendTLSPolicy`) | mutual authentication *(requires external SPIRE)* |
+| Node and pod encryption, pod-level authentication | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption on a three-node cluster), `gateway/backend-tls` (end-to-end TLS and backend certificate verification via Gateway API `BackendTLSPolicy`), `networking/spire-mutual-auth` (SPIRE 1.15.5 + Cilium 1.20.5 mutual authentication) | |
 | **Observability (15%)** | | |
 | Auditing traffic with logs | `observability/one-of-five` (Hubble flows and verdicts), `observability/http-flows` (HTTP-level flows and verdicts via L7 CiliumNetworkPolicy), `observability/export-hubble-flows` (static JSON flow export with verdict and namespace allowlist) | |
 | Metrics, tracing | `observability/hubble-metrics` (Hubble Prometheus metrics server with `dns`, `drop`, `tcp` and `flow` plugins and namespace context), `observability/trace-through-the-edge` (end-to-end W3C `traceparent` propagation and OTLP/gRPC span export via `NginxProxy` and `ObservabilityPolicy` to an OpenTelemetry Collector) | |
@@ -228,7 +228,7 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and fifty-five scenarios
+1. **More build tasks.** The `task` type exists and fifty-seven scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -255,15 +255,16 @@ In the order they unblock the most curriculum weight:
    `observability/trace-through-the-edge` install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
-   from the released chart by a script that CI re-runs and compares. Eleven
+   from the released chart by a script that CI re-runs and compares. Twelve
    scenarios use it so far, including multi-node egress gateways,
-   LB-IPAM/L2 Announcements and WireGuard pod and node encryption. Cilium
-   1.20.5 does not ship native `AdminNetworkPolicy` support and requires an
-   external SPIRE deployment for mutual authentication, so those two CKNE
-   sub-items remain open until dedicated add-ons exist. NGINX Gateway
+   LB-IPAM/L2 Announcements, WireGuard pod and node encryption and SPIRE
+   mutual authentication (`networking/spire-mutual-auth`). NGINX Gateway
    Fabric's Gateway API Inference Extension is already exercised in
-   `gateway/llm-inference-routing`. Still to come, in the same form: an
-   ingress controller, metrics-server, Falco, Trivy and kube-bench.
+   `gateway/llm-inference-routing`, and `AdminNetworkPolicy` /
+   `BaselineAdminNetworkPolicy` tiers are exercised with
+   `kube-network-policies` in `networking/admin-policy-tiers`. Still to
+   come, in the same form: an ingress controller, metrics-server, Falco,
+   Trivy and kube-bench.
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
    tables above, including pages outside the Kubernetes documentation
