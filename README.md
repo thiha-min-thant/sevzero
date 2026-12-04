@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and sixteen scenarios across twenty-five topics, each an original incident or
+One hundred and eighteen scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -108,7 +108,11 @@ run on Cilium 1.20 instead of kind's
 own CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
 they pull about 400 MiB of images the first time and take about two
-minutes to start.
+minutes to start. Two scenarios, `k8s/observability/top-memory-consumer`
+and `k8s/resources/hpa-not-scaling`, install Metrics Server v0.9.1 from a
+shared, vendored add-on
+([scenarios/k8s/_addons/metrics-server](scenarios/k8s/_addons/metrics-server/README.md))
+so live CPU and memory metrics are served via `v1beta1.metrics.k8s.io`.
 
 | Scenario | Type | Level | Time | The incident |
 |---|---|---|---|---|
@@ -163,6 +167,7 @@ minutes to start.
 | `k8s/observability/http-flows` | task | intermediate | 15m | Hubble records only L3/L4 flows for `phoenix-api`. Write a `CiliumNetworkPolicy` enabling HTTP L7 visibility on port 8080 so Hubble logs allowed `GET /hostname` and `GET /healthz` from `phoenix-web` and dropped methods or paths as 403, blocking other pods. |
 | `k8s/observability/hubble-metrics` | task | intermediate | 15m | `wren-scraper` gets connection refused on port 9965. Enable Hubble's Prometheus metrics server (`:9965`) and `dns`, `drop`, `tcp`, and `flow` plugins with source namespace context in `cilium-config`, and roll `ds/cilium`. |
 | `k8s/observability/one-of-five` | fix | intermediate | 15m | A policy keeps dropping connections to a retired port, and the callers are five identical pods that all log the same. Ask Hubble which one it is and remove that pod only; the other four must not restart. |
+| `k8s/observability/top-memory-consumer` | fix | beginner | 20m | Four identical `phoenix-cache-*` Deployments run Ready in `ledger` while one leaks memory. Use `kubectl top` to identify and stop only the runaway Deployment, leaving the three healthy caches and `metrics-server` untouched. |
 | `k8s/observability/trace-through-the-edge` | task | intermediate | 15m | Tracing through Gateway `phoenix-edge` is off. Configure OTLP/gRPC export to `wren-otel` in `NginxProxy` and create `ObservabilityPolicy` `phoenix-api-tracing` (`ratio: 100`, `context: propagate`) so spans and W3C `traceparent` headers flow end to end. |
 | `k8s/probes/healthy-but-not-ready` | fix | beginner | 15m | The pod runs and logs happily, yet the Service has no endpoints. The readiness probe asks the wrong port. |
 | `k8s/probes/restart-when-stuck` | task | intermediate | 12m | An importer loads slowly and its worker gets stuck once per pod. Write a startup and a liveness probe so that the kubelet restarts it when it is stuck and never while it loads. Graded on the restart that follows. |
@@ -170,6 +175,7 @@ minutes to start.
 | `k8s/rbac/forbidden-settings` | fix | intermediate | 25m | A Deployment never becomes Ready because its ServiceAccount cannot read one ConfigMap. Fix it with least privilege. |
 | `k8s/rbac/token-for-one` | fix | intermediate | 12m | Two workloads share an account that was hardened to hand out no token; the one that calls the API has been dead since. Repaired in its own pod spec, which takes precedence: switching the account back, a token Secret that never expires or another account do not pass. |
 | `k8s/rbac/wrong-target` | fix | intermediate | 25m | The game day's chaoskube was meant for the canary in `gameday`; without a namespace scope and with a cluster-wide binding it deletes `phoenix-api` pods too. Scope the tool and its permissions; it must keep running. |
+| `k8s/resources/hpa-not-scaling` | fix | intermediate | 20m | `phoenix-api-hpa` reports `<unknown>/50%` and keeps `phoenix-api` pinned at 1 replica under load from `wren-load`. Add the missing `50m` CPU request and raise `maxReplicas` to 4 in place so the HPA actively scales up while leaving collateral untouched. |
 | `k8s/resources/oom-every-minute` | fix | intermediate | 25m | `phoenix-api` is OOMKilled about once a minute while its own process is tiny and the limit is what it always was. A Chaos Mesh `Schedule` spawns a memory `StressChaos` with the stressor exempt from the OOM killer. Remove it; raising the limit hides it. |
 | `k8s/resources/over-quota` | fix | intermediate | 20m | A Deployment shows 0/1 with no pods at all. The namespace quota rejects a request made a thousand times too large. |
 | `k8s/scheduling/drain-for-maintenance` | task | intermediate | 12m | Take one of two workers out of service: closed to new Pods and empty but for DaemonSet pods, past a PodDisruptionBudget and a pod with an emptyDir, while a caller on the control plane must not miss a call. |
@@ -247,7 +253,7 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  60         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  62         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  37         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  32         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer

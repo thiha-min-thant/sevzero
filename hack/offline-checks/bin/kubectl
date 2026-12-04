@@ -43,9 +43,11 @@ ALIASES = {
     "ing": "ingresses", "ingress": "ingresses",
     "ingressclass": "ingressclasses",
     "runtimeclass": "runtimeclasses",
+    "hpa": "horizontalpodautoscalers", "horizontalpodautoscaler": "horizontalpodautoscalers",
+    "apiservice": "apiservices",
 }
 CLUSTER = {"namespaces", "nodes", "gatewayclasses", "ingressclasses", "runtimeclasses",
-           "persistentvolumes", "storageclasses",
+           "persistentvolumes", "storageclasses", "apiservices",
            "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses",
            "ciliumegressgatewaypolicies", "ciliumloadbalancerippools", "ciliuml2announcementpolicies",
            "adminnetworkpolicies", "baselineadminnetworkpolicies"}

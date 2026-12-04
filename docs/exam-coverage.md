@@ -137,7 +137,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec`, `config/key-as-a-file` | |
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
 | Robust, self-healing deployments | `probes/restart-when-stuck` | |
-| Autoscaling | | an HPA that never scales *(needs metrics-server)* |
+| Autoscaling | `resources/hpa-not-scaling` (diagnosing missing CPU requests and `maxReplicas: 1` so `HorizontalPodAutoscaler` reads live `metrics-server` CPU metrics and scales under load) | |
 | Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance`, `scheduling/two-and-two` (a topology spread constraint that holds through a rollout), `scheduling/first-in-line` (a PriorityClass, and preemption for it), `scheduling/fast-disks-only` (a required node affinity with an expression a nodeSelector cannot say) | |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip` (`externalTrafficPolicy: Local` and source IP preservation), `networking/expose-with-ip-pool` (`LoadBalancer` Service backed by Cilium LB-IPAM and L2 Announcements) | |
@@ -151,7 +151,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready`, `networking/packet-path-debug` (tracing and removing a stray node `iptables` `FORWARD` rule via `kubectl debug node`) | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout`, `workloads/debug-a-pod` (inspecting a shellless running container in place with `kubectl debug`) | |
 | Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest) | a broken kubelet, etcd backup and restore *(runtime: node shell)* |
-| Resource usage | | `kubectl top` *(needs metrics-server)* |
+| Resource usage | `observability/top-memory-consumer` (identifying a runaway memory consumer among four identical cache Deployments via `kubectl top` and stopping only it), `resources/hpa-not-scaling` (correlating `kubectl top` CPU usage with HPA conditions and events) | |
 
 ### CKAD
 
@@ -270,7 +270,10 @@ In the order they unblock the most curriculum weight:
    scenarios use it so far, including multi-node egress gateways,
    LB-IPAM/L2 Announcements, WireGuard pod and node encryption, SPIRE
    mutual authentication (`networking/spire-mutual-auth`) and node
-   metadata egress protection (`security/block-node-metadata`). NGINX Gateway
+   metadata egress protection (`security/block-node-metadata`). The third is
+   `scenarios/k8s/_addons/metrics-server`: Metrics Server v0.9.1, shared by
+   `resources/hpa-not-scaling` and `observability/top-memory-consumer` for
+   live HPA scaling and `kubectl top` resource metrics. NGINX Gateway
    Fabric's Gateway API Inference Extension is already exercised in
    `gateway/llm-inference-routing`, `AdminNetworkPolicy` /
    `BaselineAdminNetworkPolicy` tiers are exercised with
@@ -281,9 +284,8 @@ In the order they unblock the most curriculum weight:
    `linux/supply-chain/harden-release-artifacts`,
    `linux/supply-chain/verify-signatures-and-sbom`), and Falco 0.45.2
    (`modern_ebpf`) is exercised in `security/runtime-threat-falco`. Still
-   to come, in the same form: metrics-server (and optional kube-bench,
-   while CIS API server hardening is exercised directly in
-   `security/cis-apiserver-hardening`).
+   optional, in the same form: kube-bench (while CIS API server hardening is
+   exercised directly in `security/cis-apiserver-hardening`).
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
    tables above, including pages outside the Kubernetes documentation
