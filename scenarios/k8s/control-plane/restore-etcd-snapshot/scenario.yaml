@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/control-plane/restore-etcd-snapshot
+title: Restore etcd from a snapshot
+description: |
+  Someone accidentally deleted Secret ledger-vault-key in namespace ledger.
+  wren-verifier in namespace ledger polls that Secret from the Kubernetes API
+  and is now logging missing-secret errors on every check.
+
+  Before the deletion, the platform team saved a verified etcd snapshot on
+  the control-plane node at /var/lib/etcd/ledger-backup.db (inside the etcd
+  Pod's mounted data directory) and recorded an immutable anchor ConfigMap
+  ledger-restore-anchor in namespace wren.
+
+  Restore etcd from /var/lib/etcd/ledger-backup.db into a new data directory
+  on the control-plane node (for example /var/lib/etcd-restored) using
+  etcdutl, update the etcd static Pod manifest at
+  /etc/kubernetes/manifests/etcd.yaml to mount the restored data directory,
+  and wait for etcd and kube-apiserver to recover so Secret ledger-vault-key
+  returns with its original UID and payload and wren-verifier reports healthy
+  lookups again.
+
+  Do not recreate Secret ledger-vault-key by hand, and do not modify
+  Deployment phoenix-api, Deployment wren-verifier, Service phoenix-api, or
+  ConfigMap ledger-restore-anchor.
+track: k8s
+topic: control-plane
+level: advanced
+time_limit: 20m
+type: fix
+hints:
+  - "kubectl -n ledger logs deploy/wren-verifier --tail=5 shows the missing-secret errors, and kubectl -n kube-system get pod etcd-<node> -o yaml shows the etcd image, its --data-dir, and the hostPath volume etcd-data mounted from /var/lib/etcd."
+  - "Because etcd's image carries etcdutl, you can restore the snapshot on the control-plane node into a fresh directory with: etcdutl snapshot restore /var/lib/etcd/ledger-backup.db --data-dir=/var/lib/etcd-restored (without modifying the original /var/lib/etcd directory)."
+  - "Update etcd-data hostPath.path in /etc/kubernetes/manifests/etcd.yaml to /var/lib/etcd-restored via an atomic move from outside /etc/kubernetes/manifests, and bounce kube-apiserver.yaml so its watch cache reloads from the restored etcd revision."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cka/troubleshooting
