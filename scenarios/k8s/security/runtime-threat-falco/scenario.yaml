@@ -1,0 +1,26 @@
+spec_version: 1
+id: k8s/security/runtime-threat-falco
+title: The worker tripping Falco
+description: |
+  Four phoenix-worker Deployments (phoenix-worker-alpha, phoenix-worker-beta,
+  phoenix-worker-gamma and phoenix-worker-delta) run in namespace ledger.
+  Falco (DaemonSet falco in namespace falco) is monitoring runtime syscalls
+  with the rule in ConfigMap falco-rules and is firing repeated warnings
+  because one of the four workers is trying to open /etc/shadow.
+
+  All four Deployments look identical in their specs. Use Falco's alerts to
+  identify the compromised worker and take only its Deployment out of service
+  (scale it to 0 replicas or delete it). Leave the three healthy workers
+  running without restarting their pods, and leave Falco and its rules
+  untouched.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Inspect Falco's runtime alerts with kubectl -n falco logs ds/falco. Each warning names the pod and namespace that tried to open /etc/shadow."
+  - "Match the pod name from Falco's alert (pod=... / k8s_pod_name=...) to its Deployment in namespace ledger with kubectl -n ledger get pods --show-labels."
+  - "Take only that one Deployment out of service (kubectl -n ledger scale deploy/<name> --replicas=0 or kubectl -n ledger delete deploy/<name>), then verify kubectl -n falco logs ds/falco --since=15s stays quiet while the other three worker pods remain un-restarted."
+exams:
+  - cks/monitoring-logging-and-runtime-security

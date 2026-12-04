@@ -1,0 +1,40 @@
+spec_version: 1
+id: k8s/security/reduce-host-footprint
+title: The agent running on the host
+description: |
+  A security audit flagged Deployment phoenix-agent in namespace ledger: it
+  shares the node's network, PID and IPC namespaces (hostNetwork, hostPID,
+  hostIPC), runs as a privileged root container (runAsUser: 0), mounts the
+  node's /etc directory read-write at /host/etc, has a writable root
+  filesystem and default capabilities, mounts a ServiceAccount token it does
+  not need, and runs without a seccomp profile.
+
+  Edit Deployment phoenix-agent in place to remove its host access and harden
+  its pod so that the container:
+  - runs in isolated pod network, PID and IPC namespaces (no hostNetwork,
+    hostPID or hostIPC);
+  - does not run privileged, has no hostPath volumes, and does not mount a
+    ServiceAccount token (automountServiceAccountToken: false);
+  - runs as user 10001 and group 10001 with runAsNonRoot: true;
+  - cannot gain privileges (allowPrivilegeEscalation: false), drops ALL
+    capabilities, and uses the RuntimeDefault seccomp profile;
+  - has a read-only root filesystem (readOnlyRootFilesystem: true) with a
+    pod-local emptyDir volume mounted at /var/run/phoenix.
+
+  Before serving HTTP on port 8080, phoenix-agent writes a startup marker
+  under /var/run/phoenix. Keep its image, command and replica count (1) as
+  deployed, and leave Service phoenix-agent and caller Deployment phoenix-web
+  untouched — phoenix-web must keep receiving 200 responses from phoenix-agent
+  on port 8080.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Inspect Deployment phoenix-agent with kubectl -n ledger get deploy phoenix-agent -o yaml. Remove hostNetwork, hostPID, hostIPC, the host-etc hostPath mount and privileged: true; set automountServiceAccountToken: false."
+  - "Mount an emptyDir at /var/run/phoenix for the startup marker, and set runAsNonRoot: true, runAsUser/runAsGroup 10001, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities.drop: [ALL], and seccompProfile RuntimeDefault."
+  - "Verify inside the pod (id, /proc/1/status, /proc/mounts, and no /var/run/secrets/kubernetes.io/serviceaccount/token) and confirm kubectl -n ledger logs deploy/phoenix-web --tail=5 shows ok responses naming the new phoenix-agent pod."
+exams:
+  - cks/system-hardening
+  - cks/cluster-hardening
