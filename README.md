@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred scenarios across twenty-five topics, each an original incident or
+One hundred and two scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Fifty-five scenarios are build tasks (`task`). Nothing is broken: the brief
+Fifty-seven scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -77,9 +77,9 @@ split, an HTTPS listener, backend TLS verification, path and method matches
 with filters, a redirect, header and query matches with traffic mirroring,
 an Ingress migrated to Gateway API, LLM inference pools with rate limiting,
 an etcd
-snapshot, HTTP-aware, FQDN-aware, cluster-wide deny and PodCIDR policies,
+snapshot, HTTP-aware, FQDN-aware, cluster-wide deny, admin/baseline policy tiers and PodCIDR policies,
 egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
-and node encryption, Hubble HTTP flow visibility, flow export and
+and node encryption, SPIRE mutual authentication, Hubble HTTP flow visibility, flow export and
 Prometheus metrics, end-to-end OpenTelemetry tracing through the edge,
 manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
@@ -92,12 +92,13 @@ The thirteen `k8s/gateway` scenarios and
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Eleven scenarios, `k8s/observability/export-hubble-flows`,
+Twelve scenarios, `k8s/observability/export-hubble-flows`,
 `k8s/observability/http-flows`, `k8s/observability/hubble-metrics`,
 `k8s/observability/one-of-five`, `k8s/networking/clusterwide-policy-tier`,
 `k8s/networking/egress-by-domain`, `k8s/networking/egress-gateway`,
 `k8s/networking/expose-with-ip-pool`, `k8s/networking/get-hostname-only`,
-`k8s/networking/pod-cidr-split` and `k8s/networking/wireguard-between-nodes`,
+`k8s/networking/pod-cidr-split`, `k8s/networking/spire-mutual-auth` and
+`k8s/networking/wireguard-between-nodes`,
 run on Cilium 1.20 instead of kind's
 own CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
@@ -130,6 +131,7 @@ minutes to start.
 | `k8s/gateway/moved-and-marked` | task | intermediate | 12m | Edit an HTTPRoute in place: a response header on everything the backend answers, and a 301 to another host for one path prefix. The caller logs the header and where the redirect points. |
 | `k8s/gateway/paths-and-headers` | task | advanced | 15m | One HTTPRoute for two Services behind one host: `/api` to one with a request header set, `GET /archive` to the other and no other method, both with the prefix stripped, and nothing else answered. |
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | An HTTPRoute applied without an error and is answered with 404: the shared Gateway's listener only admits routes from namespaces that opted in. The Gateway is the platform team's and stays as it is. |
+| `k8s/networking/admin-policy-tiers` | task | intermediate | 15m | With `kube-network-policies` enforcing Network Policy API tiers, create `AdminNetworkPolicy` `platform-guard` (`Deny` `wren-billing`, `Pass` `wren-status`) and `BaselineAdminNetworkPolicy` `default` (baseline `Deny` to `wren`) for `ledger` and `gameday` without touching `tenant-allow-all`. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | The archive accepts connections from every pod. Write the NetworkPolicy that lets in `phoenix-web` from namespace `ledger` on 8080 and nobody else, neither its namespace neighbour nor the archive's own. |
 | `k8s/networking/clusterset-discovery` | task | intermediate | 12m | The cluster runs the Multi-Cluster Services API and `wren-mcs` for `clusterset.local`. Export `phoenix-api` with a `ServiceExport` so `gameday/phoenix-web` resolves `phoenix-api.ledger.svc.clusterset.local` via reconciled `ServiceImport`, keeping `phoenix-archive` unexported. |
 | `k8s/networking/clusterwide-policy-tier` | task | intermediate | 15m | Tenant namespaces `ledger` and `gameday` carry allow-all policies that let every pod reach `wren-control`. Write a `CiliumClusterwideNetworkPolicy` with explicit deny rules overriding tenant policies without blocking `wren-ops` or `phoenix-api`. |
@@ -148,6 +150,7 @@ minutes to start.
 | `k8s/networking/pod-cidr-split` | task | intermediate | 15m | On a three-node Cilium cluster with per-node `/24` PodCIDRs, inspect the cluster pod subnet and quarantined worker's PodCIDR and write an `ipBlock` `NetworkPolicy` blocking only pods on the quarantined node from `phoenix-archive`. |
 | `k8s/networking/preserve-client-ip` | task | intermediate | 10m | A NodePort Service NATs and forwards external calls across workers. Edit it in place so the worker running `phoenix-api` preserves the caller's real source IP (`/clientip`) and the empty worker stops forwarding. |
 | `k8s/networking/service-for-the-api` | task | beginner | 10m | Three api pods share a label with workers and have no Service. Create one on port 80 that names its target port, selects only the api pods and keeps a client on one pod. |
+| `k8s/networking/spire-mutual-auth` | task | intermediate | 15m | On Cilium with SPIRE (`spiffe.cilium`) enabled, write `CiliumNetworkPolicy` `api-spire-auth` allowing TCP 8080 ingress to `phoenix-api` only from `phoenix-web` with `authentication.mode: required`, blocking `phoenix-probe` and verifying live SPIRE auth entries. |
 | `k8s/networking/stay-on-the-node` | task | intermediate | 10m | An agent and a collector on each of three nodes, and a Service that spreads every collector's calls over all the agents. Change the Service so that a call stays on its node; every collector's log has to show its own node's agent. |
 | `k8s/networking/wireguard-between-nodes` | task | intermediate | 15m | On a three-node Cilium cluster with transparent encryption off, enable WireGuard pod-to-pod and node-to-node encryption (`enable-wireguard` and `encrypt-node`) in `cilium-config`, roll `ds/cilium`, and keep cross-node traffic healthy over `cilium_wg0`. |
 | `k8s/observability/export-hubble-flows` | task | intermediate | 15m | Hubble flow export is off. Configure Cilium's static exporter in `cilium-config` to write JSON logs of dropped `ledger` flows only to `/var/run/cilium/hubble/events.log`, and roll `ds/cilium`. |
@@ -227,8 +230,8 @@ kcna  multiple-choice  90m   0          180        4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  18         0          6/6      0%         Certified Kubernetes Security Specialist
-ckne  hands-on         120m  41         0          5/5      0%         Certified Kubernetes Network Engineer
+cks   hands-on         120m  20         0          6/6      0%         Certified Kubernetes Security Specialist
+ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
 $ sev list --exam ckne       # the scenarios to start
