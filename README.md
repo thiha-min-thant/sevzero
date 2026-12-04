@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and six scenarios across twenty-five topics, each an original incident or
+One hundred and eight scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -173,8 +173,10 @@ minutes to start.
 | `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | A pod is Pending on three nodes with room to spare: the node it asks for is reserved with a taint it does not tolerate. Repaired in the pod template; removing the taint, relabelling nodes or dropping the affinity does not pass. |
 | `k8s/scheduling/two-and-two` | task | advanced | 15m | Four replicas piled up in one of two zones. Add a topology spread constraint the scheduler enforces and roll the Deployment so that they stand two and two; a constraint that counts the old revision's replicas ends three and one. |
 | `k8s/security/profile-on-the-node` | task | intermediate | 10m | A workload runs with seccomp switched off, and a profile written for it lies in the kubelet's seccomp directory on the node. Put the container under that profile; it logs whether the system call the profile refuses still goes through. |
+| `k8s/security/reduce-host-footprint` | fix | intermediate | 20m | `phoenix-agent` shares the node's network, PID and IPC namespaces, runs privileged as root with a writable `/etc` `hostPath` mount and mounts a ServiceAccount token. Harden it in place to isolated namespaces, uid/gid 10001, read-only root with an `emptyDir` scratch mount, dropped capabilities and `RuntimeDefault` seccomp while keeping `phoenix-web` traffic passing. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
+| `k8s/security/runtime-threat-falco` | fix | intermediate | 20m | Four identical `phoenix-worker` Deployments run in `ledger` while Falco (`modern_ebpf`) fires alerts because one tries to open `/etc/shadow`. Read Falco's alerts and scale down or delete only that worker, leaving the three healthy workers and Falco untouched. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
 | `k8s/storage/class-that-keeps` | task | intermediate | 12m | A Pod waits for a claim nobody created, in a cluster whose only StorageClass deletes volumes with their claims. Create a class that retains them and the claim; the volume has to be provisioned through the new class, not patched or made by hand. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
@@ -235,7 +237,7 @@ kcna  multiple-choice  90m   0          180        4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  24         0          6/6      0%         Certified Kubernetes Security Specialist
+cks   hands-on         120m  26         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each

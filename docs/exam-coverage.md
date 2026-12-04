@@ -188,10 +188,10 @@ need something the k8s runtime does not offer yet; see the last section.
 | Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier` (cluster-wide explicit deny policy overriding tenant allow-all policies), `networking/admin-policy-tiers` (three-tier `AdminNetworkPolicy` Deny/Pass and `BaselineAdminNetworkPolicy` via `kube-network-policies`) | |
 | CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum` (offline SHA-256 verification and targeted replacement of a tampered platform binary from a staged release archive) | CIS benchmark, Ingress TLS, node metadata *(kube-bench and an ingress controller; runtime: node shell)* |
 | **Cluster Hardening (15%)** | | |
-| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one) | |
-| API access, upgrades | | *(runtime: node shell)* |
+| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one), `security/reduce-host-footprint` (disabling ServiceAccount token automounting alongside host-isolation hardening) | |
+| API access, upgrades | | API access *(runtime: node shell)*; kubeadm cluster version upgrades *(out of kind runtime scope: requires stopping kubelet and replacing host node binaries)* |
 | **System Hardening (10%)** | | |
-| seccomp | `security/runs-as-root` (the runtime's default profile), `security/profile-on-the-node` (a profile of its own, from the kubelet's seccomp directory) | AppArmor, host footprint *(runtime: node shell)* |
+| seccomp, host footprint, AppArmor | `security/runs-as-root` (the runtime's default profile), `security/profile-on-the-node` (a profile of its own, from the kubelet's seccomp directory), `security/reduce-host-footprint` (removing `hostNetwork`/`hostPID`/`hostIPC`, privileged root, writable `hostPath` and auto-mounted tokens, graded against live `/proc` namespaces and capabilities) | AppArmor *(out of kind runtime scope: `kindest/node` kubelet rejects `appArmorProfile` without host LSM/`securityfs`/`apparmor_parser`, and macOS Docker Desktop LinuxKit lacks AppArmor)* |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
@@ -199,7 +199,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy), `supply-chain/scan-running-images` (live Trivy CVE scanning of digest-pinned Deployments via `wren-scanner` and targeted remediation), `linux/supply-chain/harden-release-artifacts` (offline `trivy config` static analysis and hardening of a Dockerfile and Deployment manifest), `linux/supply-chain/verify-signatures-and-sbom` (offline Cosign blob signature verification and Trivy SPDX JSON SBOM generation) | |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
-| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod) | Falco *(add-on)*; an audit policy *(runtime: node shell)* |
+| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod), `security/runtime-threat-falco` (Falco 0.45.2 `modern_ebpf` syscall alerts identifying a compromised worker opening `/etc/shadow`) | an audit policy *(runtime: node shell)* |
 
 ### CKNE
 
@@ -233,8 +233,16 @@ In the order they unblock the most curriculum weight:
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
    but the current runtime (a claim to expand, Helm and Kustomize).
-2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
-   kubelet that will not start, and AppArmor profiles. More than one node needs nothing new: a `cluster.yaml`
+2. **A node shell / VM runtime** for the k8s track: etcd restore and a
+   kubelet that will not start. Two CKS topics are intentionally out of
+   scope for the kind runtime and require a full Linux VM runtime instead:
+   **AppArmor** (`kindest/node:v1.37.0` does not mount `securityfs` or
+   ship `apparmor_parser`, its kubelet rejects
+   `securityContext.appArmorProfile` with `Cannot enforce AppArmor:
+   AppArmor is not enabled on the host`, and macOS Docker Desktop's
+   LinuxKit VM lacks AppArmor LSM) and **kubeadm cluster version
+   upgrades** (which require stopping the node kubelet and replacing host
+   node binaries outside `sev`'s pinned single-image kind design). More than one node needs nothing new: a `cluster.yaml`
    may list workers (`workloads/agent-on-every-node` runs on a control
    plane and two of them); the `scheduling` topic,
    `networking/stay-on-the-node`, `networking/preserve-client-ip`,
@@ -262,12 +270,13 @@ In the order they unblock the most curriculum weight:
    Fabric's Gateway API Inference Extension is already exercised in
    `gateway/llm-inference-routing`, and `AdminNetworkPolicy` /
    `BaselineAdminNetworkPolicy` tiers are exercised with
-   `kube-network-policies` in `networking/admin-policy-tiers`, and Trivy
+   `kube-network-policies` in `networking/admin-policy-tiers`, Trivy
    and Cosign are exercised in the supply-chain suite
    (`supply-chain/scan-running-images`,
    `linux/supply-chain/harden-release-artifacts`,
-   `linux/supply-chain/verify-signatures-and-sbom`). Still to come, in
-   the same form: an ingress controller, metrics-server, Falco and
+   `linux/supply-chain/verify-signatures-and-sbom`), and Falco 0.45.2
+   (`modern_ebpf`) is exercised in `security/runtime-threat-falco`. Still
+   to come, in the same form: an ingress controller, metrics-server and
    kube-bench.
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
