@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and eleven scenarios across twenty-five topics, each an original incident or
+One hundred and fourteen scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Sixty-one scenarios are build tasks (`task`). Nothing is broken: the brief
+Sixty-three scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -82,6 +82,7 @@ egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
 and node encryption, SPIRE mutual authentication, Hubble HTTP flow visibility, flow export and
 Prometheus metrics, end-to-end OpenTelemetry tracing through the edge,
 an Ingress with TLS, node metadata egress protection, a sandboxed RuntimeClass,
+etcd Secret encryption at rest, kube-apiserver audit logging,
 artifact signature verification with an SPDX SBOM,
 manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
@@ -175,7 +176,10 @@ minutes to start.
 | `k8s/scheduling/first-in-line` | task | intermediate | 12m | Batch work holds both report slots of the node and the API's Pod is Pending. Create a PriorityClass and use it, so that the scheduler preempts batch work; a third slot, a scaled-down batch, a default class or a system class do not pass. |
 | `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | A pod is Pending on three nodes with room to spare: the node it asks for is reserved with a taint it does not tolerate. Repaired in the pod template; removing the taint, relabelling nodes or dropping the affinity does not pass. |
 | `k8s/scheduling/two-and-two` | task | advanced | 15m | Four replicas piled up in one of two zones. Add a topology spread constraint the scheduler enforces and roll the Deployment so that they stand two and two; a constraint that counts the old revision's replicas ends three and one. |
+| `k8s/security/apiserver-audit-log` | task | intermediate | 15m | `kube-apiserver` has no audit policy or audit log. Write `/etc/kubernetes/audit/policy.yaml` logging `ledger` Secrets at `RequestResponse`, Pods at `Metadata` and ConfigMaps at `None`, configure the `--audit-*` flags and mounts, and verify live events in `/var/log/kubernetes/audit/audit.log`. |
 | `k8s/security/block-node-metadata` | task | intermediate | 12m | `phoenix-web` can fetch tokens from the node instance metadata endpoint at `169.254.169.254`. Create egress `NetworkPolicy` `deny-metadata-egress` on `phoenix-web` allowing DNS (UDP/TCP 53) and excluding `169.254.169.254/32` while keeping `phoenix-api` and `wren-probe` working. |
+| `k8s/security/cis-apiserver-hardening` | fix | intermediate | 20m | A CIS review flagged `kube-apiserver` with `--anonymous-auth=true`, `--profiling=true` and an anonymous ClusterRoleBinding leaking `ledger` ConfigMaps and Secrets with HTTP 200. Lock down the API server manifest and remove the anonymous binding so unauthenticated `/api/*` calls get 401 while keeping `kube-apiserver` ready. |
+| `k8s/security/encrypt-secrets-at-rest` | task | intermediate | 15m | `kube-apiserver` writes Secrets to etcd in clear text. Configure `/etc/kubernetes/enc/encryption-config.yaml` (`aescbc` or `secretbox` before `identity`), mount it into `kube-apiserver` with `--encryption-provider-config`, and re-encrypt `ledger/ledger-db-creds` in place so `etcdctl` shows only ciphertext. |
 | `k8s/security/profile-on-the-node` | task | intermediate | 10m | A workload runs with seccomp switched off, and a profile written for it lies in the kubelet's seccomp directory on the node. Put the container under that profile; it logs whether the system call the profile refuses still goes through. |
 | `k8s/security/reduce-host-footprint` | fix | intermediate | 20m | `phoenix-agent` shares the node's network, PID and IPC namespaces, runs privileged as root with a writable `/etc` `hostPath` mount and mounts a ServiceAccount token. Harden it in place to isolated namespaces, uid/gid 10001, read-only root with an `emptyDir` scratch mount, dropped capabilities and `RuntimeDefault` seccomp while keeping `phoenix-web` traffic passing. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
@@ -242,7 +246,7 @@ kcna  multiple-choice  90m   0          180        4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  58         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  35         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  29         0          6/6      0%         Certified Kubernetes Security Specialist
+cks   hands-on         120m  32         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
