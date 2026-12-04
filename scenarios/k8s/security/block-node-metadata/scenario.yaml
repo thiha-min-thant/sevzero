@@ -1,0 +1,41 @@
+spec_version: 1
+id: k8s/security/block-node-metadata
+title: Block access to node metadata
+description: |
+  On this cluster, the host serves an instance metadata endpoint at
+  169.254.169.254 on TCP port 80 (backed by wren-metadata in namespace wren).
+  In namespace ledger, phoenix-api serves behind ClusterIP Service
+  phoenix-api on TCP port 8080, and phoenix-web (label app=phoenix-web)
+  probes both http://169.254.169.254/latest/meta-data/iam and
+  http://phoenix-api.ledger.svc.cluster.local:8080/hostname every few
+  seconds. Right now phoenix-web can fetch the instance metadata token
+  (metadata=200 api=200).
+
+  Create a standard Kubernetes NetworkPolicy named deny-metadata-egress in
+  namespace ledger that:
+  - Selects only phoenix-web pods (app=phoenix-web) and applies Egress
+    policy.
+  - Explicitly permits DNS egress on both UDP and TCP port 53 so cluster
+    name resolution keeps working.
+  - Excludes the node metadata endpoint 169.254.169.254/32 from egress
+    (for example with an ipBlock rule for 0.0.0.0/0 with except
+    ["169.254.169.254/32"], or explicit pod/CIDR rules that never permit
+    169.254.169.254/32).
+  - Blocks phoenix-web from reaching http://169.254.169.254/latest/meta-data/iam
+    (metadata=000) while keeping phoenix-api reachable by DNS name (api=200).
+
+  Leave all Deployments (including wren-metadata and wren-probe in namespace
+  wren), Service phoenix-api, the node routing rules, and Cilium untouched,
+  and do not create extra NetworkPolicy or CiliumNetworkPolicy objects.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger logs deploy/phoenix-web --tail=3 shows both probes returning 200. Check phoenix-web's pod labels with kubectl -n ledger get pods --show-labels."
+  - "kubectl explain networkpolicy.spec.egress.to.ipBlock shows cidr and except. Remember that once an Egress NetworkPolicy selects a pod, all egress not matched by a rule (including DNS on UDP/TCP 53) is denied."
+  - "Create NetworkPolicy deny-metadata-egress in ledger with podSelector app=phoenix-web, policyTypes [Egress], one egress rule allowing UDP and TCP port 53 to kube-dns in kube-system, and a second rule allowing ipBlock cidr 0.0.0.0/0 with except [169.254.169.254/32]."
+exams:
+  - cks/cluster-setup
+  - cka/servicing-and-networking

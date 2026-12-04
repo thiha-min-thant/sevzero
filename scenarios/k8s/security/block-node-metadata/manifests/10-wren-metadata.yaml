@@ -1,0 +1,107 @@
+# Stand-in for a cloud/node instance metadata service (IMDS). Listens on host
+# port 18080; setup.sh adds a host PREROUTING DNAT rule for 169.254.169.254:80
+# -> <NODE_IP>:18080. Because Cilium evaluates egress NetworkPolicies on the
+# pod's veth before host PREROUTING runs, an ipBlock policy excluding
+# 169.254.169.254/32 blocks pods cleanly while leaving host/wren access intact.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-metadata
+  namespace: wren
+  labels:
+    app: wren-metadata
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-metadata
+  template:
+    metadata:
+      labels:
+        app: wren-metadata
+    spec:
+      hostNetwork: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: metadata
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          args: ["porter"]
+          env:
+            - name: SERVE_PORT_18080
+              value: '{"role":"wren-node-instance","token":"wren-mock-iam-token"}'
+          ports:
+            - name: http
+              containerPort: 18080
+          readinessProbe:
+            httpGet:
+              path: /latest/meta-data/iam
+              port: 18080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+# Platform witness in namespace wren: proves 169.254.169.254:80 stays active
+# and was not broken on the node or blocked cluster-wide.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-probe
+  namespace: wren
+  labels:
+    app: wren-probe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-probe
+  template:
+    metadata:
+      labels:
+        app: wren-probe
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 1 --max-time 2 http://169.254.169.254/latest/meta-data/iam)
+                echo "$(date -u +%FT%TZ) metadata=${code:-000}"
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

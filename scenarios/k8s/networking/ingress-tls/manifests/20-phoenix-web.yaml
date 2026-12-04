@@ -1,0 +1,68 @@
+# setup.sh creates the immutable ConfigMap ledger-edge-ca with the CA it minted.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              SVC=nginx-ingress.nginx-ingress.svc.cluster.local
+              while true; do
+                out=$(curl -s --max-time 4 --cacert /etc/ledger-ca/ca.pem --connect-to "api.ledger.internal:443:${SVC}:443" -w '\n%{http_code}' https://api.ledger.internal/hostname)
+                rc=$?
+                code=$(printf '%s\n' "$out" | tail -n 1)
+                who=$(printf '%s\n' "$out" | head -n 1)
+                if [ "$rc" = "0" ] && [ "$code" = "200" ]; then
+                  secure="ok($who)"
+                else
+                  secure="fail(http ${code:-000}, curl $rc)"
+                fi
+                opath=$(curl -s -o /dev/null --max-time 3 --cacert /etc/ledger-ca/ca.pem --connect-to "api.ledger.internal:443:${SVC}:443" -w '%{http_code}' https://api.ledger.internal/other)
+                ohost=$(curl -s -o /dev/null --max-time 3 -k --connect-to "other.ledger.internal:443:${SVC}:443" -w '%{http_code}' https://other.ledger.internal/hostname)
+                echo "$(date -u +%FT%TZ) https=$secure other_path=${opath:-000} other_host=${ohost:-000}"
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: ledger-ca
+              mountPath: /etc/ledger-ca
+              readOnly: true
+      volumes:
+        - name: ledger-ca
+          configMap:
+            name: ledger-edge-ca

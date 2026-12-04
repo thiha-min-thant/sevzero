@@ -1,0 +1,41 @@
+spec_version: 1
+id: k8s/networking/ingress-tls
+title: Publish the API over TLS with Ingress
+description: |
+  In namespace ledger, phoenix-api serves HTTP behind ClusterIP Service
+  phoenix-api on TCP port 8080. The platform team runs an NGINX Ingress
+  controller in namespace nginx-ingress backing IngressClass nginx.
+
+  The PKI team has issued a TLS certificate for api.ledger.internal in the
+  immutable Secret api-ledger-internal-tls (namespace ledger) and published
+  the signing CA in the immutable ConfigMap ledger-edge-ca. phoenix-web
+  probes https://api.ledger.internal/hostname through the Ingress controller
+  and verifies the certificate against ledger-edge-ca; it also checks that
+  unrelated paths (/other) and unrelated hosts (other.ledger.internal) are
+  not exposed. Right now every HTTPS call fails because no Ingress exists.
+
+  Create a networking.k8s.io/v1 Ingress named phoenix-ingress in namespace
+  ledger that:
+  - Explicitly sets ingressClassName to nginx.
+  - Configures TLS for host api.ledger.internal (and no other or wildcard
+    host) using Secret api-ledger-internal-tls.
+  - Routes host api.ledger.internal and path /hostname (pathType Prefix) to
+    Service phoenix-api on port 8080, with no defaultBackend and no extra
+    rules or paths.
+
+  Leave the Deployments, Service phoenix-api, Secret api-ledger-internal-tls,
+  ConfigMap ledger-edge-ca, and the nginx-ingress controller untouched, and
+  do not create any other Ingress in ledger.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl -n ledger logs deploy/phoenix-web --tail=3 shows the failing TLS probe. kubectl get ingressclass lists the available class, and kubectl -n ledger get secret api-ledger-internal-tls shows the issued certificate Secret."
+  - "kubectl explain ingress.spec shows ingressClassName, tls (hosts and secretName), and rules (host and http.paths with path, pathType, and backend.service). Remember IngressClass nginx is not marked default, so spec.ingressClassName must be set explicitly."
+  - "Create Ingress phoenix-ingress in ledger with spec.ingressClassName: nginx, spec.tls listing host api.ledger.internal with secretName api-ledger-internal-tls, and one rule for host api.ledger.internal routing path /hostname (pathType: Prefix) to Service phoenix-api port 8080."
+exams:
+  - cks/cluster-setup
+  - cka/servicing-and-networking
+  - ckad/services-and-networking
