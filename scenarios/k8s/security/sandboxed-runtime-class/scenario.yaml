@@ -1,0 +1,40 @@
+spec_version: 1
+id: k8s/security/sandboxed-runtime-class
+title: Run untrusted workloads in a sandboxed runtime
+description: |
+  This three-node cluster has one control-plane node and two workers. The
+  worker node whose name ends in -worker2 is dedicated to sandboxed
+  workloads: it carries the label runtime=sandboxed, the taint
+  runtime=sandboxed:NoSchedule, and a containerd runtime handler named
+  wren-sandbox. The other worker does not have the wren-sandbox handler.
+
+  In namespace ledger, Deployment phoenix-untrusted currently runs with the
+  default container runtime on the general worker node alongside
+  phoenix-api.
+
+  Do the following:
+  - Create a cluster-scoped node.k8s.io/v1 RuntimeClass named wren-sandbox
+    with handler wren-sandbox, scheduling.nodeSelector matching
+    runtime=sandboxed, and scheduling.tolerations tolerating
+    runtime=sandboxed:NoSchedule (key runtime, operator Equal, value
+    sandboxed, effect NoSchedule; no wildcard tolerations).
+  - Update Deployment phoenix-untrusted in namespace ledger in place to set
+    spec.template.spec.runtimeClassName to wren-sandbox. Do not add
+    nodeSelector, tolerations, affinity, or nodeName directly to the
+    Deployment template; let RuntimeClass admission inject the scheduling
+    constraints onto the pod automatically.
+
+  Leave the nodes' labels and taints, Deployment phoenix-api, and
+  phoenix-untrusted's replicas, image, command, environment, and
+  securityContext untouched.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 12m
+type: task
+hints:
+  - "kubectl get nodes --show-labels and kubectl describe node show which worker carries runtime=sandboxed and the taint runtime=sandboxed:NoSchedule. kubectl explain runtimeclass and kubectl explain runtimeclass.scheduling show the top-level fields (note RuntimeClass has no spec wrapper)."
+  - "Create RuntimeClass wren-sandbox (apiVersion: node.k8s.io/v1) with top-level handler: wren-sandbox, scheduling.nodeSelector: { runtime: sandboxed }, and scheduling.tolerations containing key: runtime, operator: Equal, value: sandboxed, effect: NoSchedule."
+  - "Patch Deployment phoenix-untrusted in ledger to set spec.template.spec.runtimeClassName: wren-sandbox without setting nodeSelector or tolerations on the Deployment, then check kubectl -n ledger get pod -l app=phoenix-untrusted -o yaml to see the injected fields and verify it runs on -worker2."
+exams:
+  - cks/minimize-microservice-vulnerabilities

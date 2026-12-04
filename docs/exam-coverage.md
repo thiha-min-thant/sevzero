@@ -141,10 +141,10 @@ need something the k8s runtime does not offer yet; see the last section.
 | Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node` (a toleration for the control plane's taint, on three nodes), `scheduling/nowhere-to-run` (a Pending pod between an affinity and a taint), `scheduling/drain-for-maintenance`, `scheduling/two-and-two` (a topology spread constraint that holds through a rollout), `scheduling/first-in-line` (a PriorityClass, and preemption for it), `scheduling/fast-disks-only` (a required node affinity with an expression a nodeSelector cannot say) | |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip` (`externalTrafficPolicy: Local` and source IP preservation), `networking/expose-with-ip-pool` (`LoadBalancer` Service backed by Cilium LB-IPAM and L2 Announcements) | |
-| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/pod-cidr-split` (`ipBlock` excluding a node's `/24` PodCIDR) | |
+| Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/pod-cidr-split` (`ipBlock` excluding a node's `/24` PodCIDR), `security/block-node-metadata` (egress `ipBlock` excluding `169.254.169.254/32` while keeping DNS and cluster traffic working) | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/expired-certificate`, `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
-| Ingress | | *(needs an ingress controller)* |
+| Ingress | `networking/ingress-tls` (NGINX Ingress controller v5.8.1 with `IngressClass`, TLS termination and host/path routing) | |
 | **Storage (10%)** | | |
 | PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name), `storage/class-that-keeps` (a StorageClass and dynamic provisioning through it) | a claim to expand |
 | **Troubleshooting (30%)** | | |
@@ -178,7 +178,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | CRDs and operators | `extensions/schedule-a-report`, `extensions/install-the-operator` (installing and configuring an operator from staged manifests and creating a custom resource for it) | |
 | **Services and Networking (20%)** | | |
 | Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress`, `networking/service-for-the-api`, `networking/node-port-for-the-partner` | |
-| Ingress | | *(needs an ingress controller)* |
+| Ingress | `networking/ingress-tls` (TLS-terminated `networking.k8s.io/v1` Ingress with explicit `ingressClassName` and path routing) | |
 
 ### CKS
 
@@ -186,20 +186,20 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Setup (15%)** | | |
 | Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier` (cluster-wide explicit deny policy overriding tenant allow-all policies), `networking/admin-policy-tiers` (three-tier `AdminNetworkPolicy` Deny/Pass and `BaselineAdminNetworkPolicy` via `kube-network-policies`) | |
-| CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum` (offline SHA-256 verification and targeted replacement of a tampered platform binary from a staged release archive) | CIS benchmark, Ingress TLS, node metadata *(kube-bench and an ingress controller; runtime: node shell)* |
+| CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum` (offline SHA-256 verification and targeted replacement of a tampered platform binary from a staged release archive), `networking/ingress-tls` (NGINX Ingress controller with CA-verified TLS termination and strict host/path routing), `security/block-node-metadata` (egress `NetworkPolicy` excluding `169.254.169.254/32` while keeping DNS and cluster traffic intact) | CIS benchmark *(kube-bench; runtime: node shell)* |
 | **Cluster Hardening (15%)** | | |
-| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one) | |
-| API access, upgrades | | *(runtime: node shell)* |
+| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one), `security/reduce-host-footprint` (disabling ServiceAccount token automounting alongside host-isolation hardening) | |
+| API access, upgrades | | API access *(runtime: node shell)*; kubeadm cluster version upgrades *(out of kind runtime scope: requires stopping kubelet and replacing host node binaries)* |
 | **System Hardening (10%)** | | |
-| seccomp | `security/runs-as-root` (the runtime's default profile), `security/profile-on-the-node` (a profile of its own, from the kubelet's seccomp directory) | AppArmor, host footprint *(runtime: node shell)* |
+| seccomp, host footprint, AppArmor | `security/runs-as-root` (the runtime's default profile), `security/profile-on-the-node` (a profile of its own, from the kubelet's seccomp directory), `security/reduce-host-footprint` (removing `hostNetwork`/`hostPID`/`hostIPC`, privileged root, writable `hostPath` and auto-mounted tokens, graded against live `/proc` namespaces and capabilities) | AppArmor *(out of kind runtime scope: `kindest/node` kubelet rejects `appArmorProfile` without host LSM/`securityfs`/`apparmor_parser`, and macOS Docker Desktop LinuxKit lacks AppArmor)* |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
-| Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`), `networking/spire-mutual-auth` (SPIRE 1.15.5 + Cilium 1.20.5 pod-level mutual authentication) | RuntimeClass |
+| Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`), `networking/spire-mutual-auth` (SPIRE 1.15.5 + Cilium 1.20.5 pod-level mutual authentication), `security/sandboxed-runtime-class` (cluster-scoped `RuntimeClass` with containerd handler and admission-injected nodeSelector/toleration) | |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy), `supply-chain/scan-running-images` (live Trivy CVE scanning of digest-pinned Deployments via `wren-scanner` and targeted remediation), `linux/supply-chain/harden-release-artifacts` (offline `trivy config` static analysis and hardening of a Dockerfile and Deployment manifest), `linux/supply-chain/verify-signatures-and-sbom` (offline Cosign blob signature verification and Trivy SPDX JSON SBOM generation) | |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
-| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod) | Falco *(add-on)*; an audit policy *(runtime: node shell)* |
+| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod), `security/runtime-threat-falco` (Falco 0.45.2 `modern_ebpf` syscall alerts identifying a compromised worker opening `/etc/shadow`) | an audit policy *(runtime: node shell)* |
 
 ### CKNE
 
@@ -228,19 +228,28 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and fifty-eight scenarios
+1. **More build tasks.** The `task` type exists and sixty-one scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
    but the current runtime (a claim to expand, Helm and Kustomize).
-2. **A node shell** for the k8s track: kubeadm upgrades, etcd restore, a
-   kubelet that will not start, and AppArmor profiles. More than one node needs nothing new: a `cluster.yaml`
+2. **A node shell / VM runtime** for the k8s track: etcd restore and a
+   kubelet that will not start. Two CKS topics are intentionally out of
+   scope for the kind runtime and require a full Linux VM runtime instead:
+   **AppArmor** (`kindest/node:v1.37.0` does not mount `securityfs` or
+   ship `apparmor_parser`, its kubelet rejects
+   `securityContext.appArmorProfile` with `Cannot enforce AppArmor:
+   AppArmor is not enabled on the host`, and macOS Docker Desktop's
+   LinuxKit VM lacks AppArmor LSM) and **kubeadm cluster version
+   upgrades** (which require stopping the node kubelet and replacing host
+   node binaries outside `sev`'s pinned single-image kind design). More than one node needs nothing new: a `cluster.yaml`
    may list workers (`workloads/agent-on-every-node` runs on a control
    plane and two of them); the `scheduling` topic,
    `networking/stay-on-the-node`, `networking/preserve-client-ip`,
    `networking/pod-cidr-split`, `networking/egress-gateway`,
-   `networking/expose-with-ip-pool` and
-   `networking/wireguard-between-nodes` are built on that. What needs the node's files
+   `networking/expose-with-ip-pool`,
+   `networking/wireguard-between-nodes` and
+   `security/sandboxed-runtime-class` are built on that. What needs the node's files
    or netfilter tables while its kubelet stays running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever` edits a static pod manifest
@@ -255,20 +264,22 @@ In the order they unblock the most curriculum weight:
    `observability/trace-through-the-edge` install it
    from there ("Add-ons" in `spec/scenario-format.md`). The second is
    `scenarios/k8s/_addons/cilium`: Cilium 1.20.5 with Hubble, rendered
-   from the released chart by a script that CI re-runs and compares. Twelve
+   from the released chart by a script that CI re-runs and compares. Thirteen
    scenarios use it so far, including multi-node egress gateways,
-   LB-IPAM/L2 Announcements, WireGuard pod and node encryption and SPIRE
-   mutual authentication (`networking/spire-mutual-auth`). NGINX Gateway
+   LB-IPAM/L2 Announcements, WireGuard pod and node encryption, SPIRE
+   mutual authentication (`networking/spire-mutual-auth`) and node
+   metadata egress protection (`security/block-node-metadata`). NGINX Gateway
    Fabric's Gateway API Inference Extension is already exercised in
-   `gateway/llm-inference-routing`, and `AdminNetworkPolicy` /
+   `gateway/llm-inference-routing`, `AdminNetworkPolicy` /
    `BaselineAdminNetworkPolicy` tiers are exercised with
-   `kube-network-policies` in `networking/admin-policy-tiers`, and Trivy
-   and Cosign are exercised in the supply-chain suite
+   `kube-network-policies` in `networking/admin-policy-tiers`, NGINX
+   Ingress controller v5.8.1 is exercised in `networking/ingress-tls`,
+   Trivy and Cosign are exercised in the supply-chain suite
    (`supply-chain/scan-running-images`,
    `linux/supply-chain/harden-release-artifacts`,
-   `linux/supply-chain/verify-signatures-and-sbom`). Still to come, in
-   the same form: an ingress controller, metrics-server, Falco and
-   kube-bench.
+   `linux/supply-chain/verify-signatures-and-sbom`), and Falco 0.45.2
+   (`modern_ebpf`) is exercised in `security/runtime-threat-falco`. Still
+   to come, in the same form: metrics-server and kube-bench.
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
    tables above, including pages outside the Kubernetes documentation

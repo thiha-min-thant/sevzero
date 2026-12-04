@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: falco-rules
+  namespace: falco
+data:
+  ledger_rules.yaml: |
+    - rule: Ledger Shadow Access
+      desc: Detect any attempt to open /etc/shadow inside namespace ledger
+      condition: >
+        evt.type in (open, openat, openat2) and container.id != host and
+        fd.name = /etc/shadow and k8s.ns.name = ledger
+      output: >
+        Ledger shadow access (pod=%k8s.pod.name ns=%k8s.ns.name container=%container.name proc=%proc.name file=%fd.name)
+      priority: WARNING

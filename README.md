@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and six scenarios across twenty-five topics, each an original incident or
+One hundred and eleven scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Fifty-eight scenarios are build tasks (`task`). Nothing is broken: the brief
+Sixty-one scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -81,6 +81,7 @@ snapshot, HTTP-aware, FQDN-aware, cluster-wide deny, admin/baseline policy tiers
 egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
 and node encryption, SPIRE mutual authentication, Hubble HTTP flow visibility, flow export and
 Prometheus metrics, end-to-end OpenTelemetry tracing through the edge,
+an Ingress with TLS, node metadata egress protection, a sandboxed RuntimeClass,
 artifact signature verification with an SPDX SBOM,
 manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
@@ -93,13 +94,14 @@ The thirteen `k8s/gateway` scenarios and
 their setup installs from a shared, vendored add-on: Gateway API v1.7.0
 with NGINX Gateway Fabric v2.9.1 as GatewayClass `nginx`
 ([scenarios/k8s/_addons/gateway-api](scenarios/k8s/_addons/gateway-api/README.md)).
-Twelve scenarios, `k8s/observability/export-hubble-flows`,
+Thirteen scenarios, `k8s/observability/export-hubble-flows`,
 `k8s/observability/http-flows`, `k8s/observability/hubble-metrics`,
 `k8s/observability/one-of-five`, `k8s/networking/clusterwide-policy-tier`,
 `k8s/networking/egress-by-domain`, `k8s/networking/egress-gateway`,
 `k8s/networking/expose-with-ip-pool`, `k8s/networking/get-hostname-only`,
-`k8s/networking/pod-cidr-split`, `k8s/networking/spire-mutual-auth` and
-`k8s/networking/wireguard-between-nodes`,
+`k8s/networking/pod-cidr-split`, `k8s/networking/spire-mutual-auth`,
+`k8s/networking/wireguard-between-nodes` and
+`k8s/security/block-node-metadata`,
 run on Cilium 1.20 instead of kind's
 own CNI, with Hubble for the flows
 ([scenarios/k8s/_addons/cilium](scenarios/k8s/_addons/cilium/README.md));
@@ -141,6 +143,7 @@ minutes to start.
 | `k8s/networking/egress-gateway` | task | intermediate | 15m | On a three-node Cilium cluster with Egress Gateway enabled, create a `CiliumEgressGatewayPolicy` routing only `ledger/phoenix-reporter` traffic for `198.51.100.50/32` through the `role=egress-gateway` worker while keeping other destinations and callers on their own node. |
 | `k8s/networking/expose-with-ip-pool` | task | intermediate | 15m | On a three-node Cilium cluster with LB-IPAM and L2 Announcements enabled, create a `LoadBalancer` Service `phoenix-edge`, a scoped `CiliumLoadBalancerIPPool` (`198.51.100.240/28`), and a `CiliumL2AnnouncementPolicy` for `role=edge` nodes on `eth0`, leaving `phoenix-internal` pending. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | An API answers every request from every pod, its command endpoint included. On Cilium, write the policy that admits one caller with `GET /hostname` and nothing else, and keeps the pod Ready. |
+| `k8s/networking/ingress-tls` | task | intermediate | 12m | NGINX Ingress backs IngressClass `nginx` while `phoenix-web` fails CA-verified HTTPS probes to `https://api.ledger.internal/hostname`. Create Ingress `phoenix-ingress` using Secret `api-ledger-internal-tls` to route only `/hostname` (Prefix) to `phoenix-api:8080`, rejecting other paths and hosts. |
 | `k8s/networking/kube-proxy-nftables` | task | intermediate | 15m | `kube-proxy` runs in `iptables` mode. Edit `kube-system/cm/kube-proxy` in place to switch `mode` to `nftables`, roll `ds/kube-proxy`, and verify nftables rules and live ClusterIP and NodePort traffic to `phoenix-api`. |
 | `k8s/networking/latency-left-behind` | fix | intermediate | 25m | Since yesterday's game day every call to `phoenix-api` takes two seconds. A Chaos Mesh `NetworkChaos` with no duration is still applied; remove it, do not pause it, and leave Chaos Mesh installed. |
 | `k8s/networking/multi-interface-pod` | task | intermediate | 15m | With Multus installed beside kindnet and `phoenix-api` already reachable on `net1` (`192.168.50.10/24`), create `NetworkAttachmentDefinition` `ledger-storage-net` (`ptp` + `host-local`, `192.168.50.20-50`) and attach it in place to `phoenix-web` while keeping `eth0` intact. |
@@ -172,9 +175,13 @@ minutes to start.
 | `k8s/scheduling/first-in-line` | task | intermediate | 12m | Batch work holds both report slots of the node and the API's Pod is Pending. Create a PriorityClass and use it, so that the scheduler preempts batch work; a third slot, a scaled-down batch, a default class or a system class do not pass. |
 | `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | A pod is Pending on three nodes with room to spare: the node it asks for is reserved with a taint it does not tolerate. Repaired in the pod template; removing the taint, relabelling nodes or dropping the affinity does not pass. |
 | `k8s/scheduling/two-and-two` | task | advanced | 15m | Four replicas piled up in one of two zones. Add a topology spread constraint the scheduler enforces and roll the Deployment so that they stand two and two; a constraint that counts the old revision's replicas ends three and one. |
+| `k8s/security/block-node-metadata` | task | intermediate | 12m | `phoenix-web` can fetch tokens from the node instance metadata endpoint at `169.254.169.254`. Create egress `NetworkPolicy` `deny-metadata-egress` on `phoenix-web` allowing DNS (UDP/TCP 53) and excluding `169.254.169.254/32` while keeping `phoenix-api` and `wren-probe` working. |
 | `k8s/security/profile-on-the-node` | task | intermediate | 10m | A workload runs with seccomp switched off, and a profile written for it lies in the kubelet's seccomp directory on the node. Put the container under that profile; it logs whether the system call the profile refuses still goes through. |
+| `k8s/security/reduce-host-footprint` | fix | intermediate | 20m | `phoenix-agent` shares the node's network, PID and IPC namespaces, runs privileged as root with a writable `/etc` `hostPath` mount and mounts a ServiceAccount token. Harden it in place to isolated namespaces, uid/gid 10001, read-only root with an `emptyDir` scratch mount, dropped capabilities and `RuntimeDefault` seccomp while keeping `phoenix-web` traffic passing. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | A namespace admits any pod. Enforce, warn and audit the restricted Pod Security Standard, and bring the one workload that does not comply up to it so that every running pod would be admitted today. |
 | `k8s/security/runs-as-root` | task | intermediate | 15m | A reporter runs as root on a writable root filesystem. Make it run as 10001 with no capabilities, no privilege escalation, a seccomp filter and a read-only root, and keep its heartbeat file working. |
+| `k8s/security/runtime-threat-falco` | fix | intermediate | 20m | Four identical `phoenix-worker` Deployments run in `ledger` while Falco (`modern_ebpf`) fires alerts because one tries to open `/etc/shadow`. Read Falco's alerts and scale down or delete only that worker, leaving the three healthy workers and Falco untouched. |
+| `k8s/security/sandboxed-runtime-class` | task | intermediate | 12m | Worker `-worker2` carries containerd handler `wren-sandbox`, label `runtime=sandboxed` and taint `runtime=sandboxed:NoSchedule`. Create `RuntimeClass` `wren-sandbox` with scheduling rules and set `runtimeClassName` on `phoenix-untrusted` in place without hardcoding scheduling fields on the Deployment. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
 | `k8s/storage/class-that-keeps` | task | intermediate | 12m | A Pod waits for a claim nobody created, in a cluster whose only StorageClass deletes volumes with their claims. Create a class that retains them and the claim; the volume has to be provisioned through the new class, not patched or made by hand. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
@@ -233,9 +240,9 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  24         0          6/6      0%         Certified Kubernetes Security Specialist
+cka   hands-on         120m  58         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  35         0          5/5      0%         Certified Kubernetes Application Developer
+cks   hands-on         120m  29         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each
@@ -302,12 +309,12 @@ resource settings or with `colima start --cpu 4 --memory 8`.
   `kubectl` within one minor version of the pinned Kubernetes 1.37 (so
   1.36 or newer), and `bash` 3.2 or newer on the host, because the
   scenario scripts run on your machine against the session's kubeconfig
-  (the stock macOS bash is enough; `jq` is not needed). Six scenarios
+  (the stock macOS bash is enough; `jq` is not needed). Seven scenarios
   mint certificates on the host and also need `openssl` (LibreSSL as
   shipped with macOS is enough): `k8s/tls/stale-bundle`,
   `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`,
-  `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`
-  and `k8s/gateway/backend-tls`.
+  `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`,
+  `k8s/gateway/backend-tls` and `k8s/networking/ingress-tls`.
 - To run the linters locally: nothing beyond Docker. `make lint` falls
   back to pinned images for shellcheck, hadolint and the schema check when
   the binaries are not on your PATH.

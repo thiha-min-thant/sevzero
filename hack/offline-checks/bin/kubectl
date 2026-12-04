@@ -40,8 +40,12 @@ ALIASES = {
     "ciliuml2announcementpolicy": "ciliuml2announcementpolicies", "l2announcement": "ciliuml2announcementpolicies",
     "adminnetworkpolicy": "adminnetworkpolicies", "anp": "adminnetworkpolicies",
     "baselineadminnetworkpolicy": "baselineadminnetworkpolicies", "banp": "baselineadminnetworkpolicies",
+    "ing": "ingresses", "ingress": "ingresses",
+    "ingressclass": "ingressclasses",
+    "runtimeclass": "runtimeclasses",
 }
-CLUSTER = {"namespaces", "nodes", "gatewayclasses", "persistentvolumes", "storageclasses",
+CLUSTER = {"namespaces", "nodes", "gatewayclasses", "ingressclasses", "runtimeclasses",
+           "persistentvolumes", "storageclasses",
            "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses",
            "ciliumegressgatewaypolicies", "ciliumloadbalancerippools", "ciliuml2announcementpolicies",
            "adminnetworkpolicies", "baselineadminnetworkpolicies"}

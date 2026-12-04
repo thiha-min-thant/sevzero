@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-agent
+  namespace: ledger
+  labels:
+    app: phoenix-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-agent
+  template:
+    metadata:
+      labels:
+        app: phoenix-agent
+    spec:
+      hostNetwork: true
+      hostPID: true
+      hostIPC: true
+      dnsPolicy: ClusterFirstWithHostNet
+      automountServiceAccountToken: true
+      containers:
+        - name: agent
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          command:
+            - /bin/sh
+            - -c
+            - |
+              mkdir -p /var/run/phoenix && date -u +%FT%TZ > /var/run/phoenix/started && exec /agnhost netexec --http-port=8080
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /hostname
+              port: 8080
+            initialDelaySeconds: 1
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 150m
+              memory: 128Mi
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          volumeMounts:
+            - name: host-etc
+              mountPath: /host/etc
+      volumes:
+        - name: host-etc
+          hostPath:
+            path: /etc
+            type: Directory

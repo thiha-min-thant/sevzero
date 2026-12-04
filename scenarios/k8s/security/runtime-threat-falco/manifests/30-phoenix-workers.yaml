@@ -1,0 +1,239 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-worker-alpha
+  namespace: ledger
+  labels:
+    app: phoenix-worker-alpha
+    app.kubernetes.io/part-of: phoenix-workers
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-worker-alpha
+  template:
+    metadata:
+      labels:
+        app: phoenix-worker-alpha
+        app.kubernetes.io/part-of: phoenix-workers
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                echo "$(date -u +%FT%TZ) batch processed"
+                if [ -e /var/run/phoenix/shadow-probe ]; then
+                  cat /etc/shadow >/dev/null 2>&1 || true
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-worker-beta
+  namespace: ledger
+  labels:
+    app: phoenix-worker-beta
+    app.kubernetes.io/part-of: phoenix-workers
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-worker-beta
+  template:
+    metadata:
+      labels:
+        app: phoenix-worker-beta
+        app.kubernetes.io/part-of: phoenix-workers
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                echo "$(date -u +%FT%TZ) batch processed"
+                if [ -e /var/run/phoenix/shadow-probe ]; then
+                  cat /etc/shadow >/dev/null 2>&1 || true
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-worker-gamma
+  namespace: ledger
+  labels:
+    app: phoenix-worker-gamma
+    app.kubernetes.io/part-of: phoenix-workers
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-worker-gamma
+  template:
+    metadata:
+      labels:
+        app: phoenix-worker-gamma
+        app.kubernetes.io/part-of: phoenix-workers
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                echo "$(date -u +%FT%TZ) batch processed"
+                if [ -e /var/run/phoenix/shadow-probe ]; then
+                  cat /etc/shadow >/dev/null 2>&1 || true
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-worker-delta
+  namespace: ledger
+  labels:
+    app: phoenix-worker-delta
+    app.kubernetes.io/part-of: phoenix-workers
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-worker-delta
+  template:
+    metadata:
+      labels:
+        app: phoenix-worker-delta
+        app.kubernetes.io/part-of: phoenix-workers
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                echo "$(date -u +%FT%TZ) batch processed"
+                if [ -e /var/run/phoenix/shadow-probe ]; then
+                  cat /etc/shadow >/dev/null 2>&1 || true
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
