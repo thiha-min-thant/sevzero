@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: falco
+  namespace: falco
+  labels:
+    app: falco
+spec:
+  selector:
+    matchLabels:
+      app: falco
+  template:
+    metadata:
+      labels:
+        app: falco
+    spec:
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+      containers:
+        - name: falco
+          image: public.ecr.aws/falcosecurity/falco:0.45.2@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+          args:
+            - /usr/bin/falco
+            - -o
+            - engine.kind=modern_ebpf
+            - -o
+            - stdout_output.enabled=true
+            - -r
+            - /etc/falco/ledger_rules.yaml
+          securityContext:
+            privileged: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8765
+            initialDelaySeconds: 2
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: proc
+              mountPath: /host/proc
+              readOnly: true
+            - name: containerd-sock
+              mountPath: /host/run/containerd/containerd.sock
+              readOnly: true
+            - name: custom-rules
+              mountPath: /etc/falco/ledger_rules.yaml
+              subPath: ledger_rules.yaml
+              readOnly: true
+      volumes:
+        - name: proc
+          hostPath:
+            path: /proc
+        - name: containerd-sock
+          hostPath:
+            path: /run/containerd/containerd.sock
+        - name: custom-rules
+          configMap:
+            name: falco-rules

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenix-agent
+  namespace: ledger
+  labels:
+    app: phoenix-agent
+spec:
+  selector:
+    app: phoenix-agent
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
