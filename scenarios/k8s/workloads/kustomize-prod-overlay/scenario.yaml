@@ -1,0 +1,41 @@
+spec_version: 1
+id: k8s/workloads/kustomize-prod-overlay
+title: Production overlay with Kustomize
+description: |
+  The platform team has staged the base Kustomize manifests for phoenix-api
+  (kustomization.yaml, deployment.yaml and service.yaml) in ConfigMap
+  phoenix-kustomize-base in namespace wren. Deployment phoenix-web is already
+  running in namespace ledger and polling
+  http://prod-phoenix-api.ledger.svc.cluster.local:8080.
+
+  Extract the staged base and build a Kustomize production overlay, then apply
+  it with kubectl apply -k:
+
+  - Deploy into namespace ledger with namePrefix prod- so the API workload and
+    Service are created as Deployment prod-phoenix-api and Service
+    prod-phoenix-api.
+  - Apply the label environment: production to the generated resources and to
+    the prod-phoenix-api pod template.
+  - Run 3 replicas of prod-phoenix-api and raise container server's memory
+    limit to 128Mi while keeping its base image, command and args intact.
+  - Use a Kustomize configMapGenerator named phoenix-settings with keys
+    LOG_LEVEL=warn and LEDGER_TIER=production, keeping Kustomize's default
+    content-hash suffix enabled (do not disable the hash suffix), and wire
+    those keys into container server's environment on prod-phoenix-api.
+  - Confirm that phoenix-web in ledger receives HTTP 200 responses from
+    prod-phoenix-api.
+
+  ConfigMap phoenix-kustomize-base in wren and Deployment phoenix-web in ledger
+  are not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Extract the three base files with kubectl -n wren get configmap phoenix-kustomize-base -o jsonpath='{.data.kustomization\\.yaml}' (and the same for deployment.yaml and service.yaml) into a local base/ directory."
+  - "In overlays/prod/kustomization.yaml referencing ../../base, set namespace: ledger, namePrefix: prod-, labels (includeTemplates: true) for environment: production, replicas: 3, configMapGenerator for phoenix-settings, and a Deployment patch for memory limit 128Mi and envFrom."
+  - "Preview the rendered manifests with kubectl kustomize overlays/prod to confirm the hashed ConfigMap name and envFrom reference, apply with kubectl apply -k overlays/prod, then watch kubectl -n ledger logs deploy/phoenix-web --tail=5."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - ckad/application-deployment
