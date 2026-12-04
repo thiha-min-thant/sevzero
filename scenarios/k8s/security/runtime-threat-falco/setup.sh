@@ -26,7 +26,9 @@ mark() { echo "setup: +$SECONDS""s $*"; }
 die() {
   echo "setup: $*" >&2
   kubectl --request-timeout=10s -n "$FALCO_NS" get all >&2 || true
+  kubectl --request-timeout=10s -n "$FALCO_NS" describe pod -l app=falco >&2 || true
   kubectl --request-timeout=10s -n "$FALCO_NS" logs ds/falco --tail=20 >&2 || true
+  kubectl --request-timeout=10s -n "$FALCO_NS" logs ds/falco --previous --tail=40 >&2 || true
   kubectl --request-timeout=10s -n "$NS" get all >&2 || true
   kubectl --request-timeout=10s -n "$NS" get events --sort-by=.lastTimestamp 2>/dev/null | tail -n 15 >&2 || true
   exit 1

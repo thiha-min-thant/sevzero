@@ -25,6 +25,10 @@ spec:
             - -o
             - engine.kind=modern_ebpf
             - -o
+            - engine.modern_ebpf.buf_size_preset=1
+            - -o
+            - engine.modern_ebpf.cpus_for_each_buffer=0
+            - -o
             - stdout_output.enabled=true
             - -r
             - /etc/falco/ledger_rules.yaml
@@ -41,8 +45,7 @@ spec:
               cpu: 50m
               memory: 128Mi
             limits:
-              cpu: 500m
-              memory: 512Mi
+              memory: 2Gi
           volumeMounts:
             - name: proc
               mountPath: /host/proc
