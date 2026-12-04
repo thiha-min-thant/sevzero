@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-api
+  namespace: ledger
+  labels:
+    app: phoenix-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-api
+  template:
+    metadata:
+      labels:
+        app: phoenix-api
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          # quay.io/curl/curl:8.5.0 (unaffected by CVE-2024-37371)
+          image: quay.io/curl/curl@sha256:de0d32e6d653e209581a85df0ff974a7a986e27057082361db31382807920d86
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do sleep 30 & wait $!; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

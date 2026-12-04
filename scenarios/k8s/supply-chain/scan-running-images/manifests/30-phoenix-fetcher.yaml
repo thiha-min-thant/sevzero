@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-fetcher
+  namespace: ledger
+  labels:
+    app: phoenix-fetcher
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-fetcher
+  template:
+    metadata:
+      labels:
+        app: phoenix-fetcher
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fetcher
+          # quay.io/curl/curl:8.3.0 (carries CRITICAL CVE-2024-37371 in krb5)
+          image: quay.io/curl/curl@sha256:eb0face86650cd48716c57514a7c74197bd543501e70edde6263aec0eb57561e
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do sleep 30 & wait $!; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

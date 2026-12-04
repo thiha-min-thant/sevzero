@@ -1,0 +1,35 @@
+spec_version: 1
+id: linux/supply-chain/verify-binary-checksum
+title: Verify platform binaries before rollout
+description: |
+  Before Ledger promotes this host into the production control-plane pool,
+  pre-flight checks verify the platform binaries installed in
+  `/opt/ledger/bin/` against the release checksum manifest at
+  `/opt/ledger/release/SHA256SUMS`.
+
+  One of the binaries in `/opt/ledger/bin/` fails SHA-256 verification. The
+  verified release archive is staged at
+  `/var/lib/ledger/releases/ledger-tools.tar.gz`.
+
+  Verify `/opt/ledger/bin/` against `/opt/ledger/release/SHA256SUMS`,
+  identify the tampered binary, extract and verify the genuine replacement
+  from `/var/lib/ledger/releases/ledger-tools.tar.gz`, and install it as a
+  regular file at `/opt/ledger/bin/<name>` with mode `0755`.
+
+  Leave the already-valid binary in `/opt/ledger/bin/` untouched (do not
+  overwrite it by extracting the entire archive directly over
+  `/opt/ledger/bin/`), do not leave stray files in `/opt/ledger/bin/`, and
+  leave `/opt/ledger/release/SHA256SUMS` and the background audit daemon
+  running intact.
+track: linux
+topic: supply-chain
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "Run `cd /opt/ledger/bin && sha256sum -c /opt/ledger/release/SHA256SUMS` to see which binary passes and which fails."
+  - "Extract `/var/lib/ledger/releases/ledger-tools.tar.gz` into a temporary directory (for example `mktemp -d`), verify the extracted `wren-ctl` against `/opt/ledger/release/SHA256SUMS`, and avoid extracting directly into `/opt/ledger/bin/`."
+  - "Use `install -m 0755 <tmpdir>/wren-ctl /opt/ledger/bin/wren-ctl`, remove the temporary directory, and re-run `cd /opt/ledger/bin && sha256sum -c /opt/ledger/release/SHA256SUMS`."
+privileges: []
+exams:
+  - cks/cluster-setup
