@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-probe
+  namespace: ledger
+  labels:
+    app: wren-probe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-probe
+  template:
+    metadata:
+      labels:
+        app: wren-probe
+    spec:
+      serviceAccountName: wren-probe
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: probe
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              CA=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+              TOK_FILE=/var/run/secrets/kubernetes.io/serviceaccount/token
+              API=https://kubernetes.default.svc/api/v1/namespaces/ledger
+              while true; do
+                TOK=$(cat "$TOK_FILE")
+                s=$(curl -sS --max-time 5 --cacert "$CA" -A wren-probe/1.0 -H "Authorization: Bearer $TOK" -o /dev/null -w '%{http_code}' "$API/secrets/ledger-audit-target" 2>/dev/null || echo 000)
+                c=$(curl -sS --max-time 5 --cacert "$CA" -A wren-probe/1.0 -H "Authorization: Bearer $TOK" -o /dev/null -w '%{http_code}' "$API/configmaps/ledger-info" 2>/dev/null || echo 000)
+                p=$(curl -sS --max-time 5 --cacert "$CA" -A wren-probe/1.0 -H "Authorization: Bearer $TOK" -o /dev/null -w '%{http_code}' "$API/pods" 2>/dev/null || echo 000)
+                echo "$(date -u +%FT%TZ) secret=$s cm=$c pods=$p"
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

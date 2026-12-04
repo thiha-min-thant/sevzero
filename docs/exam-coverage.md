@@ -186,20 +186,20 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Setup (15%)** | | |
 | Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier` (cluster-wide explicit deny policy overriding tenant allow-all policies), `networking/admin-policy-tiers` (three-tier `AdminNetworkPolicy` Deny/Pass and `BaselineAdminNetworkPolicy` via `kube-network-policies`) | |
-| CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum` (offline SHA-256 verification and targeted replacement of a tampered platform binary from a staged release archive), `networking/ingress-tls` (NGINX Ingress controller with CA-verified TLS termination and strict host/path routing), `security/block-node-metadata` (egress `NetworkPolicy` excluding `169.254.169.254/32` while keeping DNS and cluster traffic intact) | CIS benchmark *(kube-bench; runtime: node shell)* |
+| CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum` (offline SHA-256 verification and targeted replacement of a tampered platform binary from a staged release archive), `networking/ingress-tls` (NGINX Ingress controller with CA-verified TLS termination and strict host/path routing), `security/block-node-metadata` (egress `NetworkPolicy` excluding `169.254.169.254/32` while keeping DNS and cluster traffic intact), `security/cis-apiserver-hardening` (remediating CIS `kube-apiserver` anonymous-auth, profiling, authorization-mode, `NodeRestriction` and anonymous RBAC findings) | |
 | **Cluster Hardening (15%)** | | |
 | RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one), `security/reduce-host-footprint` (disabling ServiceAccount token automounting alongside host-isolation hardening) | |
-| API access, upgrades | | API access *(runtime: node shell)*; kubeadm cluster version upgrades *(out of kind runtime scope: requires stopping kubelet and replacing host node binaries)* |
+| API access, upgrades | `security/cis-apiserver-hardening` (restricting anonymous API access, disabling profiling and removing anonymous ClusterRoleBindings while keeping `Node,RBAC` and `NodeRestriction`) | kubeadm cluster version upgrades *(out of kind runtime scope: requires stopping kubelet and replacing host node binaries)* |
 | **System Hardening (10%)** | | |
 | seccomp, host footprint, AppArmor | `security/runs-as-root` (the runtime's default profile), `security/profile-on-the-node` (a profile of its own, from the kubelet's seccomp directory), `security/reduce-host-footprint` (removing `hostNetwork`/`hostPID`/`hostIPC`, privileged root, writable `hostPath` and auto-mounted tokens, graded against live `/proc` namespaces and capabilities) | AppArmor *(out of kind runtime scope: `kindest/node` kubelet rejects `appArmorProfile` without host LSM/`securityfs`/`apparmor_parser`, and macOS Docker Desktop LinuxKit lacks AppArmor)* |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace` | |
-| Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
+| Secrets | `config/password-in-the-spec`, `config/key-as-a-file`, `security/encrypt-secrets-at-rest` (etcd Secret encryption at rest via `EncryptionConfiguration` and in-place re-encryption verified in etcd) | |
 | Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`), `networking/spire-mutual-auth` (SPIRE 1.15.5 + Cilium 1.20.5 pod-level mutual authentication), `security/sandboxed-runtime-class` (cluster-scoped `RuntimeClass` with containerd handler and admission-injected nodeSelector/toleration) | |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy), `supply-chain/scan-running-images` (live Trivy CVE scanning of digest-pinned Deployments via `wren-scanner` and targeted remediation), `linux/supply-chain/harden-release-artifacts` (offline `trivy config` static analysis and hardening of a Dockerfile and Deployment manifest), `linux/supply-chain/verify-signatures-and-sbom` (offline Cosign blob signature verification and Trivy SPDX JSON SBOM generation) | |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
-| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod), `security/runtime-threat-falco` (Falco 0.45.2 `modern_ebpf` syscall alerts identifying a compromised worker opening `/etc/shadow`) | an audit policy *(runtime: node shell)* |
+| Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod), `security/runtime-threat-falco` (Falco 0.45.2 `modern_ebpf` syscall alerts identifying a compromised worker opening `/etc/shadow`), `security/apiserver-audit-log` (`kube-apiserver` `audit.k8s.io/v1` policy and JSON audit log recording Secrets at `RequestResponse`, Pods at `Metadata` and suppressing ConfigMaps) | |
 
 ### CKNE
 
@@ -228,7 +228,7 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and sixty-one scenarios
+1. **More build tasks.** The `task` type exists and sixty-three scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -252,8 +252,10 @@ In the order they unblock the most curriculum weight:
    `security/sandboxed-runtime-class` are built on that. What needs the node's files
    or netfilter tables while its kubelet stays running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
-   directory (`control-plane/pending-forever` edits a static pod manifest
-   that way; `networking/packet-path-debug` inspects node `iptables` through `kubectl debug node`), and the trainee through `docker exec` or `kubectl debug
+   directory (`control-plane/pending-forever`,
+   `security/encrypt-secrets-at-rest`, `security/apiserver-audit-log` and
+   `security/cis-apiserver-hardening` edit static pod manifests and
+   control-plane configs that way; `networking/packet-path-debug` inspects node `iptables` through `kubectl debug node`), and the trainee through `docker exec` or `kubectl debug
    node`. What stops the kubelet cannot: nothing reaches the node through
    the API then, and the scripts have kubectl only.
    `cluster.yaml` is already a kind configuration; `sev shell --node`
@@ -279,7 +281,9 @@ In the order they unblock the most curriculum weight:
    `linux/supply-chain/harden-release-artifacts`,
    `linux/supply-chain/verify-signatures-and-sbom`), and Falco 0.45.2
    (`modern_ebpf`) is exercised in `security/runtime-threat-falco`. Still
-   to come, in the same form: metrics-server and kube-bench.
+   to come, in the same form: metrics-server (and optional kube-bench,
+   while CIS API server hardening is exercised directly in
+   `security/cis-apiserver-hardening`).
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
    tables above, including pages outside the Kubernetes documentation

@@ -1,0 +1,10 @@
+apiVersion: authorization.k8s.io/v1
+kind: SubjectAccessReview
+spec:
+  user: system:anonymous
+  groups:
+    - system:unauthenticated
+  resourceAttributes:
+    namespace: ledger
+    verb: get
+    resource: configmaps
