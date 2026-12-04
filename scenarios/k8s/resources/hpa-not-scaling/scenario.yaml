@@ -1,0 +1,40 @@
+spec_version: 1
+id: k8s/resources/hpa-not-scaling
+title: HPA stuck and never scaling phoenix-api
+description: |
+  Traffic from wren-load is keeping phoenix-api in namespace ledger busy,
+  and HorizontalPodAutoscaler phoenix-api-hpa is supposed to scale the
+  Deployment when average CPU utilization crosses 50%. Instead,
+  phoenix-api stays pinned at a single replica and `kubectl get hpa -n
+  ledger` reports `<unknown>/50%` under TARGETS.
+
+  Diagnose why the autoscaler cannot evaluate or scale phoenix-api and fix
+  both objects in place:
+
+  - Set a CPU request of `50m` (`resources.requests.cpu: 50m`) on the
+    `api` container of Deployment `phoenix-api`.
+  - Allow HorizontalPodAutoscaler `phoenix-api-hpa` to scale up to `4`
+    replicas (`spec.maxReplicas: 4`), keeping `minReplicas: 1` and the
+    target CPU `averageUtilization: 50` unchanged.
+
+  Edit Deployment `phoenix-api` and HorizontalPodAutoscaler
+  `phoenix-api-hpa` in place rather than deleting and recreating them. Do
+  not change `phoenix-api`'s image or command, and do not modify Service
+  `phoenix-api`, Deployment `wren-load`, or `metrics-server` in
+  `kube-system`.
+
+  Fixed means: `phoenix-api-hpa` reports `ScalingActive=True` with live
+  CPU utilization populated, `phoenix-api` has scaled to at least 2 Ready
+  replicas, and all supporting workloads remain intact.
+track: k8s
+topic: resources
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Start with `kubectl -n ledger describe hpa phoenix-api-hpa` and `kubectl -n ledger top pods`: metrics-server is reporting live CPU for phoenix-api, so read the HPA Conditions and Events to see why TARGETS shows `<unknown>`."
+  - "Two things block autoscaling: `Deployment/phoenix-api` omits `resources.requests.cpu` (so HPA cannot compute percentage utilization and sets `ScalingActive=False` with `FailedGetResourceMetric`), and `phoenix-api-hpa` has `maxReplicas: 1`."
+  - "Patch both objects in place: `kubectl -n ledger set resources deploy/phoenix-api --requests=cpu=50m` and `kubectl -n ledger patch hpa phoenix-api-hpa --type=merge -p '{\"spec\":{\"maxReplicas\":4}}'`, then wait ~15-30s for the HPA sync loop to scale phoenix-api above 1 replica."
+exams:
+  - cka/workloads-and-scheduling
+  - cka/troubleshooting

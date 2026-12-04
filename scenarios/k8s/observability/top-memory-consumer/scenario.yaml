@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/observability/top-memory-consumer
+title: Find and stop the runaway memory consumer
+description: |
+  Memory pressure alerts just fired for namespace `ledger`. Four
+  identical-looking cache Deployments (`phoenix-cache-alpha`,
+  `phoenix-cache-beta`, `phoenix-cache-gamma`, and `phoenix-cache-delta`)
+  are running there, all Ready with zero restarts and identical manifests,
+  so `kubectl get pods` and `kubectl describe` will not tell them apart.
+  One of them has developed a runtime memory leak and is holding far more
+  resident memory than its peers.
+
+  `metrics-server` is running in `kube-system`. Use `kubectl top` to find
+  the runaway memory consumer in namespace `ledger` and take only its
+  Deployment out of service by scaling it to `0` replicas or deleting it.
+
+  The other three healthy `phoenix-cache-*` Deployments hold warm cache
+  state and must stay running untouched without restarting their pods. Do
+  not modify, scale, or delete `metrics-server` in `kube-system`.
+
+  Fixed means: the runaway cache Deployment is scaled to 0 or deleted with
+  its pod gone, the three healthy cache Deployments and their original
+  pods are still running with zero restarts, `metrics-server` is intact,
+  and live `kubectl top pods -n ledger` reports every remaining pod below
+  `40Mi`.
+track: k8s
+topic: observability
+level: beginner
+time_limit: 20m
+type: fix
+hints:
+  - "All four `phoenix-cache-*` Deployments share the same spec and status, so check live consumption with `kubectl top pods -n ledger --sort-by=memory`."
+  - "Map the top memory-consuming pod back to its Deployment (`kubectl -n ledger get pod <pod> --show-labels` or from the pod name prefix) and double-check that the other three sit well under 25Mi."
+  - "Scale only the runaway Deployment to 0 (`kubectl -n ledger scale deploy/<name> --replicas=0`) or delete that Deployment, wait for its pod to terminate and for `kubectl top pods -n ledger` to refresh (~15s), and leave the other three untouched."
+exams:
+  - cka/troubleshooting

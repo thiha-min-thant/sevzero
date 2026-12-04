@@ -1,0 +1,243 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-cache-alpha
+  namespace: ledger
+  labels:
+    app: phoenix-cache-alpha
+    app.kubernetes.io/part-of: phoenix-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-cache-alpha
+  template:
+    metadata:
+      labels:
+        app: phoenix-cache-alpha
+        app.kubernetes.io/part-of: phoenix-cache
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cache
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'kill "${leak_pid:-}" 2>/dev/null || true; exit 0' TERM
+              leak_pid=""
+              while true; do
+                if [ -e /var/run/phoenix/cache-leak ] && [ -z "$leak_pid" ]; then
+                  /agnhost stress --mem-total 96Mi --mem-alloc-size 4Mi --mem-alloc-sleep 10ms >/dev/null 2>&1 &
+                  leak_pid=$!
+                fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-cache-beta
+  namespace: ledger
+  labels:
+    app: phoenix-cache-beta
+    app.kubernetes.io/part-of: phoenix-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-cache-beta
+  template:
+    metadata:
+      labels:
+        app: phoenix-cache-beta
+        app.kubernetes.io/part-of: phoenix-cache
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cache
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'kill "${leak_pid:-}" 2>/dev/null || true; exit 0' TERM
+              leak_pid=""
+              while true; do
+                if [ -e /var/run/phoenix/cache-leak ] && [ -z "$leak_pid" ]; then
+                  /agnhost stress --mem-total 96Mi --mem-alloc-size 4Mi --mem-alloc-sleep 10ms >/dev/null 2>&1 &
+                  leak_pid=$!
+                fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-cache-gamma
+  namespace: ledger
+  labels:
+    app: phoenix-cache-gamma
+    app.kubernetes.io/part-of: phoenix-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-cache-gamma
+  template:
+    metadata:
+      labels:
+        app: phoenix-cache-gamma
+        app.kubernetes.io/part-of: phoenix-cache
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cache
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'kill "${leak_pid:-}" 2>/dev/null || true; exit 0' TERM
+              leak_pid=""
+              while true; do
+                if [ -e /var/run/phoenix/cache-leak ] && [ -z "$leak_pid" ]; then
+                  /agnhost stress --mem-total 96Mi --mem-alloc-size 4Mi --mem-alloc-sleep 10ms >/dev/null 2>&1 &
+                  leak_pid=$!
+                fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-cache-delta
+  namespace: ledger
+  labels:
+    app: phoenix-cache-delta
+    app.kubernetes.io/part-of: phoenix-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-cache-delta
+  template:
+    metadata:
+      labels:
+        app: phoenix-cache-delta
+        app.kubernetes.io/part-of: phoenix-cache
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cache
+          image: registry.k8s.io/e2e-test-images/agnhost:2.57
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'kill "${leak_pid:-}" 2>/dev/null || true; exit 0' TERM
+              leak_pid=""
+              while true; do
+                if [ -e /var/run/phoenix/cache-leak ] && [ -z "$leak_pid" ]; then
+                  /agnhost stress --mem-total 96Mi --mem-alloc-size 4Mi --mem-alloc-sleep 10ms >/dev/null 2>&1 &
+                  leak_pid=$!
+                fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: runtime
+              mountPath: /var/run/phoenix
+      volumes:
+        - name: runtime
+          emptyDir: {}
