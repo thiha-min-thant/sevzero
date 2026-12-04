@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-scanner
+  namespace: wren
+  labels:
+    app: wren-scanner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-scanner
+  template:
+    metadata:
+      labels:
+        app: wren-scanner
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: trivy
+          image: ghcr.io/aquasecurity/trivy:0.62.1@sha256:fc10faf341a1d8fa8256c5ff1a6662ef74dd38b65034c8ce42346cf958a02d5d
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do sleep 30 & wait $!; done
+          env:
+            - name: TRIVY_CACHE_DIR
+              value: /var/cache/trivy
+            - name: TMPDIR
+              value: /tmp
+            - name: HOME
+              value: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: trivy-cache
+              mountPath: /var/cache/trivy
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: trivy-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

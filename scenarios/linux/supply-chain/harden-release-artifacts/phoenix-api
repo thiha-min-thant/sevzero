@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Fictional Ledger phoenix-api release artifact staged for packaging.
+set -euo pipefail
+echo "phoenix-api 1.4.2 listening on :8080"

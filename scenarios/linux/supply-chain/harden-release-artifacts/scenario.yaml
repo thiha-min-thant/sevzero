@@ -1,0 +1,40 @@
+spec_version: 1
+id: linux/supply-chain/harden-release-artifacts
+title: Harden release Dockerfile and manifest
+description: |
+  Before Ledger promotes phoenix-api v1.4.2 from staging to production, the
+  release gate runs Trivy static analysis against `/srv/ledger/release/`.
+  Both `Dockerfile` and `deployment.yaml` are currently failing review with
+  HIGH and CRITICAL misconfigurations, mutable `:latest` tags, and insecure
+  container defaults.
+
+  Audit `/srv/ledger/release/` with `trivy config` and harden both files in
+  place so that:
+
+  - `trivy config --severity HIGH,CRITICAL /srv/ledger/release` reports zero
+    HIGH or CRITICAL findings without using ignore comments or ignore files.
+  - Both files avoid mutable `:latest` tags and untagged images.
+  - `Dockerfile` installs packages minimally, copies the staged local
+    `phoenix-api` binary instead of fetching over HTTP, removes hardcoded
+    secrets from `ENV`, and runs as a non-root user while preserving
+    `EXPOSE 8080` and `ENTRYPOINT ["/usr/local/bin/phoenix-api"]`.
+  - `deployment.yaml` preserves Deployment `phoenix-api` in namespace
+    `ledger` (`replicas: 2`, label `app: phoenix-api`), image repository
+    `registry.ledger.internal/phoenix-api` (with a pinned tag or digest),
+    and container port `8080`, while disabling host networking and
+    privileged mode, enforcing non-root execution, a read-only root
+    filesystem, `allowPrivilegeEscalation: false`, and dropping `ALL`
+    capabilities with no extra capabilities added.
+  - The staged `/srv/ledger/release/phoenix-api` binary stays intact.
+track: linux
+topic: supply-chain
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Run `trivy config --severity HIGH,CRITICAL /srv/ledger/release` to list every blocking misconfiguration across Dockerfile and deployment.yaml."
+  - "In Dockerfile, pin FROM (for example `debian:13-slim`), add `--no-install-recommends` to apt-get install, replace the remote ADD with `COPY --chmod=0755 phoenix-api /usr/local/bin/phoenix-api`, drop the secret ENV, and switch to a non-root USER."
+  - "In deployment.yaml, pin the image tag (e.g. :1.4.2), set hostNetwork: false, privileged: false, allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 10001, readOnlyRootFilesystem: true, and replace capabilities.add with capabilities.drop: [ALL]."
+privileges: []
+exams:
+  - cks/supply-chain-security

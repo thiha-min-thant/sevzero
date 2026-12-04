@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Genuine Ledger phoenix-cli release utility.
+set -euo pipefail
+
+case "${1:-}" in
+  --version|-v)
+    echo "phoenix-cli 2.3.1 (build ledger-2026.04)"
+    ;;
+  *)
+    echo "usage: phoenix-cli --version"
+    ;;
+esac
+# LEDGER-RELEASE-PAYLOAD: phoenix-cli-v2.3.1-9d4e7a2b81f04c3e6a1d5b9f0e2c84a7

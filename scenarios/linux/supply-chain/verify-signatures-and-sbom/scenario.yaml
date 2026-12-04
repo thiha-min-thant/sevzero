@@ -1,0 +1,35 @@
+spec_version: 1
+id: linux/supply-chain/verify-signatures-and-sbom
+title: Verify artifact signatures and generate an SBOM
+description: |
+  Ledger's release pipeline staged four build archives for v1.4.2 in
+  `/srv/ledger/staging/` alongside detached signatures signed offline with
+  Ledger's internal signing key (no public transparency log). The release
+  signing public key is at `/srv/ledger/pki/cosign.pub`.
+
+  Complete two release-gate checks before promotion into
+  `/srv/ledger/approved/`:
+
+  1. Verify every `.tar` artifact in `/srv/ledger/staging/` against
+     `/srv/ledger/pki/cosign.pub` using `cosign verify-blob`. Copy ONLY
+     the signature-verified `.tar` artifacts into `/srv/ledger/approved/`
+     as regular files (you may optionally copy their matching verified
+     `.sig` files too). Reject any unsigned or tampered artifacts.
+  2. Generate an SPDX JSON Software Bill of Materials (SBOM) for the
+     application source tree at `/srv/ledger/app/` using `trivy fs` and
+     save it to `/srv/ledger/approved/phoenix-app.spdx.json`.
+
+  Leave `/srv/ledger/staging/`, `/srv/ledger/pki/cosign.pub`,
+  `/srv/ledger/app/`, and the background release daemon untouched.
+track: linux
+topic: supply-chain
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "This environment has no network access to Rekor; pass `--private-infrastructure` (or `--insecure-ignore-tlog`) to `cosign verify-blob` when verifying offline signatures."
+  - "Check each archive in `/srv/ledger/staging/` with `cosign verify-blob --key /srv/ledger/pki/cosign.pub --private-infrastructure --signature <file>.sig <file>`; one archive has no `.sig` and another fails cryptographic verification even though a `.sig` is present."
+  - "Copy only `phoenix-api-1.4.2.tar` and `phoenix-web-1.4.2.tar` into `/srv/ledger/approved/`, then run `trivy fs --format spdx-json --output /srv/ledger/approved/phoenix-app.spdx.json /srv/ledger/app`."
+privileges: []
+exams:
+  - cks/supply-chain-security

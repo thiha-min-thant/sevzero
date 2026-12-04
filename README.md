@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and two scenarios across twenty-five topics, each an original incident or
+One hundred and six scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Fifty-seven scenarios are build tasks (`task`). Nothing is broken: the brief
+Fifty-eight scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -81,6 +81,7 @@ snapshot, HTTP-aware, FQDN-aware, cluster-wide deny, admin/baseline policy tiers
 egress gateways, LoadBalancer IP pools with L2 announcements, WireGuard pod
 and node encryption, SPIRE mutual authentication, Hubble HTTP flow visibility, flow export and
 Prometheus metrics, end-to-end OpenTelemetry tracing through the edge,
+artifact signature verification with an SPDX SBOM,
 manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
@@ -179,6 +180,7 @@ minutes to start.
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
 | `k8s/storage/volume-by-hand` | task | intermediate | 12m | An archive lies on the node's disk. Make a PersistentVolume for it by hand (hostPath, ReadOnlyMany, Retain, class `manual`), a claim bound to that volume and no other, and mount it read-only; the pod must show the node's INDEX. |
 | `k8s/supply-chain/only-known-registries` | task | advanced | 15m | Make the API server refuse Pods in one namespace whose images, init containers included, do not come from two registries, with a ValidatingAdmissionPolicy and its binding. Graded by asking the API server what it would admit. |
+| `k8s/supply-chain/scan-running-images` | fix | intermediate | 20m | Three digest-pinned Deployments in `ledger` hide their image tags while an advisory lands for CVE-2024-37371. Scan the running images with `wren-scanner`'s Trivy DB and update only the affected Deployment in place to `quay.io/curl/curl:8.22.0`. |
 | `k8s/tls/stale-bundle` | fix | intermediate | 25m | The root CA is being rotated: the gateway chains to the new root, the archive to the old. The reporter's bundle ConfigMap has one root, and the reporter mounts it in a way that never sees updates. Fix the trust and the mount; the servers are not to be touched. |
 | `k8s/upgrades/removed-api-versions` | task | intermediate | 12m | Release manifests from an old cluster use three API versions that are gone. Bring the CronJob, the PodDisruptionBudget and the Ingress in under served versions, meaning what they meant, with the ingress class moved out of its annotation. |
 | `k8s/workloads/agent-on-every-node` | task | intermediate | 12m | Three nodes, and an agent rolled out as a Deployment with one replica. Replace it with a DaemonSet of the same pod template that runs once on every node, the tainted control plane included, without touching the taint. |
@@ -204,6 +206,9 @@ minutes to start.
 | `linux/process/gone-but-not-forgotten` | ctf | intermediate | 20m | A settlement replay is waiting on the partner; its single-use resume token was on the first line of a checkpoint file the cleanup job deleted. The run still holds it open. Recover the token without touching the run. |
 | `linux/process/runaway-logger` | fix | intermediate | 20m | A telemetry agent with a stuck debug flag is filling the disk, and something keeps restarting it. Stop it without losing the log the review needs. |
 | `linux/scheduling/works-by-hand` | fix | beginner | 15m | A scheduled job fails every time but works by hand. The scheduler's environment is not your shell's. |
+| `linux/supply-chain/harden-release-artifacts` | fix | intermediate | 20m | `phoenix-api`'s release `Dockerfile` and `deployment.yaml` fail `trivy config` with HIGH and CRITICAL findings, `:latest` tags and insecure container defaults. Harden both files in place without suppressions while keeping the staged binary and service contract intact. |
+| `linux/supply-chain/verify-binary-checksum` | fix | beginner | 15m | One platform binary in `/opt/ledger/bin/` fails SHA-256 verification against `/opt/ledger/release/SHA256SUMS`. Identify the tampered binary and replace only it from the staged release archive with mode `0755`, leaving the valid binary and audit daemon untouched. |
+| `linux/supply-chain/verify-signatures-and-sbom` | task | intermediate | 15m | Four staged release archives await promotion in `/srv/ledger/staging/`. Verify each offline with `cosign verify-blob` against `/srv/ledger/pki/cosign.pub`, copy only the valid `.tar` archives to `/srv/ledger/approved/`, and write a Trivy SPDX JSON SBOM for `/srv/ledger/app/`. |
 | `linux/time/three-days-behind` | fix | intermediate | 20m | A signer rejects every token as "not yet valid" while the host clock is right. QA's time-travel kit is still preloaded into the service through the env file its supervisor sources. |
 | `linux/tls/missing-intermediate` | fix | intermediate | 20m | Every pull from the gateway fails with "unable to get local issuer certificate" since its new certificate went in. The reporter trusts the root alone, by policy; the server sends its leaf and nothing else. |
 | `linux/tls/renewed-not-installed` | fix | intermediate | 20m | The gateway's certificate expired at midnight. Renewal ran a month ago and staged the new certificate and key; the install step never happened. Install the PKI team's certificate, not one of your own. |
@@ -230,7 +235,7 @@ kcna  multiple-choice  90m   0          180        4/4      0%         Kubernete
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  56         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  34         0          5/5      0%         Certified Kubernetes Application Developer
-cks   hands-on         120m  20         0          6/6      0%         Certified Kubernetes Security Specialist
+cks   hands-on         120m  24         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 
 $ sev exam ckne              # every domain, its weight, what is filed under it, your state on each

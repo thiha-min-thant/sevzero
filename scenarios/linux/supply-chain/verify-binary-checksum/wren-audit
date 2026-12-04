@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Lightweight background audit daemon keeping the session's initial file anchor.
+set -euo pipefail
+trap 'exit 0' TERM INT
+while true; do
+  sleep 60
+done

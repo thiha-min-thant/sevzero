@@ -1,0 +1,34 @@
+spec_version: 1
+id: k8s/supply-chain/scan-running-images
+title: Scan running images and patch a critical CVE
+description: |
+  Ledger's security team issued an advisory for **CVE-2024-37371** (a
+  CRITICAL vulnerability in `krb5`). Three Deployments in namespace
+  `ledger` (`phoenix-api`, `phoenix-fetcher`, and `phoenix-relay`) run
+  digest-pinned container images whose tags are not visible in their specs.
+
+  A Trivy scanner runs in namespace `wren` (`deploy/wren-scanner`) with a
+  pre-populated vulnerability database cached at `/var/cache/trivy`.
+
+  Scan the container images running in namespace `ledger` using Trivy to
+  identify which Deployment is affected by **CVE-2024-37371**, then update
+  ONLY that Deployment in place to the approved remediated image
+  `quay.io/curl/curl:8.22.0` (or its digest
+  `quay.io/curl/curl@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777`)
+  and wait for its rollout to complete.
+
+  Keep the affected Deployment's name, container name, command, labels, and
+  replica count intact. Do not edit, restart, or scale the unaffected
+  Deployments in `ledger`, do not leave extra pods or Deployments in
+  `ledger`, and leave `deploy/wren-scanner` in namespace `wren` intact.
+track: k8s
+topic: supply-chain
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "List the digest-pinned images in ledger: `kubectl -n ledger get deploy -o custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image`."
+  - "Scan each image from the scanner pod with `kubectl -n wren exec deploy/wren-scanner -- trivy image --skip-db-update --scanners vuln --severity CRITICAL <image>` and look for CVE-2024-37371."
+  - "Update only the affected Deployment in place: `kubectl -n ledger set image deploy/<name> <container>=quay.io/curl/curl:8.22.0` and wait for `kubectl -n ledger rollout status deploy/<name>`."
+exams:
+  - cks/supply-chain-security
