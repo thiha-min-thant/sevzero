@@ -45,8 +45,9 @@ ALIASES = {
     "runtimeclass": "runtimeclasses",
     "hpa": "horizontalpodautoscalers", "horizontalpodautoscaler": "horizontalpodautoscalers",
     "apiservice": "apiservices",
+    "csidriver": "csidrivers",
 }
-CLUSTER = {"namespaces", "nodes", "gatewayclasses", "ingressclasses", "runtimeclasses",
+CLUSTER = {"namespaces", "nodes", "gatewayclasses", "ingressclasses", "runtimeclasses", "csidrivers",
            "persistentvolumes", "storageclasses", "apiservices",
            "customresourcedefinitions", "clusterroles", "clusterrolebindings", "priorityclasses",
            "ciliumegressgatewaypolicies", "ciliumloadbalancerippools", "ciliuml2announcementpolicies",

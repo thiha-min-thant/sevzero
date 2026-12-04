@@ -1,0 +1,31 @@
+spec_version: 1
+id: k8s/storage/expand-a-claim
+title: Expand a live volume claim
+description: |
+  phoenix-writer in namespace ledger is running out of room on its
+  PersistentVolumeClaim phoenix-ledger-data, which is currently 1Gi and
+  mounted at /data. The claim is bound to a dynamically provisioned volume
+  from StorageClass ledger-csi (backed by the hostpath.csi.k8s.io CSI
+  driver in kube-system).
+
+  Enable volume expansion in place on StorageClass ledger-csi
+  (allowVolumeExpansion: true), then expand PersistentVolumeClaim
+  phoenix-ledger-data in place to 5Gi. Both the claim's requested size and
+  its reported capacity (and the bound PersistentVolume's capacity) must
+  reach 5Gi.
+
+  Do not delete or recreate StorageClass ledger-csi or PersistentVolumeClaim
+  phoenix-ledger-data, and do not lose the sequence file at /data/ledger.seq.
+  Leave Deployment phoenix-writer, StorageClass standard, and the CSI driver
+  components in kube-system untouched.
+track: k8s
+topic: storage
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl get storageclass ledger-csi -o yaml shows allowVolumeExpansion and the provisioner. Attempting to raise a PVC's storage request fails while its StorageClass has allowVolumeExpansion set to false."
+  - "StorageClass.allowVolumeExpansion is mutable in place (kubectl patch storageclass ledger-csi or kubectl edit storageclass ledger-csi). Once enabled, raise spec.resources.requests.storage on PersistentVolumeClaim phoenix-ledger-data in namespace ledger to 5Gi."
+  - "Watch kubectl -n ledger get pvc phoenix-ledger-data and kubectl get pv until both the PVC's status.capacity.storage and the bound PV's spec.capacity.storage report 5Gi, then verify /data/ledger.seq inside phoenix-writer is still intact."
+exams:
+  - cka/storage

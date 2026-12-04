@@ -130,7 +130,7 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
-| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools) | kubeadm installs and upgrades, restoring etcd from a snapshot, an HA control plane *(runtime: node shell)* |
+| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools), `control-plane/restore-etcd-snapshot` (restoring a deleted Secret from `/var/lib/etcd/ledger-backup.db` via `etcdutl` into a new data directory and updating `etcd.yaml`) | kubeadm installs and upgrades, an HA control plane *(runtime: node shell)* |
 | Helm and Kustomize | `workloads/install-with-helm` (installing a staged Helm chart with custom value overrides and verified release ownership), `workloads/kustomize-prod-overlay` (building a Kustomize production overlay with `namePrefix`, labels, memory patch and hashed `configMapGenerator`) | |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition), `extensions/never-scheduled` (an operator that is refused the status subresource of its own kind), `extensions/install-the-operator` (an operator installed and configured from its staged manifests, reconciling a custom resource) | |
 | **Workloads and Scheduling (15%)** | | |
@@ -146,11 +146,11 @@ need something the k8s runtime does not offer yet; see the last section.
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/expired-certificate`, `gateway/ingress-to-gateway` (a legacy Ingress with TLS and Prefix/Exact rules migrated to Gateway API) | |
 | Ingress | `networking/ingress-tls` (NGINX Ingress controller v5.8.1 with `IngressClass`, TLS termination and host/path routing) | |
 | **Storage (10%)** | | |
-| PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name), `storage/class-that-keeps` (a StorageClass and dynamic provisioning through it) | a claim to expand |
+| PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand` (a volume made by hand, Retain, a claim bound to it by name), `storage/class-that-keeps` (a StorageClass and dynamic provisioning through it), `storage/expand-a-claim` (enabling `allowVolumeExpansion` and expanding a live CSI-backed PVC in place from `1Gi` to `5Gi`) | |
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready`, `networking/packet-path-debug` (tracing and removing a stray node `iptables` `FORWARD` rule via `kubectl debug node`) | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout`, `workloads/debug-a-pod` (inspecting a shellless running container in place with `kubectl debug`) | |
-| Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest) | a broken kubelet, etcd backup and restore *(runtime: node shell)* |
+| Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest), `control-plane/restore-etcd-snapshot` (restoring etcd from `/var/lib/etcd/ledger-backup.db` via `etcdutl` and recovering `kube-apiserver` without recreating deleted objects by hand) | a broken kubelet *(runtime: node shell)* |
 | Resource usage | `observability/top-memory-consumer` (identifying a runaway memory consumer among four identical cache Deployments via `kubectl top` and stopping only it), `resources/hpa-not-scaling` (correlating `kubectl top` CPU usage with HPA conditions and events) | |
 
 ### CKAD
@@ -228,13 +228,14 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and sixty-five scenarios
-   use it. The target is two exercises per competency, one repair and one
-   build, so that each is rehearsed from both directions; the "Open"
-   columns above list the builds that are still missing and need nothing
-   but the current runtime (a claim to expand).
-2. **A node shell / VM runtime** for the k8s track: etcd restore and a
-   kubelet that will not start. Two CKS topics are intentionally out of
+1. **More build tasks.** The `task` type exists and sixty-six scenarios
+   use it. Every competency in the tables above that can run on the current
+   kind runtime now has coverage; the remaining "Open" items need a
+   node-shell / VM runtime or a local container registry. The longer-term
+   target remains two exercises per competency, one repair and one build,
+   so that each is rehearsed from both directions.
+2. **A node shell / VM runtime** for the k8s track: a kubelet that will
+   not start, kubeadm installs and upgrades, and an HA control plane. Two CKS topics are intentionally out of
    scope for the kind runtime and require a full Linux VM runtime instead:
    **AppArmor** (`kindest/node:v1.37.0` does not mount `securityfs` or
    ship `apparmor_parser`, its kubelet rejects
@@ -253,6 +254,7 @@ In the order they unblock the most curriculum weight:
    or netfilter tables while its kubelet stays running can be done today: the scripts reach
    the node through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever`,
+   `control-plane/restore-etcd-snapshot`,
    `security/encrypt-secrets-at-rest`, `security/apiserver-audit-log` and
    `security/cis-apiserver-hardening` edit static pod manifests and
    control-plane configs that way; `networking/packet-path-debug` inspects node `iptables` through `kubectl debug node`), and the trainee through `docker exec` or `kubectl debug

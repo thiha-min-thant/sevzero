@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and eighteen scenarios across twenty-five topics, each an original incident or
+One hundred and twenty scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,14 +60,14 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Sixty-five scenarios are build tasks (`task`). Nothing is broken: the brief
+Sixty-six scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
 zones, a node affinity rule, a priority class, probes, a Service, a
 NodePort, internal and external traffic policies, kube-proxy migrated to
 nftables, cross-cluster service discovery with MCS, a StorageClass, a
-PersistentVolume made by hand, a PersistentVolumeClaim, a custom resource,
+PersistentVolume made by hand, a PersistentVolumeClaim, a live PVC expanded via CSI, a custom resource,
 an operator installed from its manifests, a Secret as a value
 and as a file, a ServiceAccount with its rights, a hardened pod, a seccomp
 profile from the node, a Pod
@@ -121,6 +121,7 @@ so live CPU and memory metrics are served via `v1beta1.metrics.k8s.io`.
 | `k8s/config/password-in-the-spec` | task | beginner | 10m | The database password sits in clear text in a Deployment's pod template. Move the same value into a Secret and have the container read it from there; it must not stay in the template or land in a ConfigMap. |
 | `k8s/config/stale-environment` | ctf | intermediate | 20m | The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
 | `k8s/control-plane/pending-forever` | fix | intermediate | 20m | A release stays Pending with no events at all: the scheduler's static pod exits at start, on a flag that names a file that is not there. Repaired on the node, in its manifest; a second scheduler or pods placed by hand do not pass. |
+| `k8s/control-plane/restore-etcd-snapshot` | fix | advanced | 20m | `Secret/ledger-vault-key` was deleted while `wren-verifier` polls it. Restore etcd on the control-plane node from `/var/lib/etcd/ledger-backup.db` into a new data directory with `etcdutl`, update `etcd.yaml`, and recover the original Secret without recreating it by hand. |
 | `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a snapshot of the cluster's etcd with etcd's own tools, from inside its Pod, with the endpoint and certificates its command line names. Graded by etcd's status tool: a real snapshot, at a revision that includes a ConfigMap written a moment ago. |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | A pod moved from a host-networked setup cannot resolve cluster names while its neighbour can. Its DNS policy is the node's, not the cluster's. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | The cluster DNS hands `partner.internal` to the platform team's resolver, at the address it had before it moved. Fix the forward; the record does not belong in the cluster Corefile. |
@@ -195,6 +196,7 @@ so live CPU and memory metrics are served via `v1beta1.metrics.k8s.io`.
 | `k8s/security/sandboxed-runtime-class` | task | intermediate | 12m | Worker `-worker2` carries containerd handler `wren-sandbox`, label `runtime=sandboxed` and taint `runtime=sandboxed:NoSchedule`. Create `RuntimeClass` `wren-sandbox` with scheduling rules and set `runtimeClassName` on `phoenix-untrusted` in place without hardcoding scheduling fields on the Deployment. |
 | `k8s/storage/claim-for-the-journal` | task | beginner | 10m | A journal on an emptyDir is lost with every pod. Create a PersistentVolumeClaim, mount it in place of the emptyDir and show that the journal outlives the pod that wrote it. |
 | `k8s/storage/class-that-keeps` | task | intermediate | 12m | A Pod waits for a claim nobody created, in a cluster whose only StorageClass deletes volumes with their claims. Create a class that retains them and the claim; the volume has to be provisioned through the new class, not patched or made by hand. |
+| `k8s/storage/expand-a-claim` | task | intermediate | 15m | `phoenix-writer` is running out of space on its `1Gi` CSI-backed claim `phoenix-ledger-data`. Enable `allowVolumeExpansion` on `StorageClass/ledger-csi` and expand the claim in place to `5Gi` without recreating the claim or losing `/data/ledger.seq`. |
 | `k8s/storage/unbound-claim` | fix | intermediate | 20m | A pod stays Pending on a claim for a StorageClass this cluster does not have, and most of a claim is immutable. |
 | `k8s/storage/volume-by-hand` | task | intermediate | 12m | An archive lies on the node's disk. Make a PersistentVolume for it by hand (hostPath, ReadOnlyMany, Retain, class `manual`), a claim bound to that volume and no other, and mount it read-only; the pod must show the node's INDEX. |
 | `k8s/supply-chain/only-known-registries` | task | advanced | 15m | Make the API server refuse Pods in one namespace whose images, init containers included, do not come from two registries, with a ValidatingAdmissionPolicy and its binding. Graded by asking the API server what it would admit. |
@@ -253,7 +255,7 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  62         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  64         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  37         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  32         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer

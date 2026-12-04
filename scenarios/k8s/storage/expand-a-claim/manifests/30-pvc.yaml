@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: phoenix-ledger-data
+  namespace: ledger
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ledger-csi
+  resources:
+    requests:
+      storage: 1Gi
