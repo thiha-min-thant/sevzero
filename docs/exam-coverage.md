@@ -186,7 +186,7 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Setup (15%)** | | |
 | Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier` (cluster-wide explicit deny policy overriding tenant allow-all policies), `networking/admin-policy-tiers` (three-tier `AdminNetworkPolicy` Deny/Pass and `BaselineAdminNetworkPolicy` via `kube-network-policies`) | |
-| CIS benchmark, Ingress TLS, node metadata, binary verification | | each *(kube-bench and an ingress controller; runtime: node shell)* |
+| CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum` (offline SHA-256 verification and targeted replacement of a tampered platform binary from a staged release archive) | CIS benchmark, Ingress TLS, node metadata *(kube-bench and an ingress controller; runtime: node shell)* |
 | **Cluster Hardening (15%)** | | |
 | RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` (its own account; no token where none is used), `rbac/token-for-one` (an account that hands out no token, and the one pod that needs one) | |
 | API access, upgrades | | *(runtime: node shell)* |
@@ -196,7 +196,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Pod security standards | `security/restricted-namespace` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | encryption at rest *(runtime: node shell)* |
 | Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes` (Cilium transparent pod-to-pod and node-to-node WireGuard encryption), `gateway/backend-tls` (Gateway-to-backend TLS certificate verification via `BackendTLSPolicy`), `networking/spire-mutual-auth` (SPIRE 1.15.5 + Cilium 1.20.5 pod-level mutual authentication) | RuntimeClass |
-| **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy) | image scanning, signatures, SBOM, static analysis of manifests and Dockerfiles *(add-on: Trivy)* |
+| **Supply Chain Security (20%)** | `supply-chain/only-known-registries` (admission of registries, with a ValidatingAdmissionPolicy), `supply-chain/scan-running-images` (live Trivy CVE scanning of digest-pinned Deployments via `wren-scanner` and targeted remediation), `linux/supply-chain/harden-release-artifacts` (offline `trivy config` static analysis and hardening of a Dockerfile and Deployment manifest), `linux/supply-chain/verify-signatures-and-sbom` (offline Cosign blob signature verification and Trivy SPDX JSON SBOM generation) | |
 | **Monitoring, Logging and Runtime Security (20%)** | | |
 | Detecting threats in the network | `observability/one-of-five`, `observability/http-flows` (Hubble L7 HTTP flow visibility and dropped requests), `observability/export-hubble-flows` (persistent JSON export of dropped flows filtered by namespace) | |
 | Behavioural analytics, audit logs, immutable containers | `security/runs-as-root` (a read-only root filesystem with scratch space that dies with the pod) | Falco *(add-on)*; an audit policy *(runtime: node shell)* |
@@ -228,7 +228,7 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and fifty-seven scenarios
+1. **More build tasks.** The `task` type exists and fifty-eight scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
@@ -262,9 +262,13 @@ In the order they unblock the most curriculum weight:
    Fabric's Gateway API Inference Extension is already exercised in
    `gateway/llm-inference-routing`, and `AdminNetworkPolicy` /
    `BaselineAdminNetworkPolicy` tiers are exercised with
-   `kube-network-policies` in `networking/admin-policy-tiers`. Still to
-   come, in the same form: an ingress controller, metrics-server, Falco,
-   Trivy and kube-bench.
+   `kube-network-policies` in `networking/admin-policy-tiers`, and Trivy
+   and Cosign are exercised in the supply-chain suite
+   (`supply-chain/scan-running-images`,
+   `linux/supply-chain/harden-release-artifacts`,
+   `linux/supply-chain/verify-signatures-and-sbom`). Still to come, in
+   the same form: an ingress controller, metrics-server, Falco and
+   kube-bench.
 4. **Larger question banks.** Both banks hold 180 questions (KCNA and
    KCSA), three full papers of sixty each, covering the open topics in the
    tables above, including pages outside the Kubernetes documentation
