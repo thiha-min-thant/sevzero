@@ -42,7 +42,7 @@ Everything is local; nothing phones home.
 
 ## Scenarios
 
-One hundred and fourteen scenarios across twenty-five topics, each an original incident or
+One hundred and sixteen scenarios across twenty-five topics, each an original incident or
 task with a check that only accepts work a reviewer would sign off on. Scenarios
 are filed by failure domain, never by tool; wherever the fault is something
 a chaos tool injects (latency, lost packets, killed pods, CPU and memory
@@ -60,7 +60,7 @@ with `sev check --flag`; the check still grades what the brief said to leave
 alone. The contract is in
 [spec/scenario-format.md](spec/scenario-format.md#types).
 
-Sixty-three scenarios are build tasks (`task`). Nothing is broken: the brief
+Sixty-five scenarios are build tasks (`task`). Nothing is broken: the brief
 asks for something to be created or changed (a canary, a blue/green
 switch, a rolling update strategy, a Job, a CronJob, an init container, a
 sidecar, a DaemonSet, a node drained for maintenance, a spread over
@@ -84,6 +84,7 @@ Prometheus metrics, end-to-end OpenTelemetry tracing through the edge,
 an Ingress with TLS, node metadata egress protection, a sandboxed RuntimeClass,
 etcd Secret encryption at rest, kube-apiserver audit logging,
 artifact signature verification with an SPDX SBOM,
+a Kustomize production overlay, a Helm chart release,
 manifests moved off removed API versions),
 the way the hands-on exams mostly do, and the check grades the result by
 how it behaves: what the callers experience, what the kernel reports
@@ -199,6 +200,8 @@ minutes to start.
 | `k8s/workloads/blue-to-green` | task | intermediate | 12m | Bring up a green Deployment beside blue and switch the Service to it in place. Blue keeps running untouched, and the caller must not miss a call. |
 | `k8s/workloads/canary-by-replicas` | task | intermediate | 12m | Give a canary about a fifth of a Service's traffic with core objects only: a second Deployment the existing Service selects, whose selector cannot claim the stable pods. Service and stable Deployment stay untouched. |
 | `k8s/workloads/debug-a-pod` | ctf | intermediate | 15m | An init container wrote a session receipt to an in-memory volume before its bootstrap Secret was deleted, and the running container has no shell. Recover the receipt in place with an ephemeral debug container without restarting or copying the pod. |
+| `k8s/workloads/install-with-helm` | task | intermediate | 15m | Extract a staged Helm chart from a ConfigMap and install release `phoenix-release` in `ledger` with custom replicas, port, log level, ServiceAccount and `legacyHook.enabled=false`, leaving `phoenix-web` and the staged chart untouched. |
+| `k8s/workloads/kustomize-prod-overlay` | task | intermediate | 15m | Build a Kustomize production overlay from a staged base with `namePrefix: prod-`, namespace `ledger`, pod template labels, 3 replicas, `128Mi` memory limit and a content-hashed `configMapGenerator`, applied with `kubectl apply -k`. |
 | `k8s/workloads/log-to-stdout` | task | intermediate | 12m | An application logs to a file, so `kubectl logs` shows nothing. Add a sidecar that follows the file on its standard output, with the volume read-only and the same restrictions as the main container. |
 | `k8s/workloads/reindex-in-parallel` | task | intermediate | 12m | Create a Job that completes six runs two at a time, retries as new pods at most three times, is given up on after 150 seconds and is cleaned up ten minutes after it finished. Graded once the six runs have succeeded. |
 | `k8s/workloads/rolling-without-a-dip` | task | intermediate | 12m | A Deployment replaces all four pods at once. Set a rolling strategy that never drops below four available nor exceeds five, make an update under it, and the caller must not log one failed call. |
@@ -244,8 +247,8 @@ $ sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  58         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  35         0          5/5      0%         Certified Kubernetes Application Developer
+cka   hands-on         120m  60         0          5/5      0%         Certified Kubernetes Administrator
+ckad  hands-on         120m  37         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  32         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 
@@ -318,7 +321,10 @@ resource settings or with `colima start --cpu 4 --memory 8`.
   shipped with macOS is enough): `k8s/tls/stale-bundle`,
   `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`,
   `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`,
-  `k8s/gateway/backend-tls` and `k8s/networking/ingress-tls`.
+  `k8s/gateway/backend-tls` and `k8s/networking/ingress-tls`. One scenario
+  (`k8s/workloads/install-with-helm`) also uses `helm` on the host PATH for
+  the trainee shell and `solution.sh` (`setup.sh` and `check.sh` need
+  `kubectl` only).
 - To run the linters locally: nothing beyond Docker. `make lint` falls
   back to pinned images for shellcheck, hadolint and the schema check when
   the binaries are not on your PATH.

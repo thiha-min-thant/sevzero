@@ -131,7 +131,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
 | Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools) | kubeadm installs and upgrades, restoring etcd from a snapshot, an HA control plane *(runtime: node shell)* |
-| Helm and Kustomize | | install a component from a chart; an overlay |
+| Helm and Kustomize | `workloads/install-with-helm` (installing a staged Helm chart with custom value overrides and verified release ownership), `workloads/kustomize-prod-overlay` (building a Kustomize production overlay with `namePrefix`, labels, memory patch and hashed `configMapGenerator`) | |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition), `extensions/never-scheduled` (an operator that is refused the status subresource of its own kind), `extensions/install-the-operator` (an operator installed and configured from its staged manifests, reconciling a custom resource) | |
 | **Workloads and Scheduling (15%)** | | |
 | ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec`, `config/key-as-a-file` | |
@@ -165,7 +165,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Application Deployment (20%)** | | |
 | Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight`, `workloads/blue-to-green` | |
 | Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip` | |
-| Helm, Kustomize | | each |
+| Helm, Kustomize | `workloads/install-with-helm` (installing a staged Helm chart with custom value overrides and release Secret verification), `workloads/kustomize-prod-overlay` (building a Kustomize production overlay with `namePrefix`, labels, memory patch and hashed `configMapGenerator`) | |
 | **Application Observability and Maintenance (15%)** | | |
 | Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck` | |
 | Container logs | `workloads/log-to-stdout` | |
@@ -228,11 +228,11 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and sixty-three scenarios
+1. **More build tasks.** The `task` type exists and sixty-five scenarios
    use it. The target is two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions; the "Open"
    columns above list the builds that are still missing and need nothing
-   but the current runtime (a claim to expand, Helm and Kustomize).
+   but the current runtime (a claim to expand).
 2. **A node shell / VM runtime** for the k8s track: etcd restore and a
    kubelet that will not start. Two CKS topics are intentionally out of
    scope for the kind runtime and require a full Linux VM runtime instead:
