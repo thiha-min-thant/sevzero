@@ -1,0 +1,48 @@
+spec_version: 1
+id: k8s/security/apiserver-audit-log
+title: Audit API server requests to disk
+description: |
+  Platform security needs structured JSON audit logs from kube-apiserver to
+  record access to sensitive resources in namespace ledger without filling
+  disk with ConfigMap reads. A workload named wren-probe in namespace
+  ledger periodically reads Secret ledger-audit-target, reads ConfigMap
+  ledger-info, and lists pods in ledger. Currently kube-apiserver has no
+  audit policy or audit log enabled.
+
+  Directories /etc/kubernetes/audit and /var/log/kubernetes/audit already
+  exist on the control-plane node. Enable API server auditing:
+
+  - Write an audit Policy (audit.k8s.io/v1) at
+    /etc/kubernetes/audit/policy.yaml on the control-plane node so that in
+    namespace ledger:
+    - secrets are logged at level RequestResponse;
+    - pods are logged at level Metadata;
+    - configmaps are logged at level None.
+  - Configure /etc/kubernetes/manifests/kube-apiserver.yaml with:
+    - --audit-policy-file=/etc/kubernetes/audit/policy.yaml
+    - --audit-log-path=/var/log/kubernetes/audit/audit.log
+    - --audit-log-maxage=30
+    - --audit-log-maxbackup=10
+    - --audit-log-maxsize=100
+    and mount /etc/kubernetes/audit (read-only) and
+    /var/log/kubernetes/audit (writable) into the kube-apiserver container.
+  - Wait for kube-apiserver to become ready and record live audit events
+    from wren-probe in /var/log/kubernetes/audit/audit.log.
+
+  The node is a container on your machine: docker exec -it <node name> bash
+  gets you on it (the node's name is what kubectl get nodes shows).
+  kubectl debug node/<node name> is the way that needs no host access.
+
+  Leave wren-probe, ledger-audit-target, ledger-info, and namespace wren
+  (wren-log-reader) untouched.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "An audit.k8s.io/v1 Policy evaluates rules top to bottom (first match wins). Put rules for namespace ledger (secrets at RequestResponse, pods at Metadata, configmaps at None) before any catch-all rule such as level: None."
+  - "Add the five --audit-* flags to /etc/kubernetes/manifests/kube-apiserver.yaml along with hostPath volumes and volumeMounts for /etc/kubernetes/audit (readOnly: true) and /var/log/kubernetes/audit (writable)."
+  - "Wait for kubectl get --raw /readyz, then inspect /var/log/kubernetes/audit/audit.log: secrets events in ledger show level RequestResponse with responseObject, pods show Metadata without responseObject, and configmaps do not appear."
+exams:
+  - cks/monitoring-logging-and-runtime-security

@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/security/cis-apiserver-hardening
+title: Lock down an exposed API server
+description: |
+  A CIS Kubernetes Benchmark review flagged API server hardening findings on
+  this cluster, and wren-audit-probe in namespace wren confirmed that
+  unauthenticated requests to
+  https://kubernetes.default.svc/api/v1/namespaces/ledger/configmaps and
+  /secrets succeed with HTTP 200.
+
+  Investigate /etc/kubernetes/manifests/kube-apiserver.yaml on the
+  control-plane node and cluster RBAC, then remediate the findings:
+
+  - Reject anonymous API requests so unauthenticated requests to /api/*
+    fail with HTTP 401 (--anonymous-auth=false, or a scoped
+    --authentication-config that limits anonymous access to health
+    endpoints only).
+  - Disable the API server profiling endpoint (--profiling=false).
+  - Keep --authorization-mode restricted to Node,RBAC (without AlwaysAllow)
+    and keep NodeRestriction admission enabled.
+  - Remove the ClusterRoleBinding (and any RoleBinding) that grants
+    system:anonymous or system:unauthenticated access to resources in
+    namespace ledger.
+
+  The node is a container on your machine: docker exec -it <node name> bash
+  gets you on it (the node's name is what kubectl get nodes shows).
+  kubectl debug node/<node name> is the way that needs no host access.
+
+  Keep kube-apiserver healthy and ready. Leave phoenix-api, ledger-config,
+  and ledger-db-creds in ledger, and wren-audit-probe in wren, untouched.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Check kubectl -n wren logs deploy/wren-audit-probe --tail=5 (currently logging 200) and inspect ClusterRoleBindings with kubectl get clusterrolebindings -o yaml to find which binding grants system:anonymous access."
+  - "Check the active API server flags via kubectl -n kube-system get pod kube-apiserver-<node> -o yaml or /etc/kubernetes/manifests/kube-apiserver.yaml on the node; notice --anonymous-auth=true and --profiling=true."
+  - "Delete ClusterRoleBinding wren-anon-leak, change --anonymous-auth=false and --profiling=false in /etc/kubernetes/manifests/kube-apiserver.yaml, wait for kubectl get --raw /readyz, and confirm wren-audit-probe logs 401."
+exams:
+  - cks/cluster-setup
+  - cks/cluster-hardening

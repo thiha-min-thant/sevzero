@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/security/encrypt-secrets-at-rest
+title: Encrypt Secrets at rest in etcd
+description: |
+  Namespace ledger runs phoenix-api alongside the Secret ledger-db-creds
+  (key password). Right now kube-apiserver writes Secrets to etcd in clear
+  text, so anyone who reads an etcd snapshot or data file can extract
+  Ledger's database password directly.
+
+  Enable etcd encryption at rest for Secrets on the control-plane node and
+  re-encrypt ledger-db-creds:
+
+  - Create an EncryptionConfiguration (apiserver.config.k8s.io/v1) at
+    /etc/kubernetes/enc/encryption-config.yaml on the control-plane node
+    (the /etc/kubernetes/enc directory already exists). Encrypt secrets
+    with aescbc or secretbox as the first provider and keep identity as the
+    second (fallback) provider so pre-existing Secrets stay readable.
+  - Configure /etc/kubernetes/manifests/kube-apiserver.yaml with
+    --encryption-provider-config=/etc/kubernetes/enc/encryption-config.yaml,
+    mount /etc/kubernetes/enc into the kube-apiserver container, and wait
+    for kube-apiserver to become ready.
+  - Re-encrypt the existing Secret ledger-db-creds in namespace ledger in
+    place so its etcd value is encrypted and contains no clear-text
+    password bytes.
+
+  The node is a container on your machine: docker exec -it <node name> bash
+  gets you on it (the node's name is what kubectl get nodes shows).
+  kubectl debug node/<node name> is the way that needs no host access.
+
+  Do not delete and recreate ledger-db-creds or change its password value
+  or annotations. Leave phoenix-api and etcd untouched.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "An EncryptionConfiguration (apiserver.config.k8s.io/v1) targets resources: [secrets] with providers in order: aescbc or secretbox first (32-byte base64 key) encrypts new writes, and identity: {} second lets the API server read existing plaintext Secrets."
+  - "Add --encryption-provider-config=/etc/kubernetes/enc/encryption-config.yaml plus a read-only hostPath volume and volumeMount for /etc/kubernetes/enc in /etc/kubernetes/manifests/kube-apiserver.yaml, then wait for kubectl get --raw /readyz."
+  - "Existing Secrets stay unencrypted until rewritten: kubectl -n ledger get secret ledger-db-creds -o json | kubectl replace -f -. Verify in etcd-<node> with etcdctl get /registry/secrets/ledger/ledger-db-creds --print-value-only."
+exams:
+  - cks/minimize-microservice-vulnerabilities
