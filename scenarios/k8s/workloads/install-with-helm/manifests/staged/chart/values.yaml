@@ -1,0 +1,20 @@
+replicaCount: 1
+
+image:
+  repository: registry.k8s.io/e2e-test-images/agnhost
+  tag: "2.57"
+
+service:
+  type: ClusterIP
+  port: 80
+
+config:
+  logLevel: info
+  environment: staging
+
+serviceAccount:
+  create: false
+  name: ""
+
+legacyHook:
+  enabled: true

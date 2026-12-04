@@ -1,0 +1,43 @@
+spec_version: 1
+id: k8s/workloads/install-with-helm
+title: Install a release with Helm
+description: |
+  The platform team has staged the Helm chart for phoenix-api inside ConfigMap
+  phoenix-helm-chart in namespace wren (Chart.yaml, values.yaml, and five
+  template files stored under keys templates_deployment.yaml,
+  templates_service.yaml, templates_configmap.yaml,
+  templates_serviceaccount.yaml and templates_legacy-job.yaml). Deployment
+  phoenix-web is already running in namespace ledger and polling
+  http://phoenix-release-api.ledger.svc.cluster.local:8080.
+
+  Extract the staged chart (placing each templates_<name>.yaml file under
+  templates/<name>.yaml) and install it with Helm into namespace ledger as
+  release phoenix-release with these value overrides:
+
+  - replicaCount: 2
+  - service.port: 8080
+  - config.logLevel: warn
+  - serviceAccount.create: true
+  - serviceAccount.name: phoenix-release-sa
+  - legacyHook.enabled: false (so no legacy migration Job is created in ledger)
+
+  Confirm that the release deploys Deployment phoenix-release-api (2 ready
+  replicas using ServiceAccount phoenix-release-sa), Service phoenix-release-api
+  on port 8080, ConfigMap phoenix-release-config with LOG_LEVEL=warn, and
+  ServiceAccount phoenix-release-sa, and that phoenix-web receives HTTP 200
+  responses.
+
+  ConfigMap phoenix-helm-chart in wren and Deployment phoenix-web in ledger are
+  not to be changed.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Extract Chart.yaml and values.yaml to a local chart directory and each templates_*.yaml key into its templates/ subdirectory using kubectl -n wren get configmap phoenix-helm-chart -o jsonpath='{.data.<key>}'."
+  - "Inspect values.yaml for the defaults, then run helm install phoenix-release <chart-dir> -n ledger with --set (or -f values.yaml) overriding replicaCount=2, service.port=8080, config.logLevel=warn, serviceAccount.create=true, serviceAccount.name=phoenix-release-sa and legacyHook.enabled=false."
+  - "Verify the deployed release with helm list -n ledger, check kubectl -n ledger get deploy,svc,cm,sa,jobs, and watch kubectl -n ledger logs deploy/phoenix-web --tail=5 for HTTP 200 lines."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - ckad/application-deployment
