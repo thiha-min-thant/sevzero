@@ -17,9 +17,11 @@ func newStopCmd(a *app) *cobra.Command {
 		all       bool
 	)
 	cmd := &cobra.Command{
-		Use:   "stop [scenario]",
-		Short: "Tear a session down",
-		Args:  cobra.MaximumNArgs(1),
+		Use:               "stop [scenario]",
+		Short:             "Tear a session down",
+		GroupID:           groupLab,
+		ValidArgsFunction: a.completeActiveScenarios,
+		Args:              cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := signalContext()
 			defer cancel()
@@ -56,6 +58,7 @@ func newStopCmd(a *app) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")
+	_ = cmd.RegisterFlagCompletionFunc("session", a.completeSessions)
 	cmd.Flags().BoolVar(&all, "all", false, "stop every active session")
 	return cmd
 }

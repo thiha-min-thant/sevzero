@@ -1,5 +1,9 @@
 # sevzero
 
+[![CI](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml/badge.svg)](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Go 1.27+](https://img.shields.io/badge/Go-1.27+-00ADD8.svg)](go.mod)
+
 Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`stress-ng`, `toxiproxy`, `libfaketime`, `libfiu`, Chaos Mesh, chaoskube) and build tasks in hardened Docker containers or throwaway [kind](https://kind.sigs.k8s.io/) clusters. Each session provides a shell, a timer, and a behavior-based grader, and never touches `~/.kube/config`.
 
 - **123 scenarios** across 25 topics (`51` `fix`, `67` `task`, `5` `ctf`) — see [docs/scenarios.md](docs/scenarios.md)
@@ -16,7 +20,7 @@ cd sevzero
 make build        # -> ./bin/sev
 ```
 
-Or install via `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest` and run from a checkout (or pass `--scenarios` / `--quizzes`).
+Or download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases) or install with `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`, then run from a checkout (or pass `--scenarios` / `--quizzes`). Run `./bin/sev doctor` to check local prerequisites.
 
 Start a scenario or exam workflow:
 
@@ -77,6 +81,8 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 | `sev mock [<exam>] [--minutes N] [--questions N] [--short] [--end]` | Start or inspect a timed mock sitting. |
 | `sev mock next [--stop-previous] [--no-shell]` | Stop a passed mock session and start the next unpassed scenario. |
 | `sev validate <scenario> \| --all \| --since <rev> [--list]` | Verify start -> fail -> solution -> pass -> stop. |
+| `sev doctor` | Check local prerequisites (scenarios, quizzes, Docker, kind, kubectl, host tools). |
+| `sev version` | Print the `sev` version and Go runtime info. |
 
 Scenarios accept a full ID (`k8s/config/missing-key`), `topic/name`, or an unambiguous short name (`missing-key`). Use `--session` when running multiple sessions. State and logs live in `~/.sevzero` (override with `--home` or `SEV_HOME`).
 

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -32,6 +33,7 @@ type app struct {
 	// Optional overrides for deterministic unit tests; nil in production.
 	clock          func() time.Time
 	runtimeFactory func(ctx context.Context, track string) (runtime.Runtime, func(), error)
+	doctorProbe    *doctorProber
 }
 
 func newApp(opts *options) *app {
@@ -54,7 +56,44 @@ func (a *app) store() *session.Store {
 	return session.NewStore(a.opts.home)
 }
 
+func (a *app) requireScenariosDir() error {
+	info, err := os.Stat(a.opts.scenariosDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("scenarios directory %q not found; run sev from a sevzero checkout or set --scenarios / SEV_SCENARIOS", a.opts.scenariosDir)
+		}
+		return fmt.Errorf("scenarios directory %q: %w", a.opts.scenariosDir, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("scenarios path %q is not a directory; set --scenarios or SEV_SCENARIOS to a sevzero scenarios directory", a.opts.scenariosDir)
+	}
+	return nil
+}
+
+func (a *app) requireQuizzesDir() error {
+	info, err := os.Stat(a.opts.quizzesDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("quizzes directory %q not found; run sev from a sevzero checkout or set --quizzes / SEV_QUIZZES", a.opts.quizzesDir)
+		}
+		return fmt.Errorf("quizzes directory %q: %w", a.opts.quizzesDir, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("quizzes path %q is not a directory; set --quizzes or SEV_QUIZZES to a sevzero quizzes directory", a.opts.quizzesDir)
+	}
+	return nil
+}
+
 func (a *app) findScenario(ref string) (*scenario.Spec, error) {
+	trimmed := strings.TrimSpace(strings.TrimSuffix(ref, "/"))
+	if trimmed != "" {
+		if info, err := os.Stat(filepath.Join(trimmed, scenario.FileSpec)); err == nil && !info.IsDir() {
+			return scenario.Find(a.opts.scenariosDir, ref)
+		}
+	}
+	if err := a.requireScenariosDir(); err != nil {
+		return nil, err
+	}
 	return scenario.Find(a.opts.scenariosDir, ref)
 }
 

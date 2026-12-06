@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a bug in sev, a scenario, a quiz question, or a check that accepts an insecure shortcut
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Area
+      options:
+        - sev CLI / runtime bug
+        - Scenario bug (setup, brief, or check)
+        - Scenario check accepts an insecure or destructive shortcut
+        - Quiz question error
+        - Documentation / tooling
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened and what did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Commands run, scenario ID (if applicable), and for shortcut bugs the exact fix you applied and `sev check` output.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, architecture, Docker version, kind version, and kubectl version (if applicable).
+      placeholder: |
+        OS: macOS 15.x / Ubuntu 24.04 (arm64 / amd64)
+        Docker:
+        kind:
+        kubectl:
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: sev version and sev doctor output
+      description: Paste the output of `sev version` and `sev doctor`.
+      render: shell
+    validations:
+      required: false

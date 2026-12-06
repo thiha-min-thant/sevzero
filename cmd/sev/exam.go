@@ -16,8 +16,10 @@ import (
 
 func newExamCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "exam [kcna|kcsa|cka|ckad|cks|ckne]",
-		Short: "Show the practice material and your scorecard for a Kubestronaut exam",
+		Use:               "exam [kcna|kcsa|cka|ckad|cks|ckne]",
+		Short:             "Show the practice material and your scorecard for a Kubestronaut exam",
+		GroupID:           groupExams,
+		ValidArgsFunction: a.completeExams,
 		Long: `exam without an argument lists the six Kubestronaut exams with how much of
 each curriculum this repository can rehearse. With an exam it prints the
 scorecard: every curriculum domain with its weight, the scenarios and
@@ -33,6 +35,36 @@ on what this repository holds, which is not the whole curriculum
 not a prediction of the exam result.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				if err := a.requireScenariosDir(); err != nil {
+					return err
+				}
+				if err := a.requireQuizzesDir(); err != nil {
+					return err
+				}
+				specs, err := scenario.Discover(a.opts.scenariosDir)
+				if err != nil {
+					fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
+				}
+				records, err := a.store().Records()
+				if err != nil {
+					return err
+				}
+				return a.printExams(specs, records)
+			}
+			e, ok := exam.Lookup(args[0])
+			if !ok {
+				return fmt.Errorf("unknown exam %q (known: %s)", args[0], strings.Join(exam.IDs(), ", "))
+			}
+			if e.Format == exam.FormatMultipleChoice {
+				if err := a.requireQuizzesDir(); err != nil {
+					return err
+				}
+			} else {
+				if err := a.requireScenariosDir(); err != nil {
+					return err
+				}
+			}
 			specs, err := scenario.Discover(a.opts.scenariosDir)
 			if err != nil {
 				fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
@@ -40,13 +72,6 @@ not a prediction of the exam result.`,
 			records, err := a.store().Records()
 			if err != nil {
 				return err
-			}
-			if len(args) == 0 {
-				return a.printExams(specs, records)
-			}
-			e, ok := exam.Lookup(args[0])
-			if !ok {
-				return fmt.Errorf("unknown exam %q (known: %s)", args[0], strings.Join(exam.IDs(), ", "))
 			}
 			bank, err := quiz.LoadExam(a.opts.quizzesDir, e.ID)
 			if err != nil {

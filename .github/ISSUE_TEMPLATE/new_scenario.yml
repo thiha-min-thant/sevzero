@@ -1,0 +1,55 @@
+name: New scenario proposal
+description: Propose a new original Linux or Kubernetes scenario
+labels: ["scenario"]
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Track
+      options:
+        - linux
+        - k8s
+    validations:
+      required: true
+
+  - type: input
+    id: domain
+    attributes:
+      label: Failure domain
+      description: Topic directory where the scenario belongs (e.g. networking, workloads, rbac, load, time, io, storage).
+      placeholder: networking
+    validations:
+      required: true
+
+  - type: input
+    id: exam
+    attributes:
+      label: Exam domain (optional)
+      description: Kubestronaut exam competency if this scenario maps to one (e.g. cka/troubleshooting, cks/system-hardening).
+      placeholder: cka/troubleshooting
+    validations:
+      required: false
+
+  - type: textarea
+    id: incident
+    attributes:
+      label: Incident summary
+      description: Describe the symptom, constraints, and fictional context (Ledger / phoenix-* / wren-*). Note whether it is a fix, task, or ctf scenario and whether it uses a chaos tool.
+    validations:
+      required: true
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: Expected reviewer-grade fix and rejected shortcuts
+      description: What does a clean fix look like, and what are at least two shortcuts `check.sh` must reject?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: originality
+    attributes:
+      label: Originality
+      options:
+        - label: This proposal is original work and not copied or paraphrased from existing training sites, courses, or books.
+          required: true

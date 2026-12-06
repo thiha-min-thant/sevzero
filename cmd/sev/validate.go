@@ -18,8 +18,10 @@ func newValidateCmd(a *app) *cobra.Command {
 		list  bool
 	)
 	cmd := &cobra.Command{
-		Use:   "validate <scenario> | --all | --since <revision>",
-		Short: "Prove a scenario works: start, check fails, solution, check passes, stop",
+		Use:               "validate <scenario> | --all | --since <revision>",
+		Short:             "Prove a scenario works: start, check fails, solution, check passes, stop",
+		GroupID:           groupTools,
+		ValidArgsFunction: a.completeScenarios,
 		Long: `validate runs the loop every scenario must survive. It exits 1 when any
 step deviates (check.sh passing too early, solution.sh failing, check.sh
 not passing afterwards, teardown failing) and 2 when validation could not
@@ -44,6 +46,9 @@ one id per line, and stops; CI deals that list over its runners.`,
 			failed := 0
 			switch {
 			case since != "" && !all && len(args) == 0:
+				if err := a.requireScenariosDir(); err != nil {
+					return err
+				}
 				found, err := scenario.Discover(a.opts.scenariosDir)
 				if err != nil {
 					fmt.Fprintf(a.err, "some scenarios failed to load:\n%v\n", err)
@@ -54,6 +59,9 @@ one id per line, and stops; CI deals that list over its runners.`,
 					return err
 				}
 			case all && since == "" && len(args) == 0:
+				if err := a.requireScenariosDir(); err != nil {
+					return err
+				}
 				found, err := scenario.Discover(a.opts.scenariosDir)
 				if err != nil {
 					fmt.Fprintf(a.err, "some scenarios failed to load:\n%v\n", err)

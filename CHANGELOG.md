@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `sev` CLI for running local Linux (Docker) and Kubernetes (kind) chaos engineering and incident-response labs, with hardened Linux container defaults (`internal/policy`), per-session kubeconfigs, transcripts, progressive hints, and reviewer-grade grading (`check.sh`).
+- 123 original scenarios across Linux and Kubernetes tracks (`fix`, `task`, and `ctf` formats), including real chaos-tool faults (`stress-ng`, `toxiproxy`, `libfaketime`, `libfiu`, Chaos Mesh, `chaoskube`) and shared cluster add-ons (Gateway API, Cilium).
+- 360 original multiple-choice quiz questions across KCNA and KCSA banks (`sev quiz`).
+- Curriculum mapping and practice readiness tracking (`sev exam`) for all 6 Kubestronaut exams (KCNA, KCSA, CKA, CKAD, CKS, CKNE).
+- Timed mock exam sittings (`sev mock`), including `--short` playlists and `sev mock next` progression.
+- Node-level Kubernetes troubleshooting via `sev shell --node <node>` (restricted to the active session's kind nodes).
+- Local environment diagnostics via `sev doctor` (Docker, kind, kubectl, and platform checks).
+- Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).

@@ -14,9 +14,11 @@ func newHintCmd(a *app) *cobra.Command {
 		all       bool
 	)
 	cmd := &cobra.Command{
-		Use:   "hint [scenario]",
-		Short: "Reveal the next hint",
-		Args:  cobra.MaximumNArgs(1),
+		Use:               "hint [scenario]",
+		Short:             "Reveal the next hint",
+		GroupID:           groupLab,
+		ValidArgsFunction: a.completeActiveScenarios,
+		Args:              cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sess, err := a.resolveSession(sessionID, args)
 			if err != nil {
@@ -48,6 +50,7 @@ func newHintCmd(a *app) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")
+	_ = cmd.RegisterFlagCompletionFunc("session", a.completeSessions)
 	cmd.Flags().BoolVar(&all, "all", false, "show every hint")
 	return cmd
 }

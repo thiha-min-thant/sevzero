@@ -97,6 +97,7 @@ Never trust trainee-writable state alone: pair readable `/proc/<pid>/environ` no
 | `k8s/networking/latency-left-behind` | Chaos Mesh `NetworkChaos` | intermediate, 25m | 2s `phoenix-web` -> `phoenix-api` calls from a `NetworkChaos` without duration. | Pausing experiment, deleting `gameday` namespace, uninstalling Chaos Mesh, restarting/editing Deployments or Service, leaving `tc` rules in `podnetworkchaos`. |
 | `k8s/workloads/scheduled-pod-kill` | Chaos Mesh `Schedule` | intermediate, 25m | `phoenix-api` pods killed every 30s by a cross-namespace `Schedule` creating `PodChaos`. | Pausing schedule, deleting only latest child, scaling/editing Deployment, uninstalling Chaos Mesh. |
 | `k8s/rbac/wrong-target` | `chaoskube` | intermediate, 25m | `chaoskube` (`--labels=tier=backend`, no namespace scope, cluster-wide RBAC) deletes `phoenix-api` alongside `gameday` canary. | Relabelling `phoenix-api`, deleting/dry-running/silencing `chaoskube`, keeping cluster-wide delete permission, scoping RBAC without `--client-namespace-scope`. |
+| `k8s/resources/oom-every-minute` | Chaos Mesh `StressChaos` + `Schedule` | intermediate, 25m | `phoenix-api` OOMKilled every minute by a cross-namespace `Schedule` spawning memory `StressChaos`. | Pausing schedule, deleting only latest child, raising memory limit, editing/scaling/relabelling Deployments, uninstalling Chaos Mesh. |
 
 ## Coverage by failure domain
 
@@ -116,13 +117,13 @@ Never trust trainee-writable state alone: pair readable `/proc/<pid>/environ` no
 
 ## Operational notes
 
-- **CI sharding and affected runs:** `sev validate` runs serially per runner (four linux chaos scenarios add <3m; chaoskube ~3m; each Chaos Mesh scenario ~3m due to cold-pulling the 196 MB daemon image and 45s stability windows). CI splits tracks across runners, sharding k8s at eight scenarios per runner (`linux`, `k8s 1/3`, ...), and runs `sev validate --since` (`internal/scenario/affected`) on PRs—validating everything only when Go code, `go.mod`, or workflows change, or on manual dispatch.
+- **CI sharding and affected runs:** `sev validate` runs serially per runner (four linux chaos scenarios add <3m; chaoskube ~3m; each Chaos Mesh scenario ~3m due to cold-pulling the 196 MB daemon image and 45s stability windows). CI splits tracks across runners, sharding k8s at eight scenarios per runner (`linux`, `k8s 1/N`, ...), and runs `sev validate --since` (`internal/scenario/affected`) on PRs—validating everything only when Go code, `go.mod`, or workflows change, or on manual dispatch.
 - **Timeout output follow-up:** `kind.go`'s `Exec` currently discards buffered output on timeout; returning it alongside the timeout error is a separate follow-up.
 
 ## Phase 2
 
 - Add a `chaos:` block in `scenario.yaml` (validated against the matrix, shown in `sev start`, filterable in `sev list`).
-- Move third-party manifests to `scenarios/k8s/_vendor/` with a CI lint that re-renders Helm charts and diffs against committed copies.
+- Consolidate per-scenario Chaos Mesh manifests into `scenarios/k8s/_addons/` with a CI render check matching Cilium's.
 - Digest-pin `debian:13-slim` across all scenarios and record the package versions fingerprints depend on.
 - Print a post-check debrief naming the tool and the fingerprint the trainee could have used.
 - Add `IOChaos`/`HTTPChaos` (mutating webhook + `chaos-mesh.org/inject=enabled`), `DNSChaos`, and the LitmusChaos operator.
