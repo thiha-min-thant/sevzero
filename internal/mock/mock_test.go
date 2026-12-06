@@ -1,8 +1,12 @@
 package mock
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -302,5 +306,248 @@ func TestRepositorySittings(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestDrawShortPrefersShortScenariosAndPreservesWeights(t *testing.T) {
+	e := threeDomains()
+	var candidates []Candidate
+	for _, d := range []string{"a", "b", "c"} {
+		// Mix of short (10m) and long (25m) scenarios in every domain.
+		candidates = append(candidates, many(d+"-short", 10, 10*time.Minute)...)
+		for i := len(candidates) - 10; i < len(candidates); i++ {
+			candidates[i].Domains = []string{d}
+		}
+		candidates = append(candidates, many(d+"-long", 10, 25*time.Minute)...)
+		for i := len(candidates) - 10; i < len(candidates); i++ {
+			candidates[i].Domains = []string{d}
+		}
+	}
+
+	items, without := DrawWithOptions(e, candidates, 100*time.Minute, rand.New(rand.NewSource(7)), DrawOptions{Short: true})
+	if len(without) != 0 {
+		t.Fatalf("without = %v, want none", without)
+	}
+	counts, sum := perDomain(items)
+	if sum != 90*time.Minute || counts["a"] != 4 || counts["b"] != 3 || counts["c"] != 2 {
+		t.Fatalf("short draw got %v for %s, want a:4 b:3 c:2 for 1h30m", counts, sum)
+	}
+	for _, it := range items {
+		if time.Duration(it.Limit) > ShortLimit {
+			t.Errorf("drew long scenario %s (%s) when short scenarios were available", it.Scenario, time.Duration(it.Limit))
+		}
+	}
+
+	// Same seed produces the exact same short playlist.
+	again, _ := DrawWithOptions(e, candidates, 100*time.Minute, rand.New(rand.NewSource(7)), DrawOptions{Short: true})
+	if fmt.Sprint(items) != fmt.Sprint(again) {
+		t.Fatalf("short draw was not deterministic:\n%v\n%v", items, again)
+	}
+}
+
+func TestDrawShortFallsBackToLongOnlyWhenDomainLacksShort(t *testing.T) {
+	e := threeDomains()
+	// Domain a has only 20m scenarios; b has one 10m and several 20m; c has plenty of 10m and 25m.
+	var candidates []Candidate
+	candidates = append(candidates, many("a", 5, 20*time.Minute)...)
+	candidates = append(candidates, Candidate{ID: "b/short-0", Domains: []string{"b"}, Limit: 10 * time.Minute})
+	candidates = append(candidates, many("b", 5, 20*time.Minute)...)
+	candidates = append(candidates, many("c", 5, 10*time.Minute)...)
+	for i := 0; i < 5; i++ {
+		candidates = append(candidates, Candidate{ID: fmt.Sprintf("c/long-%d", i), Domains: []string{"c"}, Limit: 25 * time.Minute})
+	}
+
+	items, without := DrawWithOptions(e, candidates, 100*time.Minute, rand.New(rand.NewSource(3)), DrawOptions{Short: true})
+	if len(without) != 0 {
+		t.Fatalf("without = %v, want none", without)
+	}
+	counts, sum := perDomain(items)
+	if counts["a"] == 0 {
+		t.Fatalf("domain a got 0 items; expected fallback to long scenarios: %v", items)
+	}
+	if sum > 90*time.Minute {
+		t.Fatalf("total %s exceeds working share 1h30m", sum)
+	}
+	// b must pick its lone short scenario before falling back to a 20m scenario.
+	sawBShort := false
+	for _, it := range items {
+		if it.Domain == "b" && it.Scenario == "b/short-0" {
+			sawBShort = true
+		}
+		if it.Domain == "c" && time.Duration(it.Limit) > ShortLimit {
+			t.Errorf("domain c drew long scenario %s despite having plenty of short ones", it.Scenario)
+		}
+	}
+	if !sawBShort {
+		t.Errorf("domain b did not draw its short scenario before falling back: %v", items)
+	}
+}
+
+func TestRepositorySittingsShort(t *testing.T) {
+	specs, err := scenario.Discover("../../scenarios")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range exam.All() {
+		if e.Format != exam.FormatHandsOn {
+			continue
+		}
+		length := time.Duration(e.Minutes) * time.Minute
+		candidates := Candidates(e, specs)
+		items, _ := DrawWithOptions(e, candidates, length, rand.New(rand.NewSource(1)), DrawOptions{Short: true})
+		if len(items) < 3 {
+			t.Errorf("%s (--short): drew only %d scenarios", e.ID, len(items))
+		}
+		var sum time.Duration
+		for _, it := range items {
+			sum += time.Duration(it.Limit)
+		}
+		if limit := time.Duration(float64(length) * WorkShare); sum > limit {
+			t.Errorf("%s (--short): playlist takes %s, more than %s", e.ID, sum, limit)
+		}
+	}
+}
+
+func TestSittingStartupCreditAndRemaining(t *testing.T) {
+	start := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	deadline := start.Add(60 * time.Minute)
+	s := &Sitting{
+		Exam:     "cka",
+		Started:  start,
+		Deadline: deadline,
+		Items: []Item{
+			{Scenario: "k8s/a", Domain: "storage", Limit: session.Duration(10 * time.Minute)},
+			{Scenario: "k8s/b", Domain: "storage", Limit: session.Duration(10 * time.Minute)},
+		},
+	}
+
+	if !s.Contains("k8s/a") || s.Contains("k8s/z") {
+		t.Fatalf("Contains returned unexpected results")
+	}
+	if s.EndsAt() != deadline || s.End() != deadline {
+		t.Fatalf("without credit: EndsAt=%v End=%v, want %v", s.EndsAt(), s.End(), deadline)
+	}
+	if got := s.Remaining(start.Add(10 * time.Minute)); got != 50*time.Minute {
+		t.Fatalf("Remaining = %s, want 50m", got)
+	}
+
+	// Non-positive credits are ignored.
+	s.CreditStartup(0)
+	s.CreditStartup(-5 * time.Second)
+	if s.StartupCredit != 0 {
+		t.Fatalf("StartupCredit = %s after non-positive credits, want 0", time.Duration(s.StartupCredit))
+	}
+
+	// Accumulate startup credit across two scenarios.
+	s.CreditStartup(45 * time.Second)
+	s.CreditStartup(90 * time.Second)
+	wantCredit := 2*time.Minute + 15*time.Second
+	if time.Duration(s.StartupCredit) != wantCredit {
+		t.Fatalf("StartupCredit = %s, want %s", time.Duration(s.StartupCredit), wantCredit)
+	}
+	wantEndsAt := deadline.Add(wantCredit)
+	if s.EndsAt() != wantEndsAt || s.End() != wantEndsAt {
+		t.Fatalf("with credit: EndsAt=%v End=%v, want %v", s.EndsAt(), s.End(), wantEndsAt)
+	}
+	// After original deadline, still running because of startup credit.
+	checkTime := deadline.Add(time.Minute)
+	if !s.Running(checkTime) {
+		t.Fatalf("expected sitting to still be running at %v with startup credit", checkTime)
+	}
+	if got := s.Remaining(checkTime); got != time.Minute+15*time.Second {
+		t.Fatalf("Remaining = %s, want 1m15s", got)
+	}
+	if got := s.Remaining(wantEndsAt.Add(time.Second)); got != 0 {
+		t.Fatalf("Remaining after end = %s, want 0", got)
+	}
+
+	// Grade accepts a pass that lands inside the startup-credited window,
+	// and rejects one after the effective deadline.
+	records := []session.Record{
+		{At: start.Add(50 * time.Minute), Event: "start", SessionID: "a-1", ScenarioID: "k8s/a"},
+		{At: deadline.Add(time.Minute), Event: "check", SessionID: "a-1", ScenarioID: "k8s/a", Passed: yes()},
+		{At: start.Add(55 * time.Minute), Event: "start", SessionID: "b-1", ScenarioID: "k8s/b"},
+		{At: wantEndsAt.Add(time.Second), Event: "check", SessionID: "b-1", ScenarioID: "k8s/b", Passed: yes()},
+	}
+	res := s.Grade(records)
+	if !res.Outcomes[0].Passed || res.Outcomes[1].Passed {
+		t.Fatalf("Grade outcomes = %+v, want k8s/a passed and k8s/b not passed", res.Outcomes)
+	}
+
+	// Early manual close still overrides effective deadline.
+	closed := start.Add(30 * time.Minute)
+	s.Ended = &closed
+	if s.End() != closed || s.Running(start.Add(31*time.Minute)) {
+		t.Fatalf("manual close should cap End() even with StartupCredit")
+	}
+}
+
+func TestStartupCreditJSONCompatibility(t *testing.T) {
+	root := t.TempDir()
+	// Legacy mock.json without startup_credit field loads cleanly.
+	legacy := `{
+  "exam": "cka",
+  "seed": 1,
+  "started": "2026-12-01T09:00:00Z",
+  "deadline": "2026-12-01T11:00:00Z",
+  "items": [{"scenario": "k8s/a", "domain": "storage", "limit": "10m0s"}]
+}`
+	if err := os.WriteFile(filepath.Join(root, "mock.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(root)
+	if err != nil {
+		t.Fatalf("Load legacy mock.json: %v", err)
+	}
+	if loaded.StartupCredit != 0 || loaded.EndsAt() != loaded.Deadline {
+		t.Fatalf("legacy sitting got StartupCredit=%v EndsAt=%v", loaded.StartupCredit, loaded.EndsAt())
+	}
+
+	// Saving with zero StartupCredit omits the field.
+	if err := Save(root, loaded); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "mock.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "startup_credit") {
+		t.Fatalf("expected startup_credit to be omitted when zero, got:\n%s", raw)
+	}
+
+	// Saving with non-zero StartupCredit round-trips cleanly.
+	loaded.CreditStartup(2*time.Minute + 15*time.Second)
+	if err := Save(root, loaded); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Duration(reloaded.StartupCredit) != 2*time.Minute+15*time.Second {
+		t.Fatalf("reloaded StartupCredit = %s, want 2m15s", time.Duration(reloaded.StartupCredit))
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestResultNextUnpassed(t *testing.T) {
+	res := Result{
+		Outcomes: []Outcome{
+			{Item: Item{Scenario: "k8s/1"}, Passed: true},
+			{Item: Item{Scenario: "k8s/2"}, Passed: false, Hinted: true, Tried: true},
+			{Item: Item{Scenario: "k8s/3"}, Passed: false},
+		},
+	}
+	next := res.NextUnpassed()
+	if next == nil || next.Scenario != "k8s/2" {
+		t.Fatalf("NextUnpassed = %v, want k8s/2", next)
+	}
+	res.Outcomes[1].Passed = true
+	res.Outcomes[2].Passed = true
+	if got := res.NextUnpassed(); got != nil {
+		t.Fatalf("NextUnpassed when all passed = %v, want nil", got)
 	}
 }

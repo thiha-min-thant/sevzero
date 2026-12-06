@@ -56,9 +56,12 @@ built.
    remainders; sixty questions, or the whole bank while it is smaller),
    under one clock, and marks nothing until the paper is handed in. For a
    hands-on exam it draws scenarios, always for the domain furthest behind
-   its share, until their time limits fill nine tenths of the sitting; the
-   tenth left over is for clusters starting, which the exam does not make
-   you wait for. A scenario counts when its check passed before the clock
+   its share, until their time limits fill nine tenths of the sitting (`--short`
+   prefers `<= 15m` scenarios while preserving domain weights, falling back to
+   longer items only when a domain lacks fitting short candidates). Startup
+   time during `sev start` and `sev mock next` is credited back to the sitting
+   clock so cluster provisioning does not eat exam time, and `sev mock next`
+   steps directly to the next unpassed scenario. A scenario counts when its check passed before the clock
    ran out, in a session started during the sitting, with no hint. The
    score is the passed share of the playlist by time limit. It is printed
    next to the pass mark from the Linux Foundation's FAQ (75%, 66%, 66%,
@@ -130,7 +133,7 @@ need something the k8s runtime does not offer yet; see the last section.
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
-| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools), `control-plane/restore-etcd-snapshot` (restoring a deleted Secret from `/var/lib/etcd/ledger-backup.db` via `etcdutl` into a new data directory and updating `etcd.yaml`) | kubeadm installs and upgrades, an HA control plane *(runtime: node shell)* |
+| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance` (a node taken out of service past a disruption budget), `control-plane/snapshot-of-etcd` (a snapshot with etcd's own tools), `control-plane/restore-etcd-snapshot` (restoring a deleted Secret from `/var/lib/etcd/ledger-backup.db` via `etcdutl` into a new data directory and updating `etcd.yaml`), `control-plane/ha-control-plane` (repairing a degraded `kube-controller-manager` static pod on `control-plane3` in a three-node HA control plane via `sev shell --node`) | kubeadm installs and upgrades *(runtime: VM)* |
 | Helm and Kustomize | `workloads/install-with-helm` (installing a staged Helm chart with custom value overrides and verified release ownership), `workloads/kustomize-prod-overlay` (building a Kustomize production overlay with `namePrefix`, labels, memory patch and hashed `configMapGenerator`) | |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report` (a custom resource, from what the API says of its definition), `extensions/never-scheduled` (an operator that is refused the status subresource of its own kind), `extensions/install-the-operator` (an operator installed and configured from its staged manifests, reconciling a custom resource) | |
 | **Workloads and Scheduling (15%)** | | |
@@ -150,7 +153,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | **Troubleshooting (30%)** | | |
 | Services and networking | `networking/latency-left-behind`, `networking/one-in-three`, `probes/healthy-but-not-ready`, `networking/packet-path-debug` (tracing and removing a stray node `iptables` `FORWARD` rule via `kubectl debug node`) | |
 | Application failures, output streams | `resources/oom-every-minute`, `workloads/scheduled-pod-kill`, `config/missing-key`, `workloads/stuck-rollout`, `workloads/debug-a-pod` (inspecting a shellless running container in place with `kubectl debug`) | |
-| Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest), `control-plane/restore-etcd-snapshot` (restoring etcd from `/var/lib/etcd/ledger-backup.db` via `etcdutl` and recovering `kube-apiserver` without recreating deleted objects by hand) | a broken kubelet *(runtime: node shell)* |
+| Clusters, nodes and cluster components | `control-plane/pending-forever` (the scheduler's static pod manifest), `control-plane/restore-etcd-snapshot` (restoring etcd from `/var/lib/etcd/ledger-backup.db` via `etcdutl` and recovering `kube-apiserver` without recreating deleted objects by hand), `control-plane/broken-kubelet` (repairing a broken kubelet systemd drop-in on a NotReady worker node via `sev shell --node`) | |
 | Resource usage | `observability/top-memory-consumer` (identifying a runaway memory consumer among four identical cache Deployments via `kubectl top` and stopping only it), `resources/hpa-not-scaling` (correlating `kubectl top` CPU usage with HPA conditions and events) | |
 
 ### CKAD
@@ -230,38 +233,42 @@ In the order they unblock the most curriculum weight:
 
 1. **More build tasks.** The `task` type exists and sixty-seven scenarios
    use it. Every competency in the tables above that can run on the current
-   kind runtime now has coverage (CKAD now has zero open items across all five
-   domains); the remaining "Open" items need a node-shell / VM runtime. The
+   kind runtime now has coverage (CKAD and CKNE have zero open items across
+   all domains); the remaining "Open" items need a full Linux VM runtime
+   (AppArmor and `kubeadm` installs/upgrades). The
    longer-term target remains two exercises per competency, one repair and one
    build, so that each is rehearsed from both directions.
-2. **A node shell / VM runtime** for the k8s track: a kubelet that will
-   not start, kubeadm installs and upgrades, and an HA control plane. Two CKS topics are intentionally out of
-   scope for the kind runtime and require a full Linux VM runtime instead:
+2. **A node shell (shipped) and a full Linux VM runtime (open).**
+   `sev shell --node <node>` now attaches directly to a session's kind node
+   container (strictly scoped to `kind get nodes --name $SEV_CLUSTER`, with
+   transcript recording), unblocking both `control-plane/broken-kubelet` (a
+   stopped kubelet on a NotReady worker node) and
+   `control-plane/ha-control-plane` (a three-node HA control plane). Two
+   topics remain intentionally out of scope for the kind runtime and require a
+   full Linux VM runtime instead:
    **AppArmor** (`kindest/node:v1.37.0` does not mount `securityfs` or
    ship `apparmor_parser`, its kubelet rejects
    `securityContext.appArmorProfile` with `Cannot enforce AppArmor:
    AppArmor is not enabled on the host`, and macOS Docker Desktop's
-   LinuxKit VM lacks AppArmor LSM) and **kubeadm cluster version
-   upgrades** (which require stopping the node kubelet and replacing host
-   node binaries outside `sev`'s pinned single-image kind design). More than one node needs nothing new: a `cluster.yaml`
+   LinuxKit VM lacks AppArmor LSM) and **kubeadm installs and cluster version
+   upgrades** (which require replacing host node binaries and running full
+   `kubeadm` lifecycle workflows outside `sev`'s pinned single-image kind
+   design). More than one node needs nothing new: a `cluster.yaml`
    may list workers (`workloads/agent-on-every-node` runs on a control
-   plane and two of them); the `scheduling` topic,
+   plane and two of them) or multiple control-plane nodes
+   (`control-plane/ha-control-plane`); the `scheduling` topic,
    `networking/stay-on-the-node`, `networking/preserve-client-ip`,
    `networking/pod-cidr-split`, `networking/egress-gateway`,
    `networking/expose-with-ip-pool`,
    `networking/wireguard-between-nodes` and
    `security/sandboxed-runtime-class` are built on that. What needs the node's files
-   or netfilter tables while its kubelet stays running can be done today: the scripts reach
-   the node through a pod that names its node itself and mounts the
+   or netfilter tables while its kubelet stays running can also be reached
+   through a pod that names its node itself and mounts the
    directory (`control-plane/pending-forever`,
    `control-plane/restore-etcd-snapshot`,
    `security/encrypt-secrets-at-rest`, `security/apiserver-audit-log` and
    `security/cis-apiserver-hardening` edit static pod manifests and
-   control-plane configs that way; `networking/packet-path-debug` inspects node `iptables` through `kubectl debug node`), and the trainee through `docker exec` or `kubectl debug
-   node`. What stops the kubelet cannot: nothing reaches the node through
-   the API then, and the scripts have kubectl only.
-   `cluster.yaml` is already a kind configuration; `sev shell --node`
-   and the security position on it are the work.
+   control-plane configs that way; `networking/packet-path-debug` inspects node `iptables` through `kubectl debug node`).
 3. **More vendored add-ons.** The first one is in:
    `scenarios/k8s/_addons/gateway-api` holds Gateway API v1.7.0 and NGINX
    Gateway Fabric v2.9.1 once, and the `gateway` scenarios plus
@@ -298,8 +305,10 @@ In the order they unblock the most curriculum weight:
    KCSA). The real exams draw from a larger pool, so deeper coverage per
    domain remains open; every new question is still checked against the
    page it cites.
-5. **Mock sittings closer to the exam.** `sev mock` exists. A hands-on
-   sitting holds about six scenarios where the exam sets fifteen to
-   twenty shorter tasks, each in a cluster that is already running: more
-   short tasks, and several tasks sharing one cluster, would close that
-   distance.
+5. **Mock sittings closer to the exam.** `sev mock --short` now prefers
+   `<= 15m` scenarios while preserving domain weights, `sev mock next` steps
+   directly from one passed scenario to the next unpassed item, and cluster
+   provisioning time during `sev start` / `sev mock next` is automatically
+   credited back to the sitting clock. Sharing one pre-warmed cluster across
+   several tasks remains open to further eliminate cluster startup waits
+   between questions.

@@ -72,7 +72,11 @@ scenario.
 1. `sev start <scenario>` prints the brief, the security baseline and any
    declared privileges, provisions the environment, runs `setup.sh`, then
    opens a shell (`--no-shell` skips the shell).
-2. `sev shell` re-attaches. `sev hint` reveals the next hint.
+2. `sev shell` re-attaches. On Kubernetes sessions, `sev shell --node <node>`
+   attaches directly to a node container of the session's kind cluster (by
+   exact container name or role suffix such as `worker` or `control-plane3`)
+   so node-level faults such as a stopped kubelet or broken static pod can be
+   diagnosed and repaired. `sev hint` reveals the next hint.
 3. `sev check` runs `check.sh` and reports pass or fail. It can be run as
    often as you like. In a `ctf` scenario the flag goes on the command
    line: `sev check --flag sev{...}` (see Flags).
@@ -198,6 +202,7 @@ they keep running.
 | `SEV_NONCE` | all scripts | Random hex generated per session and stored only on the host. `setup.sh` can plant it in the environment and `check.sh` can look for it, which lets checks detect deleted or recreated state without trusting anything the user can edit. |
 | `SEV_FLAG` | `check.sh` of a `ctf` scenario | The flag submitted with `sev check --flag`, trimmed; empty when none was submitted. Never set for a `fix` scenario. |
 | `SEV_SCENARIO_DIR` | k8s scripts | Absolute path of the scenario folder on the host. |
+| `SEV_CLUSTER` | k8s scripts and shell | The session's kind cluster name (e.g. `sev-broken-kubelet-3f9a1c2d`). Node containers are named `<SEV_CLUSTER>-control-plane`, `<SEV_CLUSTER>-worker`, etc. |
 | `KUBECONFIG` | k8s scripts and shell | The session's own kubeconfig. `sev` never reads or writes `~/.kube/config`. |
 
 ### Exit codes and output

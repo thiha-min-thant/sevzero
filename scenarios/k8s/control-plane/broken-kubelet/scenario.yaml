@@ -1,0 +1,27 @@
+spec_version: 1
+id: k8s/control-plane/broken-kubelet
+title: Worker node went NotReady
+description: |
+  The worker node in this cluster stopped reporting heartbeats and is now
+  NotReady. Deployment phoenix-api in namespace ledger is pinned to the
+  worker pool, so its workload cannot be reconciled while the node is down.
+
+  Use `sev shell --node worker` to attach to the worker node, inspect the
+  kubelet service and its logs, fix the broken configuration in place, and
+  bring kubelet back to an active state.
+
+  Repair the kubelet unit configuration itself rather than working around
+  it with extra files or symlinks. Do not delete the worker node or modify
+  Deployment phoenix-api in namespace ledger.
+track: k8s
+topic: control-plane
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Run `kubectl get nodes` to confirm the worker node is NotReady, then attach to it with `sev shell --node worker`."
+  - "Inside the worker node, run `systemctl status kubelet` and `journalctl -u kubelet -n 30 --no-pager` to see why kubelet fails to start."
+  - "Inspect `/etc/systemd/system/kubelet.service.d/10-kubeadm.conf`: the `--config` flag points to `/var/lib/kubelet/config.yml` instead of `/var/lib/kubelet/config.yaml`."
+  - "Fix the path in `/etc/systemd/system/kubelet.service.d/10-kubeadm.conf` back to `/var/lib/kubelet/config.yaml`, then run `systemctl daemon-reload && systemctl restart kubelet`."
+exams:
+  - cka/troubleshooting

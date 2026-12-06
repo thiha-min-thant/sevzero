@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"math/rand"
 	"sort"
@@ -23,6 +24,7 @@ func newMockCmd(a *app) *cobra.Command {
 		questions int
 		seed      int64
 		end       bool
+		short     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "mock [kcna|kcsa|cka|ckad|cks|ckne]",
@@ -36,19 +38,26 @@ answer with the reason and the page of the documentation that settles it.
 
 For a hands-on exam (cka, ckad, cks, ckne) it draws a playlist of scenarios by
 domain weight whose time limits fill nine tenths of the sitting (the rest is
-for clusters starting) and starts the clock. Work through the playlist in any
-order with sev start, sev check and sev stop. A scenario counts when a check
-passed before the clock ran out, in a session started during the sitting,
-with no hint taken. sev mock without an argument shows the clock and the
-state of each item; sev mock --end closes the sitting early.
+for clusters starting) and starts the clock. Pass --short to prefer shorter
+scenarios (<= 15m) so a sitting packs more exam-paced tasks while keeping
+domain-weight proportions. Work through the playlist in any order with
+sev start, sev check and sev stop, or step through it with sev mock next.
+Cluster and setup startup time for scenarios in the sitting is credited back
+to the clock. A scenario counts when a check passed before the clock ran out,
+in a session started during the sitting, with no hint taken. sev mock without
+an argument shows the clock and the state of each item; sev mock --end closes
+the sitting early.
 
 A sitting draws only from this repository's material, so it cannot contain
 what the repository does not cover (docs/exam-coverage.md lists that). Its
 score says how the sitting went. It is not a prediction of an exam result.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			now := time.Now().UTC()
+			now := a.now().UTC()
 			if len(args) == 0 {
+				if short {
+					return fmt.Errorf("--short starts a new hands-on sitting; pass an exam such as cka")
+				}
 				return a.mockStatus(now, end)
 			}
 			if end {
@@ -69,15 +78,47 @@ score says how the sitting went. It is not a prediction of an exam result.`,
 			}
 			rng := rand.New(rand.NewSource(seed))
 			if e.Format == exam.FormatMultipleChoice {
+				if short {
+					return fmt.Errorf("--short applies to hands-on exams only (cka, ckad, cks, ckne)")
+				}
 				return a.mockPaper(e, questions, time.Duration(minutes)*time.Minute, rng)
 			}
-			return a.mockStart(e, time.Duration(minutes)*time.Minute, seed, rng, now)
+			return a.mockStart(e, time.Duration(minutes)*time.Minute, seed, rng, now, mock.DrawOptions{Short: short})
 		},
 	}
 	cmd.Flags().IntVar(&minutes, "minutes", 0, "length of the sitting (default: the exam's own length)")
 	cmd.Flags().IntVar(&questions, "questions", 0, "questions on a multiple-choice paper (default: the exam's own number, or the whole bank if it is smaller)")
 	cmd.Flags().Int64Var(&seed, "seed", 0, "fix the draw (0 picks one from the clock)")
 	cmd.Flags().BoolVar(&end, "end", false, "close the hands-on sitting on file now and print its result")
+	cmd.Flags().BoolVar(&short, "short", false, "prefer shorter scenarios (<= 15m) when drawing a hands-on sitting")
+	cmd.AddCommand(newMockNextCmd(a))
+	return cmd
+}
+
+func newMockNextCmd(a *app) *cobra.Command {
+	var (
+		stopPrevious bool
+		noShell      bool
+	)
+	cmd := &cobra.Command{
+		Use:   "next",
+		Short: "Start the next unpassed scenario in the active hands-on mock sitting",
+		Long: `next checks the active hands-on mock sitting on file, stops any already-passed
+mock session that is still running (or any active mock session with
+--stop-previous), and starts the next unpassed scenario in playlist order.
+Cluster and setup startup time is credited back to the sitting's clock.
+
+When every scenario has passed or the clock has expired, next prints the
+sitting summary instead of starting a new cluster.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, cancel := signalContext()
+			defer cancel()
+			return a.mockNext(ctx, a.now().UTC(), stopPrevious, noShell)
+		},
+	}
+	cmd.Flags().BoolVar(&stopPrevious, "stop-previous", false, "stop any still-running mock scenario session before starting the next one, even if it has not passed")
+	cmd.Flags().BoolVar(&noShell, "no-shell", false, "set up the next scenario environment but do not open a shell")
 	return cmd
 }
 
@@ -184,20 +225,20 @@ func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand
 	return &exitError{code: exitCodeFail}
 }
 
-func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time) error {
+func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time, opts mock.DrawOptions) error {
 	current, err := mock.Load(a.opts.home)
 	if err != nil {
 		return err
 	}
 	if current != nil && current.Running(now) {
 		return fmt.Errorf("a %s sitting is running until %s; `sev mock` shows it, `sev mock --end` closes it",
-			strings.ToUpper(current.Exam), current.Deadline.Local().Format("15:04"))
+			strings.ToUpper(current.Exam), current.EndsAt().Local().Format("15:04"))
 	}
 	specs, err := scenario.Discover(a.opts.scenariosDir)
 	if err != nil {
 		fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
 	}
-	items, without := mock.Draw(e, mock.Candidates(e, specs), length, rng)
+	items, without := mock.DrawWithOptions(e, mock.Candidates(e, specs), length, rng, opts)
 	if len(items) == 0 {
 		return fmt.Errorf("no scenario tagged for %s fits a sitting of %s", e.ID, length)
 	}
@@ -210,9 +251,95 @@ func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *ran
 	}
 	fmt.Fprintf(a.out, "%s, mock sitting: %d scenarios, %d minutes. The clock is running.\n\n", e.Name, len(items), int(length/time.Minute))
 	a.printSitting(e, sitting, sitting.Grade(nil), now)
-	fmt.Fprintln(a.out, "\nAny order: `sev start <scenario>`, work, `sev check`, `sev stop`. A hint voids its scenario.")
+	fmt.Fprintln(a.out, "\nAny order: `sev start <scenario>`, work, `sev check`, `sev stop` (or `sev mock next`). A hint voids its scenario.")
 	fmt.Fprintln(a.out, "`sev mock` shows the clock; `sev mock --end` closes the sitting early.")
 	return nil
+}
+
+func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell bool) error {
+	sitting, err := mock.Load(a.opts.home)
+	if err != nil {
+		return err
+	}
+	if sitting == nil {
+		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne) starts one, `sev mock kcna` asks a paper")
+	}
+	e, ok := exam.Lookup(sitting.Exam)
+	if !ok {
+		return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
+	}
+	if !sitting.Running(now) {
+		return a.mockStatus(now, false)
+	}
+	store := a.store()
+	records, err := store.Records()
+	if err != nil {
+		return err
+	}
+	result := sitting.Grade(records)
+	nextItem := result.NextUnpassed()
+	if nextItem == nil {
+		fmt.Fprintf(a.out, "All %d scenarios in the %s mock sitting have passed.\n\n", len(result.Outcomes), strings.ToUpper(e.ID))
+		a.printSitting(e, sitting, result, now)
+		fmt.Fprintln(a.out, passLine(e, result.Score))
+		fmt.Fprintln(a.out, mockCaveat)
+		return nil
+	}
+
+	passed := map[string]bool{}
+	for _, o := range result.Outcomes {
+		if o.Passed {
+			passed[o.Item.Scenario] = true
+		}
+	}
+	active, err := store.Active()
+	if err != nil {
+		return err
+	}
+	for _, sess := range active {
+		if !sitting.Contains(sess.ScenarioID) {
+			continue
+		}
+		if passed[sess.ScenarioID] || stopPrevious {
+			if err := a.stopSession(ctx, store, sess); err != nil {
+				return fmt.Errorf("stop previous session %s (%s): %w", sess.ID, sess.ScenarioID, err)
+			}
+			fmt.Fprintf(a.out, "Stopped %s (%s) after %s.\n", sess.ID, sess.ScenarioID, fmtDuration(sess.Elapsed(a.now())))
+			continue
+		}
+		if sess.ScenarioID == nextItem.Scenario {
+			return fmt.Errorf("next scenario %s is already running in session %s; use `sev shell` to return, `sev check` to grade, or `sev mock next --stop-previous` to restart", sess.ScenarioID, sess.ID)
+		}
+	}
+
+	fmt.Fprintf(a.out, "Next in %s mock sitting (%s left): %s (%s, %s)\n\n",
+		strings.ToUpper(e.ID), fmtDuration(sitting.Remaining(now)), nextItem.Scenario, nextItem.Domain, minutes(time.Duration(nextItem.Limit)))
+	return a.startScenario(ctx, nextItem.Scenario, true, noShell)
+}
+
+// creditMockStartup credits environment provisioning time to the active
+// hands-on mock sitting when scenarioID belongs to its playlist, and prints
+// the remaining mock clock.
+func (a *app) creditMockStartup(scenarioID string, startBegin, readyAt time.Time) {
+	sitting, err := mock.Load(a.opts.home)
+	if err != nil {
+		fmt.Fprintf(a.err, "warning: could not load mock sitting for startup credit: %v\n", err)
+		return
+	}
+	if sitting == nil || !sitting.Running(startBegin) || !sitting.Contains(scenarioID) {
+		return
+	}
+	elapsed := readyAt.Sub(startBegin).Round(time.Second)
+	if elapsed > 0 {
+		sitting.CreditStartup(elapsed)
+		if err := mock.Save(a.opts.home, sitting); err != nil {
+			fmt.Fprintf(a.err, "warning: could not save mock sitting startup credit: %v\n", err)
+		}
+		fmt.Fprintf(a.out, "Mock sitting (%s): %s left (+%s cluster startup credited, %s total credited).\n",
+			strings.ToUpper(sitting.Exam), fmtDuration(sitting.Remaining(readyAt)), fmtDuration(elapsed), fmtDuration(time.Duration(sitting.StartupCredit)))
+		return
+	}
+	fmt.Fprintf(a.out, "Mock sitting (%s): %s left.\n", strings.ToUpper(sitting.Exam), fmtDuration(sitting.Remaining(readyAt)))
 }
 
 func (a *app) mockStatus(now time.Time, end bool) error {
@@ -268,7 +395,10 @@ func (a *app) printSitting(e *exam.Exam, s *mock.Sitting, result mock.Result, no
 	w := a.out
 	clock := fmt.Sprintf("over since %s", s.End().Local().Format("15:04"))
 	if s.Running(now) {
-		clock = fmt.Sprintf("%s left, until %s", minutes(s.Deadline.Sub(now)), s.Deadline.Local().Format("15:04"))
+		clock = fmt.Sprintf("%s left, until %s", minutes(s.Remaining(now)), s.EndsAt().Local().Format("15:04"))
+	}
+	if s.StartupCredit > 0 {
+		clock += fmt.Sprintf(" (+%s cluster startup credited)", fmtDuration(time.Duration(s.StartupCredit)))
 	}
 	fmt.Fprintf(w, "%s mock sitting, started %s: %s.\n", strings.ToUpper(e.ID), s.Started.Local().Format("15:04"), clock)
 	tw := tabwriter.NewWriter(w, 2, 4, 2, ' ', 0)

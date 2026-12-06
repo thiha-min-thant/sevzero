@@ -28,10 +28,21 @@ type app struct {
 	out  io.Writer // normal output
 	err  io.Writer // progress and warnings
 	in   io.Reader
+
+	// Optional overrides for deterministic unit tests; nil in production.
+	clock          func() time.Time
+	runtimeFactory func(ctx context.Context, track string) (runtime.Runtime, func(), error)
 }
 
 func newApp(opts *options) *app {
 	return &app{opts: opts, out: os.Stdout, err: os.Stderr, in: os.Stdin}
+}
+
+func (a *app) now() time.Time {
+	if a.clock != nil {
+		return a.clock()
+	}
+	return time.Now()
 }
 
 // signalContext returns a context cancelled by Ctrl-C or SIGTERM.
@@ -58,6 +69,9 @@ func (a *app) scenarioFor(sess *session.Session) (*scenario.Spec, error) {
 
 // runtimeFor picks the runtime for a track. The returned func releases it.
 func (a *app) runtimeFor(ctx context.Context, track string) (runtime.Runtime, func(), error) {
+	if a.runtimeFactory != nil {
+		return a.runtimeFactory(ctx, track)
+	}
 	switch track {
 	case scenario.TrackLinux:
 		rt, err := docker.New(ctx, docker.Options{Out: a.err, Stdin: a.in, Stdout: a.out, Stderr: a.err})
@@ -146,6 +160,20 @@ func (a *app) confirm(prompt string) (bool, error) {
 
 // runShell attaches the user's terminal to the session and records a transcript.
 func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.Spec, sess *session.Session) error {
+	return a.attachShell(ctx, spec, sess, func(transcript io.Writer) error {
+		return rt.Shell(ctx, sess, transcript)
+	})
+}
+
+// runNodeShell attaches the user's terminal directly to a Kubernetes cluster
+// node container and records a transcript.
+func (a *app) runNodeShell(ctx context.Context, ns runtime.NodeSheller, spec *scenario.Spec, sess *session.Session, node string) error {
+	return a.attachShell(ctx, spec, sess, func(transcript io.Writer) error {
+		return ns.NodeShell(ctx, sess, node, transcript)
+	})
+}
+
+func (a *app) attachShell(_ context.Context, spec *scenario.Spec, sess *session.Session, run func(transcript io.Writer) error) error {
 	var transcript io.Writer
 	tr, err := session.OpenTranscript(sess.TranscriptPath())
 	if err != nil {
@@ -154,13 +182,13 @@ func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.S
 		transcript = tr
 		defer tr.Close()
 	}
-	now := time.Now()
+	now := a.now()
 	if sess.Expired(now) {
 		fmt.Fprintf(a.err, "Attaching to %s. The time limit (%s) has passed; you can keep going.\n", sess.ID, spec0(sess))
 	} else {
 		fmt.Fprintf(a.err, "Attaching to %s. Time remaining: %s. Type `exit` to detach.\n", sess.ID, fmtDuration(sess.Remaining(now)))
 	}
-	if err := rt.Shell(ctx, sess, transcript); err != nil {
+	if err := run(transcript); err != nil {
 		return err
 	}
 	switch spec.Type {

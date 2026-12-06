@@ -18,9 +18,10 @@ import (
 type fakeRunner struct {
 	commands []command
 	scripts  []string // stdin of each bash -s call
-	// results keyed by "kind create", "kind delete", "bash"
-	exit map[string]int
-	err  map[string]error
+	// results keyed by "kind create", "kind delete", "kind get", "bash"
+	exit   map[string]int
+	err    map[string]error
+	stdout map[string]string
 }
 
 func (f *fakeRunner) key(c command) string {
@@ -51,7 +52,11 @@ func (f *fakeRunner) run(ctx context.Context, c command, stream io.Writer) (resu
 	if stream != nil {
 		_, _ = io.WriteString(stream, "fake "+k+"\n")
 	}
-	return result{exitCode: f.exit[k], stdout: "out:" + k + "\n"}, nil
+	out := "out:" + k + "\n"
+	if s, ok := f.stdout[k]; ok {
+		out = s
+	}
+	return result{exitCode: f.exit[k], stdout: out}, nil
 }
 
 func fixture(t *testing.T) *scenario.Spec {
@@ -133,6 +138,9 @@ func TestStartCreatesPrivateClusterAndRunsSetup(t *testing.T) {
 	if v, _ := envValue(create.env, "KUBECONFIG"); v != sess.KubeconfigPath() {
 		t.Errorf("kind KUBECONFIG = %q, want the session file", v)
 	}
+	if v, _ := envValue(create.env, "SEV_CLUSTER"); v != "sev-"+sess.ID {
+		t.Errorf("kind SEV_CLUSTER = %q, want sev-%s", v, sess.ID)
+	}
 	for _, c := range fr.commands {
 		for _, kv := range c.env {
 			if strings.Contains(kv, userKube) || strings.HasPrefix(kv, "SECRET_TOKEN=") {
@@ -154,6 +162,7 @@ func TestStartCreatesPrivateClusterAndRunsSetup(t *testing.T) {
 	for key, want := range map[string]string{
 		"KUBECONFIG":       sess.KubeconfigPath(),
 		"SEV_SCENARIO_DIR": spec.Dir,
+		"SEV_CLUSTER":      "sev-" + sess.ID,
 		"SEV_NONCE":        sess.Nonce,
 		"SEV_SESSION_ID":   sess.ID,
 		"SEV_SCENARIO_ID":  spec.ID,
@@ -306,7 +315,7 @@ func TestShellUsesSessionKubeconfig(t *testing.T) {
 		lookPath: func(string) (string, error) { return "/usr/bin/x", nil },
 		goos:     "darwin",
 		environ: func() []string {
-			return []string{"PATH=/usr/bin", "SHELL=/bin/zsh", "KUBECONFIG=/home/u/.kube/config", "EDITOR=vim"}
+			return []string{"PATH=/usr/bin", "SHELL=/bin/zsh", "KUBECONFIG=/home/u/.kube/config", "SEV_CLUSTER=leaked", "EDITOR=vim"}
 		},
 		interactive: func(ctx context.Context, name string, args, env []string) error {
 			gotName, gotArgs, gotEnv = name, args, env
@@ -325,6 +334,9 @@ func TestShellUsesSessionKubeconfig(t *testing.T) {
 	if v, _ := envValue(gotEnv, "KUBECONFIG"); v != sess.KubeconfigPath() {
 		t.Errorf("shell KUBECONFIG = %q", v)
 	}
+	if v, _ := envValue(gotEnv, "SEV_CLUSTER"); v != "sev-x" {
+		t.Errorf("shell SEV_CLUSTER = %q, want sev-x", v)
+	}
 	if v, _ := envValue(gotEnv, "EDITOR"); v != "vim" {
 		t.Error("the user's environment was not preserved for the shell")
 	}
@@ -342,4 +354,226 @@ func TestShellUsesSessionKubeconfig(t *testing.T) {
 	if recorded || name != "pwsh" {
 		t.Errorf("shellCommand on windows = %s %v", name, recorded)
 	}
+}
+
+func TestResolveNode(t *testing.T) {
+	haNodes := []string{
+		"sev-ha-control-plane",
+		"sev-ha-control-plane2",
+		"sev-ha-control-plane3",
+		"sev-ha-worker",
+	}
+	tests := []struct {
+		name    string
+		cluster string
+		nodes   []string
+		target  string
+		want    string
+		wantErr string
+	}{
+		{
+			name:    "exact container name",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "sev-ha-worker",
+			want:    "sev-ha-worker",
+		},
+		{
+			name:    "role suffix worker",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "worker",
+			want:    "sev-ha-worker",
+		},
+		{
+			name:    "role suffix control-plane",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "control-plane",
+			want:    "sev-ha-control-plane",
+		},
+		{
+			name:    "role suffix control-plane3",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "control-plane3",
+			want:    "sev-ha-control-plane3",
+		},
+		{
+			name:    "reject arbitrary host container",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "canarybird-control-plane",
+			wantErr: "is not part of cluster sev-ha",
+		},
+		{
+			name:    "reject unknown suffix",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "worker99",
+			wantErr: "valid nodes:",
+		},
+		{
+			name:    "reject empty target",
+			cluster: "sev-ha",
+			nodes:   haNodes,
+			target:  "  ",
+			wantErr: "node name is empty",
+		},
+		{
+			name:    "reject ambiguous suffix",
+			cluster: "sev-ha",
+			nodes:   []string{"sev-ha-a-worker", "sev-ha-b-worker"},
+			target:  "worker",
+			wantErr: "is ambiguous",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := resolveNode(tc.cluster, tc.nodes, tc.target)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("resolveNode(%q) = (%q, %v), want error containing %q", tc.target, got, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("resolveNode(%q) = (%q, %v), want (%q, nil)", tc.target, got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestNodeShell(t *testing.T) {
+	spec := fixture(t)
+	store := session.NewStore(t.TempDir())
+
+	t.Run("not running before start", func(t *testing.T) {
+		sess, _ := store.Create(spec.ID, spec.Track, spec.Duration())
+		rt := newTestRuntime(t, &fakeRunner{}, []string{"PATH=/usr/bin"})
+		if err := rt.NodeShell(context.Background(), sess, "worker", nil); !errors.Is(err, runtime.ErrNotRunning) {
+			t.Fatalf("NodeShell before Start = %v, want ErrNotRunning", err)
+		}
+	})
+
+	t.Run("attaches via docker exec wrapped in script", func(t *testing.T) {
+		sess, _ := store.Create(spec.ID, spec.Track, spec.Duration())
+		sess.SetRuntime(keyCluster, "sev-bk")
+		sess.SetRuntime(keyKubeconfig, sess.KubeconfigPath())
+		sess.SetRuntime(keyScenarioDir, spec.Dir)
+		if err := os.WriteFile(sess.KubeconfigPath(), []byte("kind: Config\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		fr := &fakeRunner{
+			stdout: map[string]string{
+				"kind get": "sev-bk-control-plane\nsev-bk-worker\n",
+			},
+		}
+		var gotName string
+		var gotArgs, gotEnv []string
+		rt, err := New(context.Background(), Options{
+			Stderr:   io.Discard,
+			run:      fr.run,
+			lookPath: func(string) (string, error) { return "/usr/bin/x", nil },
+			goos:     "darwin",
+			environ:  func() []string { return []string{"PATH=/usr/bin", "TERM=xterm-256color"} },
+			interactive: func(ctx context.Context, name string, args, env []string) error {
+				gotName, gotArgs, gotEnv = name, args, env
+				return nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.NodeShell(context.Background(), sess, "worker", nil); err != nil {
+			t.Fatalf("NodeShell: %v", err)
+		}
+		if len(fr.commands) != 1 || strings.Join(fr.commands[0].args, " ") != "get nodes --name sev-bk" {
+			t.Fatalf("expected kind get nodes --name sev-bk, got %+v", fr.commands)
+		}
+		wantArgs := "-q -a " + sess.TranscriptPath() + " docker exec -it sev-bk-worker bash"
+		if gotName != "script" || strings.Join(gotArgs, " ") != wantArgs {
+			t.Errorf("interactive command:\n got %s %s\nwant script %s", gotName, strings.Join(gotArgs, " "), wantArgs)
+		}
+		if v, _ := envValue(gotEnv, "SEV_CLUSTER"); v != "sev-bk" {
+			t.Errorf("NodeShell SEV_CLUSTER = %q, want sev-bk", v)
+		}
+	})
+
+	t.Run("rejects container outside session cluster without invoking docker", func(t *testing.T) {
+		sess, _ := store.Create(spec.ID, spec.Track, spec.Duration())
+		sess.SetRuntime(keyCluster, "sev-bk")
+		sess.SetRuntime(keyKubeconfig, sess.KubeconfigPath())
+		if err := os.WriteFile(sess.KubeconfigPath(), []byte("kind: Config\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		fr := &fakeRunner{
+			stdout: map[string]string{
+				"kind get": "sev-bk-control-plane\nsev-bk-worker\n",
+			},
+		}
+		called := false
+		rt, err := New(context.Background(), Options{
+			Stderr:   io.Discard,
+			run:      fr.run,
+			lookPath: func(string) (string, error) { return "/usr/bin/x", nil },
+			goos:     "linux",
+			environ:  func() []string { return []string{"PATH=/usr/bin"} },
+			interactive: func(ctx context.Context, name string, args, env []string) error {
+				called = true
+				return nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = rt.NodeShell(context.Background(), sess, "canarybird-control-plane", nil)
+		if err == nil || !strings.Contains(err.Error(), "not part of cluster sev-bk") {
+			t.Fatalf("NodeShell with foreign container = %v", err)
+		}
+		if called {
+			t.Fatal("interactive shell was invoked for a container outside the session cluster")
+		}
+	})
+
+	t.Run("falls back to direct docker exec without script(1)", func(t *testing.T) {
+		sess, _ := store.Create(spec.ID, spec.Track, spec.Duration())
+		sess.SetRuntime(keyCluster, "sev-bk")
+		sess.SetRuntime(keyKubeconfig, sess.KubeconfigPath())
+		if err := os.WriteFile(sess.KubeconfigPath(), []byte("kind: Config\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		fr := &fakeRunner{
+			stdout: map[string]string{
+				"kind get": "sev-bk-control-plane\n",
+			},
+		}
+		var gotName string
+		var gotArgs []string
+		rt, err := New(context.Background(), Options{
+			Stderr: io.Discard,
+			run:    fr.run,
+			lookPath: func(name string) (string, error) {
+				if name == "script" {
+					return "", errors.New("not found")
+				}
+				return "/usr/bin/" + name, nil
+			},
+			goos:    "linux",
+			environ: func() []string { return []string{"PATH=/usr/bin"} },
+			interactive: func(ctx context.Context, name string, args, env []string) error {
+				gotName, gotArgs = name, args
+				return nil
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.NodeShell(context.Background(), sess, "control-plane", nil); err != nil {
+			t.Fatalf("NodeShell: %v", err)
+		}
+		if gotName != "docker" || strings.Join(gotArgs, " ") != "exec -it sev-bk-control-plane bash" {
+			t.Errorf("got %s %v, want docker exec -it sev-bk-control-plane bash", gotName, gotArgs)
+		}
+	})
 }
