@@ -12,13 +12,19 @@ SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build test test-docker fmt vet lint shellcheck pipes hadolint schema vuln validate changed clean
+.PHONY: all build install test test-docker fmt vet lint shellcheck pipes hadolint schema vuln validate changed clean help
 
 all: build
 
+## build: compile ./bin/sev
 build:
 	$(GO) build -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/sev
 
+## install: install sev to GOPATH/bin
+install:
+	$(GO) install -ldflags "-X main.version=$(VERSION)" ./cmd/sev
+
+## test: run unit tests with -race
 test:
 	$(GO) test -race -count=1 ./...
 
@@ -26,12 +32,15 @@ test:
 test-docker:
 	SEV_REQUIRE_DOCKER=1 $(GO) test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
 
+## fmt: verify Go files are gofmt-clean
 fmt:
 	@test -z "$$(gofmt -l . | tee /dev/stderr)" || (echo "gofmt: files above need formatting" && exit 1)
 
+## vet: run go vet across all packages
 vet:
 	$(GO) vet ./...
 
+## lint: run fmt, vet, shellcheck, pipes, hadolint, and schema checks
 lint: fmt vet shellcheck pipes hadolint schema
 
 ## shellcheck: uses a local shellcheck when installed, otherwise the pinned image
@@ -43,8 +52,7 @@ shellcheck:
 	fi
 	@echo "shellcheck: ok"
 
-## pipes: under pipefail, grep -q can leave before the writer has finished;
-## the writer dies of SIGPIPE and a pipeline that matched fails
+## pipes: reject pipelines ending in grep -q (fails under pipefail via SIGPIPE)
 pipes:
 	@if grep -rnE '\|[[:space:]]*grep[[:space:]]+-[A-Za-z]*q' scenarios .claude/skills --include='*.sh'; then \
 		echo "pipes: write 'cmd | grep PATTERN >/dev/null' in the lines above; under pipefail 'cmd | grep -q' fails when grep exits before cmd has finished writing"; \
@@ -52,6 +60,7 @@ pipes:
 	fi
 	@echo "pipes: ok"
 
+## hadolint: lint scenario Dockerfiles
 hadolint:
 	@for f in $(DOCKERFILES); do \
 		if command -v hadolint >/dev/null 2>&1; then hadolint "$$f"; \
@@ -70,6 +79,7 @@ schema:
 			"pip install -q $(CHECK_JSONSCHEMA) >/dev/null 2>&1 && check-jsonschema --schemafile spec/scenario.schema.json $(SPECS)"; \
 	fi
 
+## vuln: run govulncheck against the module
 vuln:
 	$(GO) run $(GOVULNCHECK) ./...
 
@@ -82,5 +92,10 @@ BASE ?= origin/main
 changed: build
 	$(BIN) validate --since $(BASE)
 
+## clean: remove build artifacts in bin/
 clean:
 	rm -rf bin
+
+## help: print available targets and descriptions
+help:
+	@awk '/^## [a-zA-Z0-9_-]+: / {sub(/^## /, ""); idx = index($$0, ": "); printf "  %-14s %s\n", substr($$0, 1, idx - 1), substr($$0, idx + 2)}' $(MAKEFILE_LIST)

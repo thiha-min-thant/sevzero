@@ -13,3 +13,6 @@ coverage.*
 .idea/
 .vscode/
 *.swp
+
+# local settings
+.claude/settings.local.json

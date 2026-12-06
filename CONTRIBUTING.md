@@ -31,8 +31,10 @@ internal/session/         sessions, timer, transcript, run records
 internal/exam/            Kubestronaut exam definitions, domains, and weights
 internal/quiz/            question banks and quiz loop
 internal/scorecard/       exam readiness calculation
+internal/mock/            timed exam sittings and playlists drawn by domain weight
 quizzes/<exam>.yaml       multiple-choice question banks
 scenarios/<track>/<topic>/<name>/
+scenarios/k8s/_addons/    vendored cluster add-ons shared by scenarios (gateway-api, cilium)
 spec/                     scenario.yaml JSON Schema and format specification
 ```
 

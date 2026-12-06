@@ -50,8 +50,9 @@ setup produces the state it means to. `sev validate` stays the gate.
 
 ## What it has found
 
-Written on 30 November 2026, after GitHub stopped starting CI jobs for the
-repository, for the scenarios that could not be validated:
+Running checks offline across synthetic states makes it fast to iterate on
+`check.sh` edge cases before spending cluster time on `sev validate`.
+Examples caught here:
 
 - `extensions/never-scheduled` asked `kubectl auth can-i patch
   reportschedules.ledger.internal/status`, which is the object named
