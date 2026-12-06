@@ -1,0 +1,49 @@
+spec_version: 1
+id: k8s/workloads/build-and-push-image
+title: Build and deploy the banner image
+description: |
+  The platform team staged a starter container build context for Ledger's new
+  banner service in namespace `wren` (`ConfigMap/phoenix-build-context`,
+  containing `Dockerfile` and `banner.sh`) alongside an in-cluster OCI registry
+  at `wren-registry.wren.svc.cluster.local:5000` (also exposed on node port
+  `localhost:30500` so the node's kubelet can pull from it over plain HTTP).
+  In namespace `ledger`, `Deployment/phoenix-web` is already polling
+  `http://phoenix-banner.ledger.svc.cluster.local:8080`.
+
+  Build the `phoenix-banner:1.4.0` image from the staged context and deploy it
+  in `ledger`:
+
+  1. Modify the staged `Dockerfile` (leave `ConfigMap/phoenix-build-context`
+     untouched; copy its files into your own build context) so the image:
+     - is based on `quay.io/curl/curl:8.22.0`
+     - copies `banner.sh` into the image with executable permissions
+     - sets `ENV LEDGER_SERVICE=phoenix-banner`
+     - sets `LABEL org.opencontainers.image.version=1.4.0`
+     - runs as non-root `USER 10001`
+     - defines `ENTRYPOINT` or `CMD` so the container serves HTTP on port `8080`
+       directly without a pod `command` or `args` override
+  2. Build and push the image to `wren-registry.wren.svc.cluster.local:5000/phoenix-banner:1.4.0`
+     over plain HTTP (for example, with a build `Job` in `wren` running
+     `gcr.io/kaniko-project/executor:v1.23.2@sha256:9e69fd4330ec887829c780f5126dd80edc663df6def362cd22e79bcdf00ac53f`
+     with `--insecure` and `subPath` mounts for `Dockerfile` and `banner.sh`).
+  3. In namespace `ledger`, create:
+     - `Deployment/phoenix-banner` (1 replica) running
+       `localhost:30500/phoenix-banner:1.4.0` with no `command` or `args`
+       override, `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, and
+       `capabilities.drop: ["ALL"]`
+     - `Service/phoenix-banner` (`ClusterIP`, port `8080` targeting `8080`)
+       backed by `phoenix-banner`
+
+  Leave `Deployment/wren-registry`, `Service/wren-registry`,
+  `ConfigMap/phoenix-build-context`, and `Deployment/phoenix-web` untouched.
+track: k8s
+topic: workloads
+level: intermediate
+time_limit: 20m
+type: task
+hints:
+  - "Inspect the staged files with `kubectl -n wren get cm phoenix-build-context -o yaml`. Because it is immutable, copy its files into your own ConfigMap."
+  - "Mount `Dockerfile` and `banner.sh` with `subPath` in a Kaniko Job (`--context=dir:///workspace --dockerfile=/workspace/Dockerfile --destination=wren-registry.wren.svc.cluster.local:5000/phoenix-banner:1.4.0 --insecure`)."
+  - "Set `COPY --chmod=755 banner.sh /usr/local/bin/banner.sh`, `ENV LEDGER_SERVICE=phoenix-banner`, `LABEL org.opencontainers.image.version=1.4.0`, `USER 10001`, and `ENTRYPOINT [\"/usr/local/bin/banner.sh\"]`; deploy hardened `phoenix-banner` + Service in `ledger`."
+exams:
+  - ckad/application-design-and-build

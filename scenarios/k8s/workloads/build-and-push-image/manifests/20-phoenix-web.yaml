@@ -1,0 +1,42 @@
+# phoenix-web polls phoenix-banner:8080 every 3 s and logs the HTTP status and
+# response body. Stays untouched throughout the task.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                body=$(curl -sS --max-time 3 -w '\n%{http_code}' http://phoenix-banner.ledger.svc.cluster.local:8080/ 2>/dev/null || printf '\n000')
+                code=$(printf '%s\n' "$body" | tail -n 1)
+                msg=$(printf '%s\n' "$body" | sed '$d' | tr -d '\r\n')
+                if [ "$code" = "200" ]; then
+                  echo "HTTP 200 from phoenix-banner: $msg"
+                else
+                  echo "unreachable phoenix-banner (HTTP $code)"
+                fi
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi

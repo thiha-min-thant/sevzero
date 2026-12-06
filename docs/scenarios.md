@@ -1,9 +1,9 @@
 # Scenario catalog
 
-One hundred and twenty scenarios across twenty-five topics:
+One hundred and twenty-one scenarios across twenty-five topics:
 
 - **49 `fix` scenarios** — a broken environment you diagnose and repair.
-- **66 `task` scenarios** — a healthy starting state where you build or configure what the brief asks for.
+- **67 `task` scenarios** — a healthy starting state where you build or configure what the brief asks for.
 - **5 `ctf` scenarios** — capture-the-flag investigations submitted with `sev check --flag`, while keeping the environment intact.
 
 Scenarios are filed by failure domain, never by tool. Wherever a fault is injected at runtime (latency, lost packets, killed pods, CPU/memory pressure, clock skew, failing writes), the scenario uses a real chaos tool (`stress-ng`, `toxiproxy`, `libfaketime`, `libfiu`, Chaos Mesh or chaoskube); see [docs/chaos-engineering.md](chaos-engineering.md). Every `sev check` grades behaviour and rejects shortcuts (`chmod 777`, `cluster-admin`, deleting evidence, pausing chaos instead of removing it, editing the application instead of the platform). See [spec/scenario-format.md](../spec/scenario-format.md#types) for the full contract.
@@ -21,7 +21,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl` and `bash` 3.2+ (`jq` is n
 - **`openssl`** (macOS LibreSSL is enough): needed by 7 TLS scenarios that mint certificates on the host — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls` and `k8s/networking/ingress-tls`.
 - **`helm`**: needed on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` need `kubectl` only).
 
-## All 120 scenarios
+## All 121 scenarios
 
 `sev list` prints scenarios in this order (use `sev list --exam <exam>` to filter by Kubestronaut exam).
 
@@ -117,6 +117,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl` and `bash` 3.2+ (`jq` is n
 | `k8s/workloads/agent-on-every-node` | task | intermediate | 12m | Three nodes, and an agent rolled out as a Deployment with one replica. Replace it with a DaemonSet of the same pod template that runs once on every node, the tainted control plane included, without touching the taint. |
 | `k8s/workloads/audit-every-minute` | task | intermediate | 12m | Create a CronJob that records once a minute which pod answers, never overlaps, is cut off after 20 seconds, never retries and keeps two successful runs and one failed. Graded on a run that completed. |
 | `k8s/workloads/blue-to-green` | task | intermediate | 12m | Bring up a green Deployment beside blue and switch the Service to it in place. Blue keeps running untouched, and the caller must not miss a call. |
+| `k8s/workloads/build-and-push-image` | task | intermediate | 20m | Modify a staged `Dockerfile` from an immutable ConfigMap (`ENV`, OCI `LABEL`, non-root `USER 10001`, `ENTRYPOINT`), build and push `phoenix-banner:1.4.0` to the in-cluster `wren-registry`, and deploy a hardened `phoenix-banner` Deployment and Service in `ledger`. |
 | `k8s/workloads/canary-by-replicas` | task | intermediate | 12m | Give a canary about a fifth of a Service's traffic with core objects only: a second Deployment the existing Service selects, whose selector cannot claim the stable pods. Service and stable Deployment stay untouched. |
 | `k8s/workloads/debug-a-pod` | ctf | intermediate | 15m | An init container wrote a session receipt to an in-memory volume before its bootstrap Secret was deleted, and the running container has no shell. Recover the receipt in place with an ephemeral debug container without restarting or copying the pod. |
 | `k8s/workloads/install-with-helm` | task | intermediate | 15m | Extract a staged Helm chart from a ConfigMap and install release `phoenix-release` in `ledger` with custom replicas, port, log level, ServiceAccount and `legacyHook.enabled=false`, leaving `phoenix-web` and the staged chart untouched. |
