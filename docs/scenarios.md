@@ -1,8 +1,8 @@
 # Scenario catalog
 
-One hundred and twenty-one scenarios across twenty-five topics:
+One hundred and twenty-three scenarios across twenty-five topics:
 
-- **49 `fix` scenarios** — a broken environment you diagnose and repair.
+- **51 `fix` scenarios** — a broken environment you diagnose and repair.
 - **67 `task` scenarios** — a healthy starting state where you build or configure what the brief asks for.
 - **5 `ctf` scenarios** — capture-the-flag investigations submitted with `sev check --flag`, while keeping the environment intact.
 
@@ -21,7 +21,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl` and `bash` 3.2+ (`jq` is n
 - **`openssl`** (macOS LibreSSL is enough): needed by 7 TLS scenarios that mint certificates on the host — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls` and `k8s/networking/ingress-tls`.
 - **`helm`**: needed on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` need `kubectl` only).
 
-## All 121 scenarios
+## All 123 scenarios
 
 `sev list` prints scenarios in this order (use `sev list --exam <exam>` to filter by Kubestronaut exam).
 
@@ -31,6 +31,8 @@ Most Kubernetes scenarios need only `kind`, `kubectl` and `bash` 3.2+ (`jq` is n
 | `k8s/config/missing-key` | fix | beginner | 15m | A container never starts because the Deployment asks the ConfigMap for a key that is not there. |
 | `k8s/config/password-in-the-spec` | task | beginner | 10m | The database password sits in clear text in a Deployment's pod template. Move the same value into a Secret and have the container read it from there; it must not stay in the template or land in a ConfigMap. |
 | `k8s/config/stale-environment` | ctf | intermediate | 20m | The platform team rotated a token in the ConfigMap; last night's batches went out under the previous value, which now exists only in the environment of the pod that is still running. Recover it without restarting or replacing the pod. |
+| `k8s/control-plane/broken-kubelet` | fix | intermediate | 20m | The worker node went NotReady because kubelet fails to start on a broken `--config` flag in its systemd drop-in. Attach with `sev shell --node worker`, repair `10-kubeadm.conf` in place, and bring kubelet back without decoys or touching `phoenix-api`. |
+| `k8s/control-plane/ha-control-plane` | fix | advanced | 20m | On a three-node HA control plane, `kube-controller-manager` fails on `control-plane3` while the load-balanced API stays reachable. Attach with `sev shell --node control-plane3`, repair its static pod manifest in place, and restore all three control-plane and etcd members without decoys or editing `phoenix-api`. |
 | `k8s/control-plane/pending-forever` | fix | intermediate | 20m | A release stays Pending with no events at all: the scheduler's static pod exits at start, on a flag that names a file that is not there. Repaired on the node, in its manifest; a second scheduler or pods placed by hand do not pass. |
 | `k8s/control-plane/restore-etcd-snapshot` | fix | advanced | 20m | `Secret/ledger-vault-key` was deleted while `wren-verifier` polls it. Restore etcd on the control-plane node from `/var/lib/etcd/ledger-backup.db` into a new data directory with `etcdutl`, update `etcd.yaml`, and recover the original Secret without recreating it by hand. |
 | `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a snapshot of the cluster's etcd with etcd's own tools, from inside its Pod, with the endpoint and certificates its command line names. Graded by etcd's status tool: a real snapshot, at a revision that includes a ConfigMap written a moment ago. |

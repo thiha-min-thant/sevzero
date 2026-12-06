@@ -7,7 +7,7 @@ clusters; you get a shell, a clock, and a grader that only accepts fixes you
 could defend in a code review. Everything runs locally and never touches
 `~/.kube/config`.
 
-- **121 scenarios** across 25 topics (49 `fix`, 67 `task`, 5 `ctf`) — see the full catalog in [docs/scenarios.md](docs/scenarios.md)
+- **123 scenarios** across 25 topics (51 `fix`, 67 `task`, 5 `ctf`) — see the full catalog in [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`kcna` and `kcsa`, 180 each)
 - **All 6 Kubestronaut exams** mapped with scorecards and timed mock sittings
 
@@ -81,7 +81,7 @@ $ ./bin/sev exam
 EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
-cka   hands-on         120m  64         0          5/5      0%         Certified Kubernetes Administrator
+cka   hands-on         120m  66         0          5/5      0%         Certified Kubernetes Administrator
 ckad  hands-on         120m  38         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  32         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
@@ -90,11 +90,14 @@ ckne  hands-on         120m  43         0          5/5      0%         Certified
 - `sev exam <exam>` shows every domain, its weight, and your progress.
 - `sev mock <exam>` runs a timed sitting drawn by domain weight (60 questions
   for `kcna`/`kcsa`; a scenario playlist filling 90% of the clock for
-  hands-on exams).
+  hands-on exams). Pass `--short` on hands-on mocks to prefer `<= 15m`
+  scenarios while preserving domain weights, use `sev mock next` to step
+  through the playlist, and cluster/scenario startup time during `sev start`
+  or `sev mock next` is automatically credited back to the mock clock.
 - Readiness and mock scores measure practice on this repository's material, not
   an exam prediction. See [docs/exam-coverage.md](docs/exam-coverage.md) for the
   competency-by-competency map and the few runtime-bounded topics that require a
-  VM or node shell.
+  full Linux VM.
 
 ## Commands
 
@@ -102,13 +105,14 @@ ckne  hands-on         120m  43         0          5/5      0%         Certified
 |---|---|
 | `sev list [--json] [--exam <exam>]` | List available scenarios and active sessions. |
 | `sev start <scenario> [--no-shell] [--yes]` | Build/break the environment and open a shell. |
-| `sev shell` | Re-attach to the active session. |
+| `sev shell [--node <node>]` | Re-attach to the active session, or attach directly to a Kubernetes kind node container (`worker`, `control-plane3`, ...). |
 | `sev check [--flag sev{...}]` | Grade your fix, built task, or CTF flag. |
 | `sev hint [--all]` | Reveal the next hint (recorded in your run history). |
 | `sev stop [--all]` | Tear down the container or kind cluster. |
 | `sev exam [<exam>]` | Show the six exams, or one exam's domain scorecard. |
 | `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Practise multiple-choice questions with explanations and doc links. |
-| `sev mock [<exam>] [--minutes N] [--questions N] [--end]` | Start or check a timed mock sitting. |
+| `sev mock [<exam>] [--minutes N] [--questions N] [--short] [--end]` | Start or check a timed mock sitting (`--short` prefers `<= 15m` hands-on scenarios; startup time is credited to the clock). |
+| `sev mock next [--stop-previous] [--no-shell]` | Stop a passed mock session and start the next unpassed scenario in the active sitting. |
 | `sev validate <scenario> \| --all \| --since <rev> [--list]` | Verify start → fail → solution → pass → stop. |
 
 Scenarios can be named by full id (`k8s/config/missing-key`), `topic/name`, or
@@ -155,7 +159,7 @@ are streamed over stdin and never copied into the environment. See
 
 ## Documentation & contributing
 
-- [docs/scenarios.md](docs/scenarios.md) — full 121-scenario catalog and shared add-ons (Gateway API, Cilium/Hubble, Metrics Server)
+- [docs/scenarios.md](docs/scenarios.md) — full 123-scenario catalog and shared add-ons (Gateway API, Cilium/Hubble, Metrics Server)
 - [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut curriculum mapping and runtime boundaries
 - [docs/chaos-engineering.md](docs/chaos-engineering.md) — chaos injector architecture and sandbox compatibility
 - [spec/scenario-format.md](spec/scenario-format.md) — scenario directory contract, types, and scripts
@@ -163,8 +167,8 @@ are streamed over stdin and never copied into the environment. See
 
 ## Roadmap
 
-- Deeper two-direction ("repair + build") coverage per competency and warmer multi-task `sev mock` sittings
-- A node-shell / VM runtime (`sev shell --node`) for stopped-kubelet, `kubeadm` lifecycle, and AppArmor scenarios
+- Deeper two-direction ("repair + build") coverage per competency and shared-cluster warm mock sittings (building on `sev mock --short`, `sev mock next`, and startup clock credit)
+- A full Linux VM runtime for the remaining VM-only topics (AppArmor and `kubeadm` cluster version upgrades; `sev shell --node` for kind node-level troubleshooting and HA control planes is now shipped)
 - The `guided` scenario type (already supported by the schema) and AI tutor / transcript-reviewer agents
 
 ## License
