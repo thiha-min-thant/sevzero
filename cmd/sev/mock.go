@@ -114,7 +114,7 @@ When every scenario has passed or the clock has expired, next prints the
 sitting summary instead of starting a new cluster.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 			return a.mockNext(ctx, a.now().UTC(), stopPrevious, noShell)
 		},
@@ -173,10 +173,10 @@ func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand
 	fmt.Fprintln(a.out, "No answer is marked until the paper is handed in. q hands it in early.")
 
 	store := a.store()
-	started := time.Now()
+	started := a.now()
 	deadline := started.Add(length)
 	runID := fmt.Sprintf("mock-%s-%d", e.ID, started.Unix())
-	results, err := quiz.Sit(a.out, a.in, paper, rng, func() time.Duration { return time.Until(deadline) }, func(r quiz.Result) error {
+	results, err := quiz.Sit(a.out, a.in, paper, rng, func() time.Duration { return deadline.Sub(a.now()) }, func(r quiz.Result) error {
 		return store.Record(session.Record{
 			Event: "quiz", SessionID: runID, ScenarioID: quiz.RecordID(e.ID, r.Question.ID),
 			Passed: boolPtr(r.Correct), Detail: r.Chosen,
@@ -203,8 +203,9 @@ func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand
 		}
 	}
 	score := 100 * float64(right) / float64(len(paper))
+	elapsed := a.now().Sub(started)
 	fmt.Fprintf(a.out, "\nHanded in after %s: %d of %d answered, %d right. Score %.0f%%.\n",
-		time.Since(started).Round(time.Second), len(results), len(paper), right, score)
+		elapsed.Round(time.Second), len(results), len(paper), right, score)
 	for i := range e.Domains {
 		d := &e.Domains[i]
 		if c, ok := perDomain[d.Slug]; ok {
@@ -216,7 +217,7 @@ func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand
 	passed := e.PassMark > 0 && score >= float64(e.PassMark)
 	if err := store.Record(session.Record{
 		Event: "mock", SessionID: runID, ScenarioID: "mock/" + e.ID, Passed: boolPtr(passed),
-		Elapsed: session.Duration(time.Since(started)), Detail: fmt.Sprintf("%d/%d right, %.0f%%", right, len(paper), score),
+		Elapsed: session.Duration(elapsed), Detail: fmt.Sprintf("%d/%d right, %.0f%%", right, len(paper), score),
 	}); err != nil {
 		return err
 	}

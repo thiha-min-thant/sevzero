@@ -27,7 +27,7 @@ what you built. A ctf scenario is graded on the flag you submit with
 to keep is intact.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 			sess, err := a.resolveSession(sessionID, args)
 			if err != nil {

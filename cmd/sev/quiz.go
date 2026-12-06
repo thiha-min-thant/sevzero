@@ -5,7 +5,6 @@ import (
 	"math/rand"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -81,7 +80,7 @@ last time, then the rest.`,
 				}
 			}
 			if seed == 0 {
-				seed = time.Now().UnixNano()
+				seed = a.now().UnixNano()
 			}
 			rng := rand.New(rand.NewSource(seed))
 			if all {
@@ -93,7 +92,7 @@ last time, then the rest.`,
 			}
 			fmt.Fprintf(a.out, "%s: %d of %d questions. Every question has exactly one right answer.\n", e.Name, len(questions), len(bank.Questions))
 
-			runID := fmt.Sprintf("quiz-%s-%d", e.ID, time.Now().Unix())
+			runID := fmt.Sprintf("quiz-%s-%d", e.ID, a.now().Unix())
 			results, err := quiz.Ask(a.out, a.in, questions, rng, func(r quiz.Result) error {
 				return store.Record(session.Record{
 					Event: "quiz", SessionID: runID, ScenarioID: quiz.RecordID(e.ID, r.Question.ID),

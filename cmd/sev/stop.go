@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -23,7 +22,7 @@ func newStopCmd(a *app) *cobra.Command {
 		ValidArgsFunction: a.completeActiveScenarios,
 		Args:              cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 			store := a.store()
 
@@ -52,7 +51,7 @@ func newStopCmd(a *app) *cobra.Command {
 					errs = append(errs, fmt.Errorf("%s: %w", sess.ID, err))
 					continue
 				}
-				fmt.Fprintf(a.out, "Stopped %s (%s) after %s.\n", sess.ID, sess.ScenarioID, fmtDuration(sess.Elapsed(time.Now())))
+				fmt.Fprintf(a.out, "Stopped %s (%s) after %s.\n", sess.ID, sess.ScenarioID, fmtDuration(sess.Elapsed(a.now())))
 			}
 			return errors.Join(errs...)
 		},
@@ -75,5 +74,5 @@ func (a *app) stopSession(ctx context.Context, store *session.Store, sess *sessi
 	if err := store.Stop(sess); err != nil {
 		return err
 	}
-	return store.Record(session.Record{Event: "stop", SessionID: sess.ID, ScenarioID: sess.ScenarioID, Elapsed: session.Duration(sess.Elapsed(time.Now()))})
+	return store.Record(session.Record{Event: "stop", SessionID: sess.ID, ScenarioID: sess.ScenarioID, Elapsed: session.Duration(sess.Elapsed(a.now()))})
 }

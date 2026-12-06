@@ -1,6 +1,7 @@
 package kind
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/thiha-min-thant/sevzero/internal/runtime"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
@@ -574,6 +576,59 @@ func TestNodeShell(t *testing.T) {
 		}
 		if gotName != "docker" || strings.Join(gotArgs, " ") != "exec -it sev-bk-control-plane bash" {
 			t.Errorf("got %s %v, want docker exec -it sev-bk-control-plane bash", gotName, gotArgs)
+		}
+	})
+}
+
+func TestExecRunnerConcurrentStream(t *testing.T) {
+	var stream bytes.Buffer
+	res, err := execRunner(context.Background(), command{
+		name: "sh",
+		args: []string{"-c", "for i in $(seq 1 50); do echo out-$i; echo err-$i >&2; done"},
+	}, &stream)
+	if err != nil {
+		t.Fatalf("execRunner: %v", err)
+	}
+	if res.exitCode != 0 {
+		t.Fatalf("exitCode = %d, want 0", res.exitCode)
+	}
+	if !strings.Contains(stream.String(), "out-50") || !strings.Contains(stream.String(), "err-50") {
+		t.Errorf("stream missing expected stdout/stderr lines: %q", stream.String())
+	}
+}
+
+func TestExecContextCancellationAndTimeout(t *testing.T) {
+	spec := fixture(t)
+	store := session.NewStore(t.TempDir())
+	sess, _ := store.Create(spec.ID, spec.Track, spec.Duration())
+	sess.SetRuntime(keyKubeconfig, sess.KubeconfigPath())
+	sess.SetRuntime(keyScenarioDir, spec.Dir)
+
+	t.Run("cancelled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		fr := &fakeRunner{err: map[string]error{"bash": context.Canceled}}
+		rt := newTestRuntime(t, fr, []string{"PATH=/usr/bin"})
+		_, err := rt.Exec(ctx, sess, []byte("true"), runtime.ExecOptions{Label: "check", Timeout: 5 * time.Second})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Exec cancelled error = %v, want errors.Is(context.Canceled)", err)
+		}
+		if !strings.Contains(err.Error(), "cancelled") {
+			t.Errorf("Exec cancelled error = %q, want 'cancelled'", err.Error())
+		}
+	})
+
+	t.Run("timed out", func(t *testing.T) {
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		defer cancel()
+		fr := &fakeRunner{err: map[string]error{"bash": context.DeadlineExceeded}}
+		rt := newTestRuntime(t, fr, []string{"PATH=/usr/bin"})
+		_, err := rt.Exec(ctx, sess, []byte("true"), runtime.ExecOptions{Label: "check", Timeout: 5 * time.Second})
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Exec timeout error = %v, want errors.Is(context.DeadlineExceeded)", err)
+		}
+		if !strings.Contains(err.Error(), "timed out after") {
+			t.Errorf("Exec timeout error = %q, want 'timed out after'", err.Error())
 		}
 	})
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"text/tabwriter"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -66,7 +65,7 @@ func newListCmd(a *app) *cobra.Command {
 			if len(active) > 0 {
 				fmt.Fprintln(a.out)
 				fmt.Fprintln(a.out, "Active sessions:")
-				now := time.Now()
+				now := a.now()
 				for _, s := range active {
 					fmt.Fprintf(a.out, "  %s  %s  elapsed %s, hints used %d\n", s.ID, s.ScenarioID, fmtDuration(s.Elapsed(now)), s.HintsUsed)
 				}

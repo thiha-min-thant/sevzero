@@ -47,9 +47,13 @@ func (a *app) now() time.Time {
 	return time.Now()
 }
 
-// signalContext returns a context cancelled by Ctrl-C or SIGTERM.
-func signalContext() (context.Context, context.CancelFunc) {
-	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+// signalContext returns a context derived from parent that is cancelled by
+// Ctrl-C or SIGTERM.
+func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 }
 
 func (a *app) store() *session.Store {
@@ -199,7 +203,7 @@ func (a *app) confirm(prompt string) (bool, error) {
 
 // runShell attaches the user's terminal to the session and records a transcript.
 func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.Spec, sess *session.Session) error {
-	return a.attachShell(ctx, spec, sess, func(transcript io.Writer) error {
+	return a.attachShell(spec, sess, func(transcript io.Writer) error {
 		return rt.Shell(ctx, sess, transcript)
 	})
 }
@@ -207,19 +211,23 @@ func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.S
 // runNodeShell attaches the user's terminal directly to a Kubernetes cluster
 // node container and records a transcript.
 func (a *app) runNodeShell(ctx context.Context, ns runtime.NodeSheller, spec *scenario.Spec, sess *session.Session, node string) error {
-	return a.attachShell(ctx, spec, sess, func(transcript io.Writer) error {
+	return a.attachShell(spec, sess, func(transcript io.Writer) error {
 		return ns.NodeShell(ctx, sess, node, transcript)
 	})
 }
 
-func (a *app) attachShell(_ context.Context, spec *scenario.Spec, sess *session.Session, run func(transcript io.Writer) error) error {
+func (a *app) attachShell(spec *scenario.Spec, sess *session.Session, run func(transcript io.Writer) error) error {
 	var transcript io.Writer
 	tr, err := session.OpenTranscript(sess.TranscriptPath())
 	if err != nil {
 		fmt.Fprintf(a.err, "warning: no transcript will be kept: %v\n", err)
 	} else {
 		transcript = tr
-		defer tr.Close()
+		defer func() {
+			if err := tr.Close(); err != nil {
+				fmt.Fprintf(a.err, "warning: close transcript: %v\n", err)
+			}
+		}()
 	}
 	now := a.now()
 	if sess.Expired(now) {

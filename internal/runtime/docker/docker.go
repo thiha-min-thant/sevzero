@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
@@ -44,6 +45,7 @@ const (
 
 const (
 	defaultExecTimeout = 2 * time.Minute
+	teardownTimeout    = 30 * time.Second
 	stopTimeoutSeconds = 10
 )
 
@@ -80,7 +82,7 @@ var _ runtime.Runtime = (*Runtime)(nil)
 func New(ctx context.Context, opts Options) (*Runtime, error) {
 	host := opts.Host
 	if host == "" {
-		host = defaultHost()
+		host = defaultHost(ctx)
 	}
 	clientOpts := []client.Opt{client.FromEnv}
 	if host != "" {
@@ -199,21 +201,27 @@ func (r *Runtime) Start(ctx context.Context, spec *scenario.Spec, sess *session.
 	}
 
 	if _, err := r.cli.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return fmt.Errorf("start container: %w", err)
 	}
 
 	fmt.Fprintln(r.out, "running setup.sh")
 	res, err := runtime.RunScript(ctx, r, spec, sess, scenario.FileSetup, "setup", runtime.SetupTimeoutLinux)
 	if err != nil {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return err
 	}
 	if res.ExitCode != 0 {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return fmt.Errorf("setup.sh exited %d:\n%s", res.ExitCode, res.Output())
 	}
 	return nil
+}
+
+func (r *Runtime) stopTeardown(ctx context.Context, sess *session.Session) {
+	tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), teardownTimeout)
+	defer cancel()
+	_ = r.Stop(tctx, sess)
 }
 
 // ensureImage builds tag from archive unless it already exists locally.
@@ -225,8 +233,9 @@ func (r *Runtime) ensureImage(ctx context.Context, tag string, archive []byte) e
 	cmd := exec.CommandContext(ctx, r.docker, "build", "--tag", tag, "--progress", "plain", "-")
 	cmd.Stdin = bytes.NewReader(archive)
 	var tail tailBuffer
-	cmd.Stdout = io.MultiWriter(r.out, &tail)
-	cmd.Stderr = io.MultiWriter(r.out, &tail)
+	out := &lockedWriter{w: r.out}
+	cmd.Stdout = io.MultiWriter(out, &tail)
+	cmd.Stderr = io.MultiWriter(out, &tail)
 	cmd.Env = append(os.Environ(), "DOCKER_BUILDKIT=1")
 	if r.host != "" && os.Getenv("DOCKER_HOST") == "" {
 		cmd.Env = append(cmd.Env, "DOCKER_HOST="+r.host)
@@ -289,8 +298,11 @@ func (r *Runtime) Exec(ctx context.Context, sess *session.Session, script []byte
 
 	var stdout, stderr bytes.Buffer
 	if _, err := stdcopy.StdCopy(&stdout, &stderr, att.Reader); err != nil {
-		if ctx.Err() != nil {
-			return runtime.ExecResult{}, fmt.Errorf("%s: timed out after %s", opts.Label, timeout)
+		if cerr := ctx.Err(); cerr != nil {
+			if errors.Is(cerr, context.Canceled) {
+				return runtime.ExecResult{}, fmt.Errorf("%s: cancelled: %w", opts.Label, cerr)
+			}
+			return runtime.ExecResult{}, fmt.Errorf("%s: timed out after %s: %w", opts.Label, timeout, cerr)
 		}
 		return runtime.ExecResult{}, fmt.Errorf("%s: read output: %w", opts.Label, err)
 	}
@@ -458,12 +470,27 @@ func shortID(id string) string {
 	return id
 }
 
+// lockedWriter serializes concurrent Write calls to an underlying io.Writer.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
+
 // tailBuffer keeps the last few KiB written to it, for error messages.
 type tailBuffer struct {
+	mu  sync.Mutex
 	buf bytes.Buffer
 }
 
 func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.buf.Write(p)
 	const keep = 4096
 	if t.buf.Len() > keep {
@@ -476,4 +503,8 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (t *tailBuffer) String() string { return strings.TrimSpace(t.buf.String()) }
+func (t *tailBuffer) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.TrimSpace(t.buf.String())
+}

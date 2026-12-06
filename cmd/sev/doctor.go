@@ -61,7 +61,7 @@ It exits 0 when core requirements (assets and Docker) pass and 1 when a
 required check fails.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 			return a.runDoctor(ctx)
 		},

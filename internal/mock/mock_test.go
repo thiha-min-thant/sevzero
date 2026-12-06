@@ -2,6 +2,7 @@ package mock
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -259,6 +260,18 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if fmt.Sprintf("%+v", *out) != fmt.Sprintf("%+v", *in) {
 		t.Fatalf("loaded %+v, saved %+v", *out, *in)
+	}
+	// Corrupt mock.json preserves underlying json.SyntaxError via %w.
+	if err := os.WriteFile(filepath.Join(root, "mock.json"), []byte("{bad"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err == nil {
+		t.Fatal("Load corrupt mock.json succeeded")
+	} else {
+		var syn *json.SyntaxError
+		if !errors.As(err, &syn) {
+			t.Errorf("Load corrupt mock.json error = %v, want wrapped *json.SyntaxError", err)
+		}
 	}
 }
 

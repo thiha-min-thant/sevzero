@@ -209,7 +209,11 @@ func (st *Store) Save(s *Session) error {
 		os.Remove(tmpName)
 		return err
 	}
-	return os.Rename(tmpName, final)
+	if err := os.Rename(tmpName, final); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
 }
 
 // Load reads one session by id.
@@ -338,8 +342,8 @@ func (st *Store) Record(rec Record) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	if _, err := f.Write(append(line, '\n')); err != nil {
+		_ = f.Close()
 		return err
 	}
 	return f.Close()

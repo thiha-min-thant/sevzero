@@ -242,8 +242,12 @@ func TestRunRespectsContext(t *testing.T) {
 	defer cancel()
 	time.Sleep(2 * time.Millisecond)
 	rt := &fakeRuntime{startErr: ctx.Err()}
-	if _, err := Run(ctx, rt, store, spec, Options{}); err == nil {
-		t.Error("Run succeeded with a dead context")
+	_, err := Run(ctx, rt, store, spec, Options{})
+	if err == nil {
+		t.Fatal("Run succeeded with a dead context")
+	}
+	if !errors.Is(err, ErrFailed) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Run error = %v, want both ErrFailed and context.DeadlineExceeded", err)
 	}
 }
 
