@@ -53,16 +53,15 @@ Standard scenario rules apply, plus:
 
 ### Chaos Mesh install sequence
 
-Vendored manifests live under `manifests/chaos-mesh/` (rendered with kind values: containerd socket, no dashboard, no DNS server, no daemon mTLS, one controller replica; cert Secret and `caBundle` stripped). Never run `kubectl apply -f manifests/`: it does not recurse, cannot order CRDs before objects, and three CRDs (`schedules`, `workflows`, `workflownodes`, 0.6–1.3 MB) exceed the 256 KiB `last-applied-configuration` annotation limit (`metadata.annotations: Too long`). Apply in order:
+Vendored manifests live once under `scenarios/k8s/_addons/chaos-mesh/` (rendered with kind values: containerd socket, no dashboard, no DNS server, no daemon mTLS, one controller replica; cert Secret and `caBundle` stripped) and are installed by sourcing `install.sh` (`install_chaos_mesh`). Never run `kubectl apply -f` on the directory: it cannot order CRDs before objects, and three CRDs (`schedules`, `workflows`, `workflownodes`, 0.6–1.3 MB) exceed the 256 KiB `last-applied-configuration` annotation limit (`metadata.annotations: Too long`). Apply in order:
 
-1. Namespaces (including `chaos-mesh`, which the chart omits).
-2. `kubectl apply --server-side --force-conflicts -f manifests/chaos-mesh/00-crd.yaml`, then `kubectl wait --for=condition=Established crd --all`.
+1. Namespaces (including `chaos-mesh`, which the chart omits) and application manifests (so pulls overlap and workload creation timestamps precede `job/chaos-mesh-webhook-certgen-patch`).
+2. `kubectl apply --server-side --force-conflicts -f 00-crd.yaml`, then `kubectl wait --for=condition=Established crd --all`.
 3. `10-chaos-mesh.yaml` (RBAC, controller-manager, daemon, webhooks without `caBundle`), then `20-webhook-certs.yaml` (certgen RBAC + `create` Job writing `tls.crt`, `tls.key`, `ca` to the controller Secret).
-4. Application manifests (pulls images while Chaos Mesh starts).
-5. Wait for the `create` Job; delete any still-Pending `chaos-controller-manager` pod (avoids kubelet secret-mount backoff up to 2m).
-6. `21-webhook-certs-patch.yaml` (`patch` Job: one container per webhook config, `--patch-mutating`/`--patch-validating`, no `--cert-name`/`--key-name`, reads `ca` from Secret) and wait for it.
-7. `rollout status` for controller-manager, daemon, and application.
-8. Apply the chaos object (retry ~1m while webhook with `failurePolicy: Fail` binds; controller has no readiness probe), then poll for the symptom.
+4. Wait for the `create` Job; delete any still-Pending `chaos-controller-manager` pod (avoids kubelet secret-mount backoff up to 2m).
+5. `21-webhook-certs-patch.yaml` (`patch` Job: one container per webhook config, `--patch-mutating`/`--patch-validating`, no `--cert-name`/`--key-name`, reads `ca` from Secret) and wait for it.
+6. `rollout status` for controller-manager, daemon, and application.
+7. Apply the chaos object (retry ~1m while webhook with `failurePolicy: Fail` binds; controller has no readiness probe), then poll for the symptom.
 
 ### Grading (`check.sh`)
 
@@ -123,7 +122,7 @@ Never trust trainee-writable state alone: pair readable `/proc/<pid>/environ` no
 ## Phase 2
 
 - Add a `chaos:` block in `scenario.yaml` (validated against the matrix, shown in `sev start`, filterable in `sev list`).
-- Consolidate per-scenario Chaos Mesh manifests into `scenarios/k8s/_addons/` with a CI render check matching Cilium's.
+- Add a CI render check for `scenarios/k8s/_addons/chaos-mesh/` matching Cilium's.
 - Digest-pin `debian:13-slim` across all scenarios and record the package versions fingerprints depend on.
 - Print a post-check debrief naming the tool and the fingerprint the trainee could have used.
 - Add `IOChaos`/`HTTPChaos` (mutating webhook + `chaos-mesh.org/inject=enabled`), `DNSChaos`, and the LitmusChaos operator.
