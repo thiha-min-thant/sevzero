@@ -224,12 +224,12 @@ for p in pkgs:
     found[(name, version)] = purls
 
 expected = [
-    ("github.com/go-chi/chi/v5", "v5.2.1", "pkg:golang/"),
-    ("golang.org/x/crypto", "v0.35.0", "pkg:golang/"),
-    ("google.golang.org/grpc", "v1.71.0", "pkg:golang/"),
+    ("github.com/go-chi/chi/v5", "v5.4.0", "pkg:golang/"),
+    ("golang.org/x/crypto", "v0.52.0", "pkg:golang/"),
+    ("google.golang.org/grpc", "v1.83.1", "pkg:golang/"),
     ("gopkg.in/yaml.v3", "v3.0.1", "pkg:golang/"),
-    ("requests", "2.32.3", "pkg:pypi/"),
-    ("urllib3", "2.3.0", "pkg:pypi/"),
+    ("requests", "2.33.0", "pkg:pypi/"),
+    ("urllib3", "2.8.0", "pkg:pypi/"),
 ]
 
 missing = []
