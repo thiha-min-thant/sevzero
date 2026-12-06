@@ -18,7 +18,7 @@ cannot infer, and propose defaults for the rest:
 
 - **Topic and name**: lowercase, dashes, filed by failure domain
   (`load`, `network`, `time`, `io`, `disk`, `process`...), never by tool
-  name. Run `bin/sev list` and read the README table so the new one is
+  name. Run `bin/sev list` and read `docs/scenarios.md` so the new one is
   not a near duplicate of an existing lesson.
 - **Story**: who owns the broken thing, what the on-call sees, what must
   survive the fix. Fictional names in the repository's universe, two of them:
@@ -118,9 +118,9 @@ weak; fix the check, not the shortcut list. Stop the session with
 
 ## 5. Finish
 
-- Add the row to the README table and bump the counts in the sentence
-  above it. CI picks up the scenario from its directory and deals runners
-  automatically, so nothing in `.github/workflows/ci.yml` changes.
+- Add the row to `docs/scenarios.md` and bump the counts in `README.md` and
+  `docs/scenarios.md`. CI picks up the scenario from its directory and deals
+  runners automatically, so nothing in `.github/workflows/ci.yml` changes.
 - List the shortcuts you tried, and the FAIL line each produced, in the
   pull request (the CONTRIBUTING checklist asks for them) together with
   the `sev validate` output.
