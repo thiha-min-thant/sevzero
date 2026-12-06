@@ -332,14 +332,13 @@ func Find(root, ref string) (*Spec, error) {
 				return nil, err
 			}
 		}
-		ids := make([]string, len(specs))
-		for i, s := range specs {
-			ids[i] = s.ID
-		}
-		if len(ids) == 0 {
+		if len(specs) == 0 {
 			return nil, fmt.Errorf("scenario %q not found: no scenarios under %s", ref, root)
 		}
-		return nil, fmt.Errorf("scenario %q not found; available: %s", ref, strings.Join(ids, ", "))
+		if suggestions := suggestScenarios(ref, specs, 5); len(suggestions) > 0 {
+			return nil, fmt.Errorf("scenario %q not found; did you mean:\n  %s\nrun 'sev list' to see all scenarios", ref, strings.Join(suggestions, "\n  "))
+		}
+		return nil, fmt.Errorf("scenario %q not found; run 'sev list' to see all scenarios", ref)
 	default:
 		ids := make([]string, len(matches))
 		for i, s := range matches {
@@ -377,4 +376,108 @@ func contains(list []string, v string) bool {
 		}
 	}
 	return false
+}
+
+type scenarioCandidate struct {
+	id    string
+	tier  int
+	score int
+}
+
+// suggestScenarios returns up to limit scenario IDs closest to ref using
+// case-insensitive substring, token overlap, and Levenshtein distance.
+func suggestScenarios(ref string, specs []*Spec, limit int) []string {
+	q := strings.ToLower(strings.TrimSpace(ref))
+	if q == "" || limit <= 0 {
+		return nil
+	}
+	qTokens := splitTokens(q)
+	maxDist := len([]rune(q))/3 + 1
+	if maxDist < 2 {
+		maxDist = 2
+	}
+
+	var cands []scenarioCandidate
+	for _, s := range specs {
+		id := strings.ToLower(s.ID)
+		name := strings.ToLower(s.Name())
+		topicName := strings.ToLower(s.Topic + "/" + s.Name())
+
+		dist := min(levenshtein(q, name), levenshtein(q, topicName), levenshtein(q, id))
+		if strings.Contains(name, q) || strings.Contains(id, q) {
+			cands = append(cands, scenarioCandidate{id: s.ID, tier: 0, score: dist})
+			continue
+		}
+		if overlap := tokenOverlap(qTokens, splitTokens(id)); overlap > 0 {
+			cands = append(cands, scenarioCandidate{id: s.ID, tier: 1, score: (len(qTokens)-overlap)*100 + dist})
+			continue
+		}
+		if dist <= maxDist {
+			cands = append(cands, scenarioCandidate{id: s.ID, tier: 2, score: dist})
+		}
+	}
+
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].tier != cands[j].tier {
+			return cands[i].tier < cands[j].tier
+		}
+		if cands[i].score != cands[j].score {
+			return cands[i].score < cands[j].score
+		}
+		return cands[i].id < cands[j].id
+	})
+	if len(cands) > limit {
+		cands = cands[:limit]
+	}
+	out := make([]string, len(cands))
+	for i, c := range cands {
+		out[i] = c.id
+	}
+	return out
+}
+
+func splitTokens(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool {
+		return r == '/' || r == '-' || r == '_' || r == ' '
+	})
+}
+
+func tokenOverlap(queryTokens, targetTokens []string) int {
+	hits := 0
+	for _, qt := range queryTokens {
+		for _, tt := range targetTokens {
+			if qt == tt || (len(qt) >= 3 && strings.Contains(tt, qt)) {
+				hits++
+				break
+			}
+		}
+	}
+	return hits
+}
+
+func levenshtein(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	if len(ra) == 0 {
+		return len(rb)
+	}
+	if len(rb) == 0 {
+		return len(ra)
+	}
+	prev := make([]int, len(rb)+1)
+	curr := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		curr[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			curr[j] = min(prev[j]+1, curr[j-1]+1, prev[j-1]+cost)
+		}
+		prev, curr = curr, prev
+	}
+	return prev[len(rb)]
 }

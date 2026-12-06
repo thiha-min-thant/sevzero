@@ -16,8 +16,10 @@ func newCheckCmd(a *app) *cobra.Command {
 		flag      string
 	)
 	cmd := &cobra.Command{
-		Use:   "check [scenario] [--flag sev{...}]",
-		Short: "Grade the current fix, or the flag you found (exit 0 pass, 1 fail, 2 error)",
+		Use:               "check [scenario] [--flag sev{...}]",
+		Short:             "Grade the current fix, or the flag you found (exit 0 pass, 1 fail, 2 error)",
+		GroupID:           groupLab,
+		ValidArgsFunction: a.completeActiveScenarios,
 		Long: `check runs the scenario's check.sh and reports pass or fail. A fix scenario
 is graded on the state of the environment, and so is a task scenario, on
 what you built. A ctf scenario is graded on the flag you submit with
@@ -79,6 +81,7 @@ to keep is intact.`,
 		},
 	}
 	cmd.Flags().StringVar(&sessionID, "session", "", "session id (needed when several sessions are active)")
+	_ = cmd.RegisterFlagCompletionFunc("session", a.completeSessions)
 	cmd.Flags().StringVar(&flag, "flag", "", "the flag found in a ctf scenario, e.g. sev{0123456789abcdef}")
 	return cmd
 }

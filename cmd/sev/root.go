@@ -7,6 +7,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Command group IDs shown in `sev --help`.
+const (
+	groupLab   = "lab"
+	groupExams = "exams"
+	groupTools = "tools"
+)
+
 // Exit codes. Scripts and CI rely on them.
 const (
 	exitCodeOK    = 0
@@ -38,15 +45,28 @@ func newRootCmd() *cobra.Command {
 your fix. Linux scenarios run in a hardened container; Kubernetes scenarios
 run in a throwaway kind cluster with its own kubeconfig.
 
-For the six Kubestronaut exams, sev exam shows what there is to practise
-per curriculum domain and how much of it you have done cleanly, and sev
-quiz asks the multiple-choice questions for the two associate exams.`,
+Run sev doctor first to check that your scenarios, quizzes, Docker daemon,
+and optional Kubernetes tools are ready. For the six Kubestronaut exams,
+sev exam shows your scorecard per curriculum domain, sev quiz asks
+multiple-choice questions for the two associate exams, and sev mock runs
+timed mock papers and hands-on sittings.`,
+		Example: `  sev doctor                             # check local prerequisites
+  sev list                               # browse available scenarios
+  sev start linux/process/runaway-logger # start a scenario and open a shell
+  sev exam                               # view Kubestronaut readiness
+  sev mock cka                           # start a timed hands-on mock`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().StringVar(&opts.scenariosDir, "scenarios", defaultScenariosDir(), "directory containing scenarios (env SEV_SCENARIOS)")
 	root.PersistentFlags().StringVar(&opts.quizzesDir, "quizzes", defaultQuizzesDir(), "directory containing question banks (env SEV_QUIZZES)")
 	root.PersistentFlags().StringVar(&opts.home, "home", defaultHome(), "directory for sessions and run records (env SEV_HOME)")
+
+	root.AddGroup(
+		&cobra.Group{ID: groupLab, Title: "Lab:"},
+		&cobra.Group{ID: groupExams, Title: "Exams:"},
+		&cobra.Group{ID: groupTools, Title: "Tools:"},
+	)
 
 	a := newApp(opts)
 	root.AddCommand(
@@ -56,10 +76,11 @@ quiz asks the multiple-choice questions for the two associate exams.`,
 		newCheckCmd(a),
 		newHintCmd(a),
 		newStopCmd(a),
-		newValidateCmd(a),
 		newExamCmd(a),
 		newQuizCmd(a),
 		newMockCmd(a),
+		newDoctorCmd(a),
+		newValidateCmd(a),
 		newVersionCmd(),
 	)
 	return root

@@ -17,8 +17,10 @@ func newStartCmd(a *app) *cobra.Command {
 		noShell bool
 	)
 	cmd := &cobra.Command{
-		Use:   "start <scenario>",
-		Short: "Start a scenario and open a shell into it",
+		Use:               "start <scenario>",
+		Short:             "Start a scenario and open a shell into it",
+		GroupID:           groupLab,
+		ValidArgsFunction: a.completeScenarios,
 		Long: `start builds the environment, breaks it the way the scenario describes,
 and drops you into a shell. The brief, the sandbox baseline and any extra
 privileges the scenario requests are printed first.`,

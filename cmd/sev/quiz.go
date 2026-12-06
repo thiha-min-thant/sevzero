@@ -22,8 +22,10 @@ func newQuizCmd(a *app) *cobra.Command {
 		seed   int64
 	)
 	cmd := &cobra.Command{
-		Use:   "quiz <exam>",
-		Short: "Answer multiple-choice questions for an exam (exit 0 all right, 1 not yet)",
+		Use:               "quiz <exam>",
+		Short:             "Answer multiple-choice questions for an exam (exit 0 all right, 1 not yet)",
+		GroupID:           groupExams,
+		ValidArgsFunction: a.completeQuizExams,
 		Long: `quiz asks questions from quizzes/<exam>.yaml one at a time, with the options
 in a different order every run. After each answer it says whether you were
 right, why, and which page of the official documentation settles it. Every
@@ -37,13 +39,19 @@ last time, then the rest.`,
 			if !ok {
 				return fmt.Errorf("unknown exam %q (known: %s)", args[0], strings.Join(exam.IDs(), ", "))
 			}
+			if e.Format != exam.FormatMultipleChoice {
+				return fmt.Errorf("%s is a %s exam and has no multiple-choice question bank; see `sev list --exam %s`",
+					e.ID, e.Format, e.ID)
+			}
+			if err := a.requireQuizzesDir(); err != nil {
+				return err
+			}
 			bank, err := quiz.LoadExam(a.opts.quizzesDir, e.ID)
 			if err != nil {
 				return err
 			}
 			if bank == nil {
-				return fmt.Errorf("no question bank for %s under %s (use --quizzes or SEV_QUIZZES); %s is a %s exam, see `sev list --exam %s`",
-					e.ID, a.opts.quizzesDir, e.ID, e.Format, e.ID)
+				return fmt.Errorf("no question bank for %s under %s (use --quizzes or SEV_QUIZZES)", e.ID, a.opts.quizzesDir)
 			}
 			if domain != "" {
 				if _, found := e.Domain(domain); !found {

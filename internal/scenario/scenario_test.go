@@ -219,7 +219,7 @@ func TestDiscoverAndFind(t *testing.T) {
 			t.Errorf("Find(%q) = %v, %v", ref, spec, err)
 		}
 	}
-	if _, err := Find(root, "nope"); err == nil || !strings.Contains(err.Error(), "available") {
+	if _, err := Find(root, "nope"); err == nil || !strings.Contains(err.Error(), "run 'sev list' to see all scenarios") {
 		t.Errorf("Find(nope) = %v", err)
 	}
 	if _, err := Find(root, "broken-one"); err == nil || !strings.Contains(err.Error(), "level") {
@@ -239,4 +239,85 @@ func TestDiscoverAndFind(t *testing.T) {
 	if spec, err := Find(root, "process/runaway-logger"); err == nil || spec != nil {
 		t.Errorf("Find(topic/name ambiguous) = %v, %v", spec, err)
 	}
+}
+
+func TestFindSuggestions(t *testing.T) {
+	root := t.TempDir()
+	ids := []string{
+		"linux/process/runaway-logger",
+		"linux/process/zombie-reaper",
+		"linux/network/broken-dns",
+		"k8s/rbac/forbidden-settings",
+		"k8s/workloads/stuck-rollout",
+		"k8s/workloads/crash-loop",
+		"k8s/workloads/oom-killed",
+		"k8s/workloads/probe-fail",
+		"k8s/workloads/sidecar-stuck",
+		"k8s/workloads/init-blocked",
+	}
+	for _, id := range ids {
+		parts := strings.Split(id, "/")
+		base := goodYAML
+		if parts[0] == "k8s" {
+			base = goodK8sYAML
+		}
+		y := strings.Replace(base, "id: linux/process/runaway-logger", "id: "+id, 1)
+		y = strings.Replace(y, "id: k8s/rbac/forbidden-settings", "id: "+id, 1)
+		y = strings.Replace(y, "topic: process", "topic: "+parts[1], 1)
+		y = strings.Replace(y, "topic: rbac", "topic: "+parts[1], 1)
+		writeScenario(t, root, id, y)
+	}
+
+	t.Run("typo suggests closest match", func(t *testing.T) {
+		_, err := Find(root, "runaway-loger")
+		if err == nil {
+			t.Fatal("expected error for typo")
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "did you mean:") {
+			t.Errorf("expected 'did you mean:', got: %s", msg)
+		}
+		if !strings.Contains(msg, "linux/process/runaway-logger") {
+			t.Errorf("expected linux/process/runaway-logger suggestion, got: %s", msg)
+		}
+		if !strings.Contains(msg, "run 'sev list' to see all scenarios") {
+			t.Errorf("expected sev list hint, got: %s", msg)
+		}
+		if strings.Contains(msg, "k8s/workloads/init-blocked") {
+			t.Errorf("should not dump unrelated scenarios, got: %s", msg)
+		}
+	})
+
+	t.Run("substring caps at 5 suggestions", func(t *testing.T) {
+		_, err := Find(root, "workloads")
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		msg := err.Error()
+		lines := strings.Split(msg, "\n")
+		// Header + up to 5 indented suggestions + footer
+		indented := 0
+		for _, l := range lines {
+			if strings.HasPrefix(l, "  ") {
+				indented++
+			}
+		}
+		if indented != 5 {
+			t.Errorf("got %d suggestions, want 5:\n%s", indented, msg)
+		}
+	})
+
+	t.Run("unrelated query gives concise hint", func(t *testing.T) {
+		_, err := Find(root, "zzzzzz")
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		msg := err.Error()
+		if strings.Contains(msg, "did you mean:") {
+			t.Errorf("unexpected suggestions for unrelated query: %s", msg)
+		}
+		if !strings.Contains(msg, "run 'sev list' to see all scenarios") {
+			t.Errorf("missing sev list hint: %s", msg)
+		}
+	})
 }

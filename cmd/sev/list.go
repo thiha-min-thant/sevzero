@@ -19,10 +19,14 @@ func newListCmd(a *app) *cobra.Command {
 		examID string
 	)
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List available scenarios and active sessions",
-		Args:  cobra.NoArgs,
+		Use:     "list",
+		Short:   "List available scenarios and active sessions",
+		GroupID: groupLab,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := a.requireScenariosDir(); err != nil {
+				return err
+			}
 			specs, err := scenario.Discover(a.opts.scenariosDir)
 			if err != nil {
 				fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
@@ -72,6 +76,7 @@ func newListCmd(a *app) *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print scenarios as JSON")
 	cmd.Flags().StringVar(&examID, "exam", "", "only scenarios tagged as practice for this exam (kcna, kcsa, cka, ckad, cks, ckne)")
+	_ = cmd.RegisterFlagCompletionFunc("exam", a.completeExamFlag)
 	return cmd
 }
 

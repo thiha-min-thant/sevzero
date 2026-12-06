@@ -27,8 +27,10 @@ func newMockCmd(a *app) *cobra.Command {
 		short     bool
 	)
 	cmd := &cobra.Command{
-		Use:   "mock [kcna|kcsa|cka|ckad|cks|ckne]",
-		Short: "Sit a timed mock exam drawn in the proportions of the curriculum",
+		Use:               "mock [kcna|kcsa|cka|ckad|cks|ckne]",
+		Short:             "Sit a timed mock exam drawn in the proportions of the curriculum",
+		GroupID:           groupExams,
+		ValidArgsFunction: a.completeExams,
 		Long: `mock rehearses the pace of an exam, not just its topics.
 
 For a multiple-choice exam (kcna, kcsa) it asks a paper of questions drawn by
@@ -147,6 +149,9 @@ func minutes(d time.Duration) string {
 const mockCaveat = "A sitting draws only from what this repository holds; the score says how this sitting went, not what the exam will."
 
 func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand.Rand) error {
+	if err := a.requireQuizzesDir(); err != nil {
+		return err
+	}
 	bank, err := quiz.LoadExam(a.opts.quizzesDir, e.ID)
 	if err != nil {
 		return err
@@ -233,6 +238,9 @@ func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *ran
 	if current != nil && current.Running(now) {
 		return fmt.Errorf("a %s sitting is running until %s; `sev mock` shows it, `sev mock --end` closes it",
 			strings.ToUpper(current.Exam), current.EndsAt().Local().Format("15:04"))
+	}
+	if err := a.requireScenariosDir(); err != nil {
+		return err
 	}
 	specs, err := scenario.Discover(a.opts.scenariosDir)
 	if err != nil {
