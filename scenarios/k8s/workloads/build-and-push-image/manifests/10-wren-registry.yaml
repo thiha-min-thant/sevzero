@@ -1,0 +1,55 @@
+# Provenance:
+#   Image: ghcr.io/distribution/distribution:3.0.0@sha256:4ba3adf47f5c866e9a29288c758c5328ef03396cb8f5f6454463655fa8bc83e2
+#   Upstream: https://github.com/distribution/distribution (CNCF Distribution Registry v3.0.0)
+#   Platforms: multi-arch OCI index (linux/amd64, linux/arm64, ...)
+#
+# In-cluster OCI registry exposed both on ClusterIP :5000 (for in-cluster
+# builder pushes) and NodePort :30500 (so kubelet/containerd on the kind node
+# pulls localhost:30500/... over plain HTTP without node config edits).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-registry
+  namespace: wren
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-registry
+  template:
+    metadata:
+      labels:
+        app: wren-registry
+    spec:
+      containers:
+        - name: registry
+          image: ghcr.io/distribution/distribution:3.0.0@sha256:4ba3adf47f5c866e9a29288c758c5328ef03396cb8f5f6454463655fa8bc83e2
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: 5000
+            initialDelaySeconds: 2
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wren-registry
+  namespace: wren
+spec:
+  type: NodePort
+  selector:
+    app: wren-registry
+  ports:
+    - name: registry
+      port: 5000
+      targetPort: 5000
+      nodePort: 30500
