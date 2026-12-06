@@ -44,6 +44,13 @@ type Runtime interface {
 	Stop(ctx context.Context, sess *session.Session) error
 }
 
+// NodeSheller is an optional interface implemented by runtimes that can
+// attach an interactive shell directly to one of the session's cluster
+// nodes (for example, kind node containers).
+type NodeSheller interface {
+	NodeShell(ctx context.Context, sess *session.Session, node string, transcript io.Writer) error
+}
+
 // ExecOptions controls a script run.
 type ExecOptions struct {
 	// Label names the script in errors and logs: "setup", "check", "solution".

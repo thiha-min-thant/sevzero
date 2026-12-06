@@ -93,10 +93,11 @@ type Options struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
-	// KindBinary and KubectlBinary override the executables. Empty means
-	// "kind" and "kubectl" on PATH.
+	// KindBinary, KubectlBinary and DockerBinary override the executables.
+	// Empty means "kind", "kubectl" and "docker" on PATH.
 	KindBinary    string
 	KubectlBinary string
+	DockerBinary  string
 
 	// Testing hooks. nil means the real thing.
 	run         runner
@@ -114,6 +115,7 @@ type Runtime struct {
 	stderr      io.Writer
 	kind        string
 	kubectl     string
+	docker      string
 	run         runner
 	lookPath    func(string) (string, error)
 	interactive func(ctx context.Context, name string, args, env []string) error
@@ -121,13 +123,16 @@ type Runtime struct {
 	environ     func() []string
 }
 
-var _ runtime.Runtime = (*Runtime)(nil)
+var (
+	_ runtime.Runtime     = (*Runtime)(nil)
+	_ runtime.NodeSheller = (*Runtime)(nil)
+)
 
 // New checks that kind and kubectl are available.
 func New(ctx context.Context, opts Options) (*Runtime, error) {
 	r := &Runtime{
 		out: opts.Out, stdin: opts.Stdin, stdout: opts.Stdout, stderr: opts.Stderr,
-		kind: opts.KindBinary, kubectl: opts.KubectlBinary,
+		kind: opts.KindBinary, kubectl: opts.KubectlBinary, docker: opts.DockerBinary,
 		run: opts.run, lookPath: opts.lookPath, interactive: opts.interactive, goos: opts.goos, environ: opts.environ,
 	}
 	if r.out == nil {
@@ -147,6 +152,9 @@ func New(ctx context.Context, opts Options) (*Runtime, error) {
 	}
 	if r.kubectl == "" {
 		r.kubectl = "kubectl"
+	}
+	if r.docker == "" {
+		r.docker = "docker"
 	}
 	if r.run == nil {
 		r.run = execRunner
@@ -194,7 +202,7 @@ func (r *Runtime) Start(ctx context.Context, spec *scenario.Spec, sess *session.
 	res, err := r.run(ctx, command{
 		name: r.kind,
 		args: []string{"create", "cluster", "--name", name, "--config", spec.Path(scenario.FileCluster), "--kubeconfig", kubeconfig, "--wait", waitFor(spec.Path(scenario.FileCluster))},
-		env:  r.scriptEnv(kubeconfig, spec.Dir, nil),
+		env:  r.scriptEnv(name, kubeconfig, spec.Dir, nil),
 	}, r.out)
 	if err != nil {
 		_ = r.Stop(context.WithoutCancel(ctx), sess)
@@ -222,14 +230,24 @@ func (r *Runtime) Start(ctx context.Context, spec *scenario.Spec, sess *session.
 	return nil
 }
 
+// clusterNameFor returns the kind cluster name recorded on the session,
+// falling back to the derived name before Start has recorded it.
+func clusterNameFor(sess *session.Session) string {
+	if name := sess.Runtime[keyCluster]; name != "" {
+		return name
+	}
+	return ClusterName(sess)
+}
+
 // scriptEnv builds the environment for kind, kubectl and scenario scripts.
 // It deliberately starts from a minimal set rather than the user's
 // environment so an inherited KUBECONFIG can never leak in.
-func (r *Runtime) scriptEnv(kubeconfig, scenarioDir string, extra []string) []string {
+func (r *Runtime) scriptEnv(clusterName, kubeconfig, scenarioDir string, extra []string) []string {
 	env := []string{
 		"KUBECONFIG=" + kubeconfig,
 		"KUBECACHEDIR=" + filepath.Join(filepath.Dir(kubeconfig), "kube-cache"),
 		"SEV_SCENARIO_DIR=" + scenarioDir,
+		"SEV_CLUSTER=" + clusterName,
 	}
 	for _, key := range []string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "USER", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "SSL_CERT_FILE", "http_proxy", "https_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"} {
 		if v, ok := lookupEnv(r.environ(), key); ok {
@@ -264,7 +282,7 @@ func (r *Runtime) Exec(ctx context.Context, sess *session.Session, script []byte
 	res, err := r.run(ctx, command{
 		name:  "bash",
 		args:  []string{"-s"},
-		env:   r.scriptEnv(kubeconfig, sess.Runtime[keyScenarioDir], opts.Env),
+		env:   r.scriptEnv(clusterNameFor(sess), kubeconfig, sess.Runtime[keyScenarioDir], opts.Env),
 		dir:   sess.Runtime[keyScenarioDir],
 		stdin: bytes.NewReader(script),
 	}, nil)
@@ -299,32 +317,139 @@ func (r *Runtime) Shell(ctx context.Context, sess *session.Session, _ io.Writer)
 	if !recorded {
 		fmt.Fprintln(r.stderr, "note: script(1) is unavailable, so no transcript will be kept for this shell")
 	}
+	env := r.shellEnv(sess, kubeconfig)
+	fmt.Fprintf(r.stderr, "KUBECONFIG=%s (cluster %s)\n", kubeconfig, clusterNameFor(sess))
+	return r.interactive(ctx, name, args, env)
+}
+
+// NodeShell implements runtime.NodeSheller: attach an interactive bash shell
+// inside one of the session's own kind node containers via docker exec -it.
+// Only node containers returned by `kind get nodes --name <cluster>` are
+// accepted, so arbitrary host containers can never be targeted.
+func (r *Runtime) NodeShell(ctx context.Context, sess *session.Session, node string, _ io.Writer) error {
+	cluster := sess.Runtime[keyCluster]
+	kubeconfig := sess.Runtime[keyKubeconfig]
+	if cluster == "" || kubeconfig == "" {
+		return runtime.ErrNotRunning
+	}
+	if _, err := os.Stat(kubeconfig); err != nil {
+		return fmt.Errorf("%w: kubeconfig %s is missing", runtime.ErrNotRunning, kubeconfig)
+	}
+	if _, err := r.lookPath(r.docker); err != nil {
+		return fmt.Errorf("%s is not installed or not on PATH; node shells require docker", r.docker)
+	}
+	nodes, err := r.clusterNodes(ctx, cluster, kubeconfig, sess.Runtime[keyScenarioDir])
+	if err != nil {
+		return err
+	}
+	container, err := resolveNode(cluster, nodes, node)
+	if err != nil {
+		return err
+	}
+	_, scriptErr := r.lookPath("script")
+	hasScript := scriptErr == nil
+	argv := []string{r.docker, "exec", "-it", container, "bash"}
+	name, args, recorded := interactiveCommand(r.goos, argv, sess.TranscriptPath(), hasScript)
+	if !recorded {
+		fmt.Fprintln(r.stderr, "note: script(1) is unavailable, so no transcript will be kept for this shell")
+	}
+	env := r.shellEnv(sess, kubeconfig)
+	fmt.Fprintf(r.stderr, "Node shell: %s (cluster %s)\n", container, cluster)
+	return r.interactive(ctx, name, args, env)
+}
+
+func (r *Runtime) shellEnv(sess *session.Session, kubeconfig string) []string {
 	env := []string{}
 	for _, kv := range r.environ() {
-		if strings.HasPrefix(kv, "KUBECONFIG=") || strings.HasPrefix(kv, "KUBECACHEDIR=") {
+		if strings.HasPrefix(kv, "KUBECONFIG=") || strings.HasPrefix(kv, "KUBECACHEDIR=") || strings.HasPrefix(kv, "SEV_CLUSTER=") {
 			continue
 		}
 		env = append(env, kv)
 	}
-	env = append(env,
+	return append(env,
 		"KUBECONFIG="+kubeconfig,
 		"KUBECACHEDIR="+filepath.Join(filepath.Dir(kubeconfig), "kube-cache"),
 		"SEV_SESSION_ID="+sess.ID,
 		"SEV_SCENARIO_ID="+sess.ScenarioID,
+		"SEV_CLUSTER="+clusterNameFor(sess),
 	)
-	fmt.Fprintf(r.stderr, "KUBECONFIG=%s (cluster %s)\n", kubeconfig, sess.Runtime[keyCluster])
-	return r.interactive(ctx, name, args, env)
+}
+
+func (r *Runtime) clusterNodes(ctx context.Context, cluster, kubeconfig, scenarioDir string) ([]string, error) {
+	res, err := r.run(ctx, command{
+		name: r.kind,
+		args: []string{"get", "nodes", "--name", cluster},
+		env:  r.scriptEnv(cluster, kubeconfig, scenarioDir, nil),
+	}, nil)
+	if err != nil {
+		return nil, fmt.Errorf("kind get nodes: %w", err)
+	}
+	if res.exitCode != 0 {
+		return nil, fmt.Errorf("kind get nodes exited %d:\n%s", res.exitCode, tail(res.stderr+res.stdout))
+	}
+	var nodes []string
+	for _, line := range strings.Split(res.stdout, "\n") {
+		if n := strings.TrimSpace(line); n != "" {
+			nodes = append(nodes, n)
+		}
+	}
+	if len(nodes) == 0 {
+		return nil, fmt.Errorf("%w: no nodes found for kind cluster %s", runtime.ErrNotRunning, cluster)
+	}
+	return nodes, nil
+}
+
+// resolveNode maps a user-supplied node selector (exact container name,
+// cluster role suffix such as "worker" or "control-plane3", or unique
+// dash-delimited suffix) to one of the session's kind node containers.
+func resolveNode(cluster string, nodes []string, target string) (string, error) {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return "", fmt.Errorf("node name is empty; valid nodes: %s", strings.Join(nodes, ", "))
+	}
+	for _, n := range nodes {
+		if n == target {
+			return n, nil
+		}
+	}
+	prefixed := cluster + "-" + target
+	for _, n := range nodes {
+		if n == prefixed {
+			return n, nil
+		}
+	}
+	suffix := "-" + target
+	var matches []string
+	for _, n := range nodes {
+		if strings.HasSuffix(n, suffix) {
+			matches = append(matches, n)
+		}
+	}
+	if len(matches) == 1 {
+		return matches[0], nil
+	}
+	if len(matches) > 1 {
+		return "", fmt.Errorf("node %q is ambiguous (matches: %s); valid nodes: %s", target, strings.Join(matches, ", "), strings.Join(nodes, ", "))
+	}
+	return "", fmt.Errorf("node %q is not part of cluster %s; valid nodes: %s", target, cluster, strings.Join(nodes, ", "))
 }
 
 // shellCommand decides how to launch the host shell. recorded reports
 // whether a transcript will be written.
 func shellCommand(goos, shell, transcript string, hasScript bool) (name string, args []string, recorded bool) {
+	return interactiveCommand(goos, []string{shell}, transcript, hasScript)
+}
+
+func interactiveCommand(goos string, argv []string, transcript string, hasScript bool) (name string, args []string, recorded bool) {
 	if hasScript {
-		if cmd, ok := session.ScriptCommand(goos, []string{shell}, transcript); ok {
+		if cmd, ok := session.ScriptCommand(goos, argv, transcript); ok {
 			return cmd[0], cmd[1:], true
 		}
 	}
-	return shell, nil, false
+	if len(argv) == 0 {
+		return "", nil, false
+	}
+	return argv[0], argv[1:], false
 }
 
 func (r *Runtime) runInteractive(ctx context.Context, name string, args, env []string) error {
@@ -360,7 +485,7 @@ func (r *Runtime) Stop(ctx context.Context, sess *session.Session) error {
 	res, err := r.run(ctx, command{
 		name: r.kind,
 		args: []string{"delete", "cluster", "--name", name, "--kubeconfig", kubeconfig},
-		env:  r.scriptEnv(kubeconfig, sess.Runtime[keyScenarioDir], nil),
+		env:  r.scriptEnv(name, kubeconfig, sess.Runtime[keyScenarioDir], nil),
 	}, r.out)
 	if err != nil {
 		return fmt.Errorf("kind delete cluster: %w", err)

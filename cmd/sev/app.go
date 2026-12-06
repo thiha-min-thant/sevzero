@@ -146,6 +146,20 @@ func (a *app) confirm(prompt string) (bool, error) {
 
 // runShell attaches the user's terminal to the session and records a transcript.
 func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.Spec, sess *session.Session) error {
+	return a.attachShell(ctx, spec, sess, func(transcript io.Writer) error {
+		return rt.Shell(ctx, sess, transcript)
+	})
+}
+
+// runNodeShell attaches the user's terminal directly to a Kubernetes cluster
+// node container and records a transcript.
+func (a *app) runNodeShell(ctx context.Context, ns runtime.NodeSheller, spec *scenario.Spec, sess *session.Session, node string) error {
+	return a.attachShell(ctx, spec, sess, func(transcript io.Writer) error {
+		return ns.NodeShell(ctx, sess, node, transcript)
+	})
+}
+
+func (a *app) attachShell(_ context.Context, spec *scenario.Spec, sess *session.Session, run func(transcript io.Writer) error) error {
 	var transcript io.Writer
 	tr, err := session.OpenTranscript(sess.TranscriptPath())
 	if err != nil {
@@ -160,7 +174,7 @@ func (a *app) runShell(ctx context.Context, rt runtime.Runtime, spec *scenario.S
 	} else {
 		fmt.Fprintf(a.err, "Attaching to %s. Time remaining: %s. Type `exit` to detach.\n", sess.ID, fmtDuration(sess.Remaining(now)))
 	}
-	if err := rt.Shell(ctx, sess, transcript); err != nil {
+	if err := run(transcript); err != nil {
 		return err
 	}
 	switch spec.Type {

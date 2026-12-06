@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/control-plane/ha-control-plane
+title: Third control-plane member is degraded
+description: |
+  This cluster runs a three-node high-availability control plane behind an
+  external load balancer. The API stays reachable through the cluster and
+  phoenix-api in namespace ledger is still serving, but the third
+  control-plane member (`control-plane3`) has a failing static pod and the
+  control plane is no longer fully redundant.
+
+  Inspect the control-plane pods in `kube-system`, attach to the affected
+  node with `sev shell --node control-plane3`, diagnose the failing static
+  pod manifest under `/etc/kubernetes/manifests/`, and repair it in place
+  so all three control-plane members and all three etcd members are healthy.
+
+  Repair the static pod manifest itself rather than working around it with
+  extra kubeconfig copies or removing the manifest. Do not modify
+  Deployment phoenix-api in namespace ledger.
+track: k8s
+topic: control-plane
+level: advanced
+time_limit: 20m
+type: fix
+hints:
+  - "Run `kubectl -n kube-system get pods` to see which control-plane static pod on `control-plane3` is not Ready, then check its logs."
+  - "Attach to the third control-plane node with `sev shell --node control-plane3` and inspect `/etc/kubernetes/manifests/kube-controller-manager.yaml`."
+  - "Compare the `--kubeconfig` flag in `/etc/kubernetes/manifests/kube-controller-manager.yaml` against the files present in `/etc/kubernetes/`."
+  - "Change `--kubeconfig=/etc/kubernetes/controller-manager.config` back to `--kubeconfig=/etc/kubernetes/controller-manager.conf` in `/etc/kubernetes/manifests/kube-controller-manager.yaml` and wait for kubelet to restart the static pod."
+exams:
+  - cka/cluster-architecture-installation-and-configuration

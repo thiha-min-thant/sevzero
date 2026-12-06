@@ -44,6 +44,10 @@ Other properties:
 - Each Kubernetes session has its own kubeconfig under `~/.sevzero`.
   `sev` never reads or writes `~/.kube/config`, and scripts run with a
   minimal environment that cannot inherit your `KUBECONFIG`.
+- `sev shell --node <node>` is available only on Kubernetes sessions. It
+  queries `kind get nodes --name <cluster>` and accepts only node containers
+  belonging to that session's cluster, so it can never exec into arbitrary
+  containers on the host. It is refused on Linux sessions.
 - The per-session nonce used by checks lives only on the host, so a
   trainee inside the container cannot forge a passing state.
 
@@ -56,10 +60,15 @@ Other properties:
 - **kind nodes are privileged containers by design.** sevzero uses kind's
   defaults unchanged. A workload inside the cluster is contained by
   Kubernetes and the node's container runtime, not by sevzero's baseline.
+  `sev shell --node <node>` attaches an interactive root `bash` shell inside
+  one of the session's kind node containers (via `docker exec -it`), so node
+  faults such as a stopped kubelet or broken static pod manifest can be
+  diagnosed and repaired directly.
 - **Image builds run with network access and run the Dockerfile's `RUN`
   steps.** Building is as trusted as running `docker build` yourself.
 - **Kubernetes scenario scripts run on the host**, as your user, with
-  `kubectl` and the session kubeconfig. They are not sandboxed.
+  `kubectl`, `SEV_CLUSTER` and the session kubeconfig. They are not
+  sandboxed.
 - **Transcripts and run records are stored in plain text** under
   `~/.sevzero`. They contain what your shell showed, including anything
   you typed or printed. Delete them if that matters to you.
