@@ -74,59 +74,25 @@ oom_state() {
 # 1. Namespaces first: the vendored chart render has no Namespace object.
 k apply -f manifests/00-namespaces.yaml >/dev/null || die "could not create the namespaces"
 
-# 2. Chaos Mesh v2.8.4, vendored. CRDs server-side (three of them are too big
-#    for the client-side last-applied annotation), then the chart, then the
-#    Job that issues the webhook certificate in-cluster.
-mark "installing Chaos Mesh v2.8.4 from manifests/chaos-mesh/"
-k apply --server-side --force-conflicts -f manifests/chaos-mesh/00-crd.yaml >/dev/null \
-  || die "could not apply the Chaos Mesh CRDs"
-kubectl wait --for=condition=Established crd --all --timeout="$(budget 90)s" >/dev/null \
-  || die "the Chaos Mesh CRDs did not become Established"
-k apply -f manifests/chaos-mesh/10-chaos-mesh.yaml >/dev/null \
-  || die "could not apply the Chaos Mesh manifests"
-k apply -f manifests/chaos-mesh/20-webhook-certs.yaml >/dev/null \
-  || die "could not apply the webhook certificate Job"
-
-# 3. The application goes in now rather than after the install: the node pulls
-#    one image at a time, so its pulls overlap the wait for Chaos Mesh, and
-#    nothing in it depends on Chaos Mesh (only the chaos object does). The
-#    session nonce goes on the Deployments so that check can tell the deployed
-#    objects from recreated look-alikes; this is their one and only update, so
-#    their metadata.generation is 2 from here on.
+# 2. The application goes in before Chaos Mesh so the node overlaps its image
+#    pulls with the Chaos Mesh install and the Deployments predate the webhook
+#    patch Job (which check.sh uses to detect recreated Deployments). The
+#    session nonce goes on the Deployments; this is their one and only update,
+#    so their metadata.generation is 2 from here on.
 mark "deploying phoenix-api and phoenix-web"
 k apply -f manifests/10-phoenix-api.yaml -f manifests/20-phoenix-web.yaml >/dev/null \
   || die "could not apply the ledger manifests"
 k -n ledger annotate deploy phoenix-api phoenix-web "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
   || die "could not tag the ledger Deployments"
 
-# 4. The webhook certificate Secret. The controller-manager pod was created a
-#    moment before the Secret it mounts existed, and the kubelet retries a
-#    failed mount with a backoff that doubles up to two minutes (and pulls the
-#    image only after the mount). Once the Secret is there, a pod still Pending
-#    is replaced: it never ran, nothing is lost, and the replacement mounts at
-#    the first try and pulls at once.
-kubectl -n chaos-mesh wait --for=condition=complete job/chaos-mesh-webhook-certgen-create --timeout="$(budget 120)s" >/dev/null \
-  || die "the webhook certificate Secret was not created"
-mark "webhook certificate issued"
-k -n chaos-mesh delete pod -l app.kubernetes.io/component=controller-manager --field-selector=status.phase=Pending \
-  --ignore-not-found --wait=false >/dev/null \
-  || die "could not replace the controller-manager pod"
+# 3. Chaos Mesh v2.8.4 from the shared add-on.
+ADDON="$SEV_SCENARIO_DIR/../../_addons/chaos-mesh"
+[ -f "$ADDON/install.sh" ] || die "the Chaos Mesh add-on is not at $ADDON"
+# shellcheck source=/dev/null
+. "$ADDON/install.sh"
+install_chaos_mesh "$ADDON"
 
-# 5. The patch Job copies the CA into the three webhook configurations. It is
-#    applied only now, after the Secret exists, so it cannot fail on a missing
-#    Secret and burn its backoff.
-k apply -f manifests/chaos-mesh/21-webhook-certs-patch.yaml >/dev/null \
-  || die "could not apply the webhook patch Job"
-kubectl -n chaos-mesh wait --for=condition=complete job/chaos-mesh-webhook-certgen-patch --timeout="$(budget 120)s" >/dev/null \
-  || die "the webhook configurations were not patched with the CA"
-mark "webhook configurations patched"
-
-# 6. The controller and the daemon, then the application.
-kubectl -n chaos-mesh rollout status deploy/chaos-controller-manager --timeout="$(budget 180)s" >/dev/null \
-  || die "chaos-controller-manager did not roll out"
-kubectl -n chaos-mesh rollout status daemonset/chaos-daemon --timeout="$(budget 180)s" >/dev/null \
-  || die "chaos-daemon did not roll out"
-mark "Chaos Mesh is ready"
+# 4. Wait for the application rollout.
 kubectl -n ledger rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/dev/null \
   || die "phoenix-api did not roll out"
 kubectl -n ledger rollout status deploy/phoenix-web --timeout="$(budget 60)s" >/dev/null \

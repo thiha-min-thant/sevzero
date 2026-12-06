@@ -30,6 +30,7 @@ spec:
             - |
               # Calls phoenix-api through its Service every 3 s and logs one
               # line per call: "ok" or "error (HTTP <code>)".
+              trap 'exit 0' TERM
               while true; do
                 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://phoenix-api.ledger.svc.cluster.local:8080/hostname || true)
                 if [ "$code" = "200" ]; then

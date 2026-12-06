@@ -36,6 +36,7 @@ spec:
             - /bin/sh
             - -c
             - |
+              trap 'exit 0' TERM
               url=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
               # Quiet until phoenix-api answers for the first time; every call from
               # then on is logged.

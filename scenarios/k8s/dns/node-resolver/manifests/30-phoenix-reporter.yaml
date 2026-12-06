@@ -33,6 +33,7 @@ spec:
             - /bin/sh
             - -c
             - |
+              trap 'exit 0' TERM
               while true; do
                 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "$REPORT_SOURCE")
                 rc=$?

@@ -28,6 +28,7 @@ spec:
             - /bin/sh
             - -c
             - |
+              trap 'exit 0' TERM
               while true; do
                 host=$(curl -s --max-time 3 http://phoenix-api.ledger.svc.cluster.local/hostname)
                 rc=$?

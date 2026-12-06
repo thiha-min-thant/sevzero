@@ -31,6 +31,7 @@ spec:
             - /bin/sh
             - -c
             - |
+              trap 'exit 0' TERM
               pull() {
                 err=$(curl -sS --max-time 3 --cacert /etc/ledger-ca/ca.crt "https://$1.ledger.svc.cluster.local:8443/healthz" 2>&1 >/dev/null)
                 rc=$?
