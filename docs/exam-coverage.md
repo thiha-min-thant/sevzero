@@ -161,7 +161,7 @@ need something the k8s runtime does not offer yet; see the last section.
 | Volumes | `tls/stale-bundle`, `workloads/log-to-stdout`, `storage/claim-for-the-journal` | |
 | Workload resources | `workloads/audit-every-minute`, `workloads/reindex-in-parallel`, `workloads/agent-on-every-node` | |
 | Multi-container patterns | `workloads/log-to-stdout`, `workloads/settings-before-start` | |
-| Container images | | build and modify an image *(runtime: registry)* |
+| Container images | `workloads/build-and-push-image` (modifying a staged `Dockerfile`, building and pushing `phoenix-banner:1.4.0` to an in-cluster OCI registry with Kaniko, and deploying a hardened workload from it) | |
 | **Application Deployment (20%)** | | |
 | Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight`, `workloads/blue-to-green` | |
 | Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip` | |
@@ -228,12 +228,12 @@ need something the k8s runtime does not offer yet; see the last section.
 
 In the order they unblock the most curriculum weight:
 
-1. **More build tasks.** The `task` type exists and sixty-six scenarios
+1. **More build tasks.** The `task` type exists and sixty-seven scenarios
    use it. Every competency in the tables above that can run on the current
-   kind runtime now has coverage; the remaining "Open" items need a
-   node-shell / VM runtime or a local container registry. The longer-term
-   target remains two exercises per competency, one repair and one build,
-   so that each is rehearsed from both directions.
+   kind runtime now has coverage (CKAD now has zero open items across all five
+   domains); the remaining "Open" items need a node-shell / VM runtime. The
+   longer-term target remains two exercises per competency, one repair and one
+   build, so that each is rehearsed from both directions.
 2. **A node shell / VM runtime** for the k8s track: a kubelet that will
    not start, kubeadm installs and upgrades, and an HA control plane. Two CKS topics are intentionally out of
    scope for the kind runtime and require a full Linux VM runtime instead:

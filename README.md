@@ -7,7 +7,7 @@ clusters; you get a shell, a clock, and a grader that only accepts fixes you
 could defend in a code review. Everything runs locally and never touches
 `~/.kube/config`.
 
-- **120 scenarios** across 25 topics (49 `fix`, 66 `task`, 5 `ctf`) — see the full catalog in [docs/scenarios.md](docs/scenarios.md)
+- **121 scenarios** across 25 topics (49 `fix`, 67 `task`, 5 `ctf`) — see the full catalog in [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`kcna` and `kcsa`, 180 each)
 - **All 6 Kubestronaut exams** mapped with scorecards and timed mock sittings
 
@@ -82,7 +82,7 @@ EXAM  FORMAT           TIME  SCENARIOS  QUESTIONS  DOMAINS  READINESS  NAME
 kcna  multiple-choice  90m   0          180        4/4      0%         Kubernetes and Cloud Native Associate
 kcsa  multiple-choice  90m   0          180        6/6      0%         Kubernetes and Cloud Native Security Associate
 cka   hands-on         120m  64         0          5/5      0%         Certified Kubernetes Administrator
-ckad  hands-on         120m  37         0          5/5      0%         Certified Kubernetes Application Developer
+ckad  hands-on         120m  38         0          5/5      0%         Certified Kubernetes Application Developer
 cks   hands-on         120m  32         0          6/6      0%         Certified Kubernetes Security Specialist
 ckne  hands-on         120m  43         0          5/5      0%         Certified Kubernetes Network Engineer
 ```
@@ -94,7 +94,7 @@ ckne  hands-on         120m  43         0          5/5      0%         Certified
 - Readiness and mock scores measure practice on this repository's material, not
   an exam prediction. See [docs/exam-coverage.md](docs/exam-coverage.md) for the
   competency-by-competency map and the few runtime-bounded topics that require a
-  VM or local registry.
+  VM or node shell.
 
 ## Commands
 
@@ -155,7 +155,7 @@ are streamed over stdin and never copied into the environment. See
 
 ## Documentation & contributing
 
-- [docs/scenarios.md](docs/scenarios.md) — full 120-scenario catalog and shared add-ons (Gateway API, Cilium/Hubble, Metrics Server)
+- [docs/scenarios.md](docs/scenarios.md) — full 121-scenario catalog and shared add-ons (Gateway API, Cilium/Hubble, Metrics Server)
 - [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut curriculum mapping and runtime boundaries
 - [docs/chaos-engineering.md](docs/chaos-engineering.md) — chaos injector architecture and sandbox compatibility
 - [spec/scenario-format.md](spec/scenario-format.md) — scenario directory contract, types, and scripts
@@ -164,7 +164,7 @@ are streamed over stdin and never copied into the environment. See
 ## Roadmap
 
 - Deeper two-direction ("repair + build") coverage per competency and warmer multi-task `sev mock` sittings
-- A node-shell / VM runtime (`sev shell --node`) for stopped-kubelet, `kubeadm` lifecycle, and AppArmor scenarios, plus a local image-builder/registry runtime
+- A node-shell / VM runtime (`sev shell --node`) for stopped-kubelet, `kubeadm` lifecycle, and AppArmor scenarios
 - The `guided` scenario type (already supported by the schema) and AI tutor / transcript-reviewer agents
 
 ## License
