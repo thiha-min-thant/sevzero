@@ -216,10 +216,11 @@ needs Docker; k8s scenarios also need kind and kubectl.
 ## Adding a scenario
 
 Use `/new-linux-scenario` or `/new-k8s-scenario`. They scaffold a
-conforming directory and walk through the loop above. Add the README row
-and bump the counts; tag the exam domains it rehearses and update the
-table in `docs/exam-coverage.md`; put the `sev validate` output and the
-tried shortcuts in the pull request.
+conforming directory and walk through the loop above. Add the row to
+`docs/scenarios.md` and bump the counts in `README.md` and `docs/scenarios.md`;
+tag the exam domains it rehearses and update the table in
+`docs/exam-coverage.md`; put the `sev validate` output and the tried shortcuts
+in the pull request.
 
 ## Git
 

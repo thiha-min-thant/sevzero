@@ -15,8 +15,8 @@ edited, nothing paused or deleted that had to stay. Work in this order.
 
 ## 1. Pin the incident down before writing files
 
-- **Topic and name**: lowercase, dashes. Run `bin/sev list` and read the
-  README table so the lesson is new.
+- **Topic and name**: lowercase, dashes. Run `bin/sev list` and read
+  `docs/scenarios.md` so the lesson is new.
 - **Story**: who owns the broken object, what the on-call sees, what must
   survive the fix. Fictional names in the repository's universe, two of them:
   product workloads are `phoenix-<role>` (`phoenix-api`, `phoenix-web`,
@@ -146,7 +146,8 @@ shortcut means the check is too weak. `bin/sev stop --all` afterwards.
 
 ## 5. Finish
 
-- Add the row to the README table and bump the counts.
+- Add the row to `docs/scenarios.md` and bump the counts in `README.md` and
+  `docs/scenarios.md`.
 - Tag the curriculum domains the scenario rehearses in `scenario.yaml`
   (`exams:` with `exam/domain` references; `bin/sev exam <exam>` prints the
   valid ones in brackets) and move the competency from "Open" to "Covered
