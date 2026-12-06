@@ -27,6 +27,17 @@ import (
 // cluster takes about a minute, and the exam has no such wait.
 const WorkShare = 0.9
 
+// ShortLimit is the maximum scenario time limit preferred when DrawOptions.Short
+// is set.
+const ShortLimit = 15 * time.Minute
+
+// DrawOptions controls how a hands-on sitting playlist is drawn.
+type DrawOptions struct {
+	// Short prefers scenarios with Limit <= ShortLimit, falling back to longer
+	// scenarios in a domain only when no short candidate in that domain fits.
+	Short bool
+}
+
 // Item is one scenario of a hands-on sitting.
 type Item struct {
 	Scenario string           `json:"scenario"`
@@ -46,20 +57,61 @@ type Sitting struct {
 	// Without lists the domains that have no scenario here. The sitting
 	// cannot rehearse them, and its time went to the other domains.
 	Without []string `json:"without,omitempty"`
+	// StartupCredit is the total wall-clock time spent provisioning
+	// environments (cluster creation and setup.sh) for scenarios in this
+	// sitting. It extends the effective deadline so startup wait does not
+	// consume solving time.
+	StartupCredit session.Duration `json:"startup_credit,omitempty"`
+}
+
+// EndsAt returns the effective deadline of the sitting: Deadline plus any
+// credited environment startup time.
+func (s *Sitting) EndsAt() time.Time {
+	return s.Deadline.Add(time.Duration(s.StartupCredit))
 }
 
 // End is when the sitting stops counting: the moment it was closed, or its
-// deadline.
+// effective deadline.
 func (s *Sitting) End() time.Time {
-	if s.Ended != nil && s.Ended.Before(s.Deadline) {
+	effective := s.EndsAt()
+	if s.Ended != nil && s.Ended.Before(effective) {
 		return *s.Ended
 	}
-	return s.Deadline
+	return effective
 }
 
 // Running reports whether work done at now still counts.
 func (s *Sitting) Running(now time.Time) bool {
 	return now.Before(s.End())
+}
+
+// Remaining returns how much time is left before the sitting ends, or zero
+// once it is over.
+func (s *Sitting) Remaining(now time.Time) time.Duration {
+	left := s.End().Sub(now)
+	if left < 0 {
+		return 0
+	}
+	return left
+}
+
+// Contains reports whether scenarioID is in the sitting's playlist.
+func (s *Sitting) Contains(scenarioID string) bool {
+	for _, it := range s.Items {
+		if it.Scenario == scenarioID {
+			return true
+		}
+	}
+	return false
+}
+
+// CreditStartup adds environment provisioning time to StartupCredit so cluster
+// startup does not eat into solving time. Non-positive durations are ignored.
+func (s *Sitting) CreditStartup(d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	s.StartupCredit = session.Duration(time.Duration(s.StartupCredit) + d)
 }
 
 // Candidate is a scenario that can be drawn for an exam.
@@ -87,6 +139,12 @@ func Candidates(e *exam.Exam, specs []*scenario.Spec) []Candidate {
 // filed under several domains is drawn once. The second result lists the
 // domains with no scenario at all.
 func Draw(e *exam.Exam, candidates []Candidate, length time.Duration, rng *rand.Rand) ([]Item, []string) {
+	return DrawWithOptions(e, candidates, length, rng, DrawOptions{})
+}
+
+// DrawWithOptions behaves like Draw with extra selection options such as
+// preferring shorter scenarios.
+func DrawWithOptions(e *exam.Exam, candidates []Candidate, length time.Duration, rng *rand.Rand, opts DrawOptions) ([]Item, []string) {
 	pools := make([][]Candidate, len(e.Domains))
 	weight := 0
 	var without []string
@@ -104,8 +162,24 @@ func Draw(e *exam.Exam, candidates []Candidate, length time.Duration, rng *rand.
 		}
 		weight += e.Domains[i].Weight
 		pool := pools[i]
-		sort.Slice(pool, func(a, b int) bool { return pool[a].ID < pool[b].ID })
-		rng.Shuffle(len(pool), func(a, b int) { pool[a], pool[b] = pool[b], pool[a] })
+		if opts.Short {
+			var short, long []Candidate
+			for _, c := range pool {
+				if c.Limit > 0 && c.Limit <= ShortLimit {
+					short = append(short, c)
+				} else {
+					long = append(long, c)
+				}
+			}
+			sort.Slice(short, func(a, b int) bool { return short[a].ID < short[b].ID })
+			rng.Shuffle(len(short), func(a, b int) { short[a], short[b] = short[b], short[a] })
+			sort.Slice(long, func(a, b int) bool { return long[a].ID < long[b].ID })
+			rng.Shuffle(len(long), func(a, b int) { long[a], long[b] = long[b], long[a] })
+			pools[i] = append(short, long...)
+		} else {
+			sort.Slice(pool, func(a, b int) bool { return pool[a].ID < pool[b].ID })
+			rng.Shuffle(len(pool), func(a, b int) { pool[a], pool[b] = pool[b], pool[a] })
+		}
 	}
 	if weight == 0 {
 		return nil, without
@@ -252,6 +326,17 @@ func (r *Result) Passed() int {
 		}
 	}
 	return n
+}
+
+// NextUnpassed returns the first item in playlist order that has not passed
+// yet, or nil when every item has passed.
+func (r *Result) NextUnpassed() *Item {
+	for i := range r.Outcomes {
+		if !r.Outcomes[i].Passed {
+			return &r.Outcomes[i].Item
+		}
+	}
+	return nil
 }
 
 // Grade reads the run history. An item passes when a check of its scenario

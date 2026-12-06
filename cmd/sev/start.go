@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -25,66 +26,72 @@ privileges the scenario requests are printed first.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := signalContext()
 			defer cancel()
-
-			spec, err := a.findScenario(args[0])
-			if err != nil {
-				return err
-			}
-			a.printBrief(spec)
-			if len(spec.PrivilegeList()) > 0 && !yes {
-				ok, err := a.confirm("This scenario needs the extra privileges listed above. Continue?")
-				if err != nil {
-					return err
-				}
-				if !ok {
-					return &exitError{code: exitCodeFail, msg: "aborted"}
-				}
-			}
-
-			rt, release, err := a.runtimeFor(ctx, spec.Track)
-			if err != nil {
-				return err
-			}
-			defer release()
-
-			store := a.store()
-			sess, err := store.Create(spec.ID, spec.Track, spec.Duration())
-			if err != nil {
-				return err
-			}
-			fmt.Fprintf(a.err, "Starting session %s\n", sess.ID)
-			if err := rt.Start(ctx, spec, sess); err != nil {
-				_ = store.Stop(sess)
-				return fmt.Errorf("start %s: %w", spec.ID, err)
-			}
-			// Start may have run for a while (image build); the clock starts now.
-			sess.StartedAt = time.Now().UTC().Truncate(time.Second)
-			if err := store.Save(sess); err != nil {
-				return err
-			}
-			if err := store.Record(session.Record{Event: "start", SessionID: sess.ID, ScenarioID: spec.ID, Detail: rt.Name()}); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.out, "Session %s is ready. Time limit %s.\n", sess.ID, spec.TimeLimit)
-			switch spec.Type {
-			case scenario.TypeCTF:
-				fmt.Fprintln(a.out, "  sev check --flag sev{...}   submit the flag   sev hint   get a nudge")
-				fmt.Fprintln(a.out, "  sev shell   return to the shell              sev stop   tear it down")
-			case scenario.TypeTask:
-				fmt.Fprintln(a.out, "  sev check   grade what you built   sev hint   get a nudge")
-				fmt.Fprintln(a.out, "  sev shell   return to the shell    sev stop   tear it down")
-			default:
-				fmt.Fprintln(a.out, "  sev check   grade your fix        sev hint   get a nudge")
-				fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")
-			}
-			if noShell {
-				return nil
-			}
-			fmt.Fprintln(a.out)
-			return a.runShell(ctx, rt, spec, sess)
+			return a.startScenario(ctx, args[0], yes, noShell)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "accept the scenario's extra privileges without asking")
 	cmd.Flags().BoolVar(&noShell, "no-shell", false, "set up the environment but do not open a shell")
 	return cmd
+}
+
+func (a *app) startScenario(ctx context.Context, ref string, yes, noShell bool) error {
+	spec, err := a.findScenario(ref)
+	if err != nil {
+		return err
+	}
+	a.printBrief(spec)
+	if len(spec.PrivilegeList()) > 0 && !yes {
+		ok, err := a.confirm("This scenario needs the extra privileges listed above. Continue?")
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return &exitError{code: exitCodeFail, msg: "aborted"}
+		}
+	}
+
+	rt, release, err := a.runtimeFor(ctx, spec.Track)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	store := a.store()
+	sess, err := store.Create(spec.ID, spec.Track, spec.Duration())
+	if err != nil {
+		return err
+	}
+	startBegin := a.now().UTC()
+	fmt.Fprintf(a.err, "Starting session %s\n", sess.ID)
+	if err := rt.Start(ctx, spec, sess); err != nil {
+		_ = store.Stop(sess)
+		return fmt.Errorf("start %s: %w", spec.ID, err)
+	}
+	// Start may have run for a while (image build, kind cluster); the clock starts now.
+	readyAt := a.now().UTC()
+	sess.StartedAt = readyAt.Truncate(time.Second)
+	if err := store.Save(sess); err != nil {
+		return err
+	}
+	if err := store.Record(session.Record{At: readyAt, Event: "start", SessionID: sess.ID, ScenarioID: spec.ID, Detail: rt.Name()}); err != nil {
+		return err
+	}
+	a.creditMockStartup(spec.ID, startBegin, readyAt)
+	fmt.Fprintf(a.out, "Session %s is ready. Time limit %s.\n", sess.ID, spec.TimeLimit)
+	switch spec.Type {
+	case scenario.TypeCTF:
+		fmt.Fprintln(a.out, "  sev check --flag sev{...}   submit the flag   sev hint   get a nudge")
+		fmt.Fprintln(a.out, "  sev shell   return to the shell              sev stop   tear it down")
+	case scenario.TypeTask:
+		fmt.Fprintln(a.out, "  sev check   grade what you built   sev hint   get a nudge")
+		fmt.Fprintln(a.out, "  sev shell   return to the shell    sev stop   tear it down")
+	default:
+		fmt.Fprintln(a.out, "  sev check   grade your fix        sev hint   get a nudge")
+		fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")
+	}
+	if noShell {
+		return nil
+	}
+	fmt.Fprintln(a.out)
+	return a.runShell(ctx, rt, spec, sess)
 }

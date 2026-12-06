@@ -28,10 +28,21 @@ type app struct {
 	out  io.Writer // normal output
 	err  io.Writer // progress and warnings
 	in   io.Reader
+
+	// Optional overrides for deterministic unit tests; nil in production.
+	clock          func() time.Time
+	runtimeFactory func(ctx context.Context, track string) (runtime.Runtime, func(), error)
 }
 
 func newApp(opts *options) *app {
 	return &app{opts: opts, out: os.Stdout, err: os.Stderr, in: os.Stdin}
+}
+
+func (a *app) now() time.Time {
+	if a.clock != nil {
+		return a.clock()
+	}
+	return time.Now()
 }
 
 // signalContext returns a context cancelled by Ctrl-C or SIGTERM.
@@ -58,6 +69,9 @@ func (a *app) scenarioFor(sess *session.Session) (*scenario.Spec, error) {
 
 // runtimeFor picks the runtime for a track. The returned func releases it.
 func (a *app) runtimeFor(ctx context.Context, track string) (runtime.Runtime, func(), error) {
+	if a.runtimeFactory != nil {
+		return a.runtimeFactory(ctx, track)
+	}
 	switch track {
 	case scenario.TrackLinux:
 		rt, err := docker.New(ctx, docker.Options{Out: a.err, Stdin: a.in, Stdout: a.out, Stderr: a.err})
@@ -168,7 +182,7 @@ func (a *app) attachShell(_ context.Context, spec *scenario.Spec, sess *session.
 		transcript = tr
 		defer tr.Close()
 	}
-	now := time.Now()
+	now := a.now()
 	if sess.Expired(now) {
 		fmt.Fprintf(a.err, "Attaching to %s. The time limit (%s) has passed; you can keep going.\n", sess.ID, spec0(sess))
 	} else {
