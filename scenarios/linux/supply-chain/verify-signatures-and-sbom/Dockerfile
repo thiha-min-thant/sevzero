@@ -26,7 +26,8 @@ RUN useradd --create-home --uid 1000 --shell /bin/bash sev \
  && mkdir -p /srv/ledger/staging /srv/ledger/approved /srv/ledger/pki /srv/ledger/app /usr/local/lib/ledger \
  && chown -R sev:sev /srv/ledger/staging /srv/ledger/approved /srv/ledger/pki
 
-COPY --chmod=0644 app/go.mod app/requirements.txt /srv/ledger/app/
+COPY --chmod=0644 app/go.mod.fixture /srv/ledger/app/go.mod
+COPY --chmod=0644 app/requirements.txt.fixture /srv/ledger/app/requirements.txt
 COPY --chmod=0755 wren-release /usr/local/lib/ledger/wren-release
 
 ENV TRIVY_SKIP_CHECK_UPDATE=true
