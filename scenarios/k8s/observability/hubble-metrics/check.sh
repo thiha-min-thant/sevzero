@@ -112,8 +112,17 @@ if [ "$svc_api" != 'ClusterIP|{"app":"phoenix-api"}|8080 9090' ]; then
   say_fail "Service phoenix-api in $NS was changed (now: ${svc_api:-missing})"
 fi
 
-web_log=$(k -n "$NS" logs deploy/phoenix-web --tail=2 2>/dev/null || true)
-if ! printf '%s\n' "$web_log" | grep -E 'api=200 legacy=000' >/dev/null; then
+web_ok=0
+web_log=""
+for _ in $(seq 1 5); do
+  web_log=$(k -n "$NS" logs deploy/phoenix-web --tail=2 2>/dev/null || true)
+  if printf '%s\n' "$web_log" | grep -E 'api=200 legacy=000' >/dev/null; then
+    web_ok=1
+    break
+  fi
+  sleep 2
+done
+if [ "$web_ok" -ne 1 ]; then
   say_fail "phoenix-web is no longer seeing api=200 and legacy=000 (last log: ${web_log:-empty})"
 fi
 

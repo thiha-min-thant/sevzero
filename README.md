@@ -1,6 +1,9 @@
 # sevzero
 
 [![CI](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml/badge.svg)](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/thiha-min-thant/sevzero/badge)](https://scorecard.dev/viewer/?uri=github.com/thiha-min-thant/sevzero)
+[![Go Report Card](https://goreportcard.com/badge/github.com/thiha-min-thant/sevzero)](https://goreportcard.com/report/github.com/thiha-min-thant/sevzero)
+[![Release](https://img.shields.io/github/v/release/thiha-min-thant/sevzero?include_prereleases)](https://github.com/thiha-min-thant/sevzero/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Go 1.27+](https://img.shields.io/badge/Go-1.27+-00ADD8.svg)](go.mod)
 
@@ -104,6 +107,15 @@ Scenarios accept a full ID (`k8s/config/missing-key`), `topic/name`, or an unamb
 
 Linux scenario containers run as non-root with all capabilities dropped, `no-new-privileges`, 1 CPU, 512 MiB memory (no swap), 256 PIDs, `--network none`, and no host mounts or Docker socket. Extra privileges (`network`, `root`) must be declared in `scenario.yaml` and confirmed before starting. Reference solutions stream over stdin and are never copied into the environment. See [SECURITY.md](SECURITY.md).
 
+## Verification
+
+Every pull request and push to `main` is verified in [GitHub Actions](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml):
+
+- **End-to-end scenarios:** `sev validate` runs affected scenarios (or all 123 when shared code changes) through `start -> check fails -> solution -> check passes -> stop` across Linux containers and live kind clusters.
+- **Offline grader suites:** 49 `check.sh` regression suites under `hack/offline-checks/` test edge cases and anti-cheat paths.
+- **Go tests and security:** `go vet`, `go test -race` (including live Docker daemon sandbox verification), and `govulncheck`.
+- **Static analysis and supply chain:** `shellcheck`, `hadolint`, JSON schema validation, reproducible Cilium add-on rendering, and weekly [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/thiha-min-thant/sevzero) checks.
+
 ## Documentation
 
 - [docs/scenarios.md](docs/scenarios.md) — full 123-scenario catalog and shared Kubernetes add-ons
@@ -117,6 +129,12 @@ Linux scenario containers run as non-root with all capabilities dropped, `no-new
 - Two-direction (repair + build) coverage per competency and warm shared-cluster mock sittings.
 - Full Linux VM runtime for VM-only topics (AppArmor and `kubeadm` cluster upgrades).
 - `guided` scenario type (already in the schema) and transcript-review tooling.
+
+## Reporting
+
+- **Bug or broken check:** [open a bug report](https://github.com/thiha-min-thant/sevzero/issues/new?template=bug_report.yml) (includes grader shortcuts and flaky scenarios).
+- **New scenario:** [propose a scenario](https://github.com/thiha-min-thant/sevzero/issues/new?template=new_scenario.yml).
+- **Security vulnerability:** report privately via [GitHub Security Advisories](https://github.com/thiha-min-thant/sevzero/security/advisories/new) — see [SECURITY.md](SECURITY.md).
 
 ## License
 
