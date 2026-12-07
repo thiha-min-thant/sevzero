@@ -32,6 +32,7 @@ spec:
               # Checkout's latency probe: one call to phoenix-api every 5 s.
               # ok below one second, slow from one second up, unreachable
               # when curl gives up after five.
+              trap 'exit 0' TERM
               url=http://phoenix-api.ledger.svc.cluster.local:8080/hostname
               while true; do
                 if t=$(curl -s -o /dev/null -w '%{time_total}' --max-time 5 "$url"); then

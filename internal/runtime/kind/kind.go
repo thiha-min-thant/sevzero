@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -43,6 +44,7 @@ const (
 	createWait         = "120s"
 	createNoWait       = "0s"
 	defaultExecTimeout = 2 * time.Minute
+	teardownTimeout    = 2 * time.Minute
 )
 
 // waitFor picks the --wait value for a cluster configuration file.
@@ -205,29 +207,35 @@ func (r *Runtime) Start(ctx context.Context, spec *scenario.Spec, sess *session.
 		env:  r.scriptEnv(name, kubeconfig, spec.Dir, nil),
 	}, r.out)
 	if err != nil {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return fmt.Errorf("kind create cluster: %w", err)
 	}
 	if res.exitCode != 0 {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return fmt.Errorf("kind create cluster exited %d:\n%s", res.exitCode, tail(res.stderr+res.stdout))
 	}
 	if err := os.Chmod(kubeconfig, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return fmt.Errorf("protect kubeconfig: %w", err)
 	}
 
 	fmt.Fprintln(r.out, "running setup.sh")
 	setup, err := runtime.RunScript(ctx, r, spec, sess, scenario.FileSetup, "setup", runtime.SetupTimeoutK8s)
 	if err != nil {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return err
 	}
 	if setup.ExitCode != 0 {
-		_ = r.Stop(context.WithoutCancel(ctx), sess)
+		r.stopTeardown(ctx, sess)
 		return fmt.Errorf("setup.sh exited %d:\n%s", setup.ExitCode, setup.Output())
 	}
 	return nil
+}
+
+func (r *Runtime) stopTeardown(ctx context.Context, sess *session.Session) {
+	tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), teardownTimeout)
+	defer cancel()
+	_ = r.Stop(tctx, sess)
 }
 
 // clusterNameFor returns the kind cluster name recorded on the session,
@@ -287,8 +295,11 @@ func (r *Runtime) Exec(ctx context.Context, sess *session.Session, script []byte
 		stdin: bytes.NewReader(script),
 	}, nil)
 	if err != nil {
-		if ctx.Err() != nil {
-			return runtime.ExecResult{}, fmt.Errorf("%s: timed out after %s", opts.Label, timeout)
+		if cerr := ctx.Err(); cerr != nil {
+			if errors.Is(cerr, context.Canceled) {
+				return runtime.ExecResult{}, fmt.Errorf("%s: cancelled: %w", opts.Label, cerr)
+			}
+			return runtime.ExecResult{}, fmt.Errorf("%s: timed out after %s: %w", opts.Label, timeout, cerr)
 		}
 		return runtime.ExecResult{}, fmt.Errorf("%s: %w", opts.Label, err)
 	}
@@ -509,8 +520,9 @@ func execRunner(ctx context.Context, c command, stream io.Writer) (result, error
 	cmd.WaitDelay = 5 * time.Second
 	var stdout, stderr bytes.Buffer
 	if stream != nil {
-		cmd.Stdout = io.MultiWriter(&stdout, stream)
-		cmd.Stderr = io.MultiWriter(&stderr, stream)
+		sw := &syncWriter{w: stream}
+		cmd.Stdout = io.MultiWriter(&stdout, sw)
+		cmd.Stderr = io.MultiWriter(&stderr, sw)
 	} else {
 		cmd.Stdout = &stdout
 		cmd.Stderr = &stderr
@@ -529,6 +541,18 @@ func execRunner(ctx context.Context, c command, stream io.Writer) (result, error
 	default:
 		return res, err
 	}
+}
+
+// syncWriter serializes concurrent Write calls to an underlying io.Writer.
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
 }
 
 func tail(s string) string {

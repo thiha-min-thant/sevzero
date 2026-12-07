@@ -8,7 +8,7 @@ HADOLINT_IMAGE   := hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5
 GOVULNCHECK      := golang.org/x/vuln/cmd/govulncheck@v1.8.0
 CHECK_JSONSCHEMA := check-jsonschema==0.38.2
 
-SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts | sort)
+SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks | sort)
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 

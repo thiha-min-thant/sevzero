@@ -62,9 +62,6 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	fmt.Fprintf(out, "validate %s (session %s)\n", spec.ID, sess.ID)
 
 	var failure error
-	fail := func(step, format string, args ...any) {
-		failure = fmt.Errorf("%w: %s: %s", ErrFailed, step, fmt.Sprintf(format, args...))
-	}
 	step := func(name string, fn func() (string, error)) bool {
 		started := time.Now()
 		detail, err := fn()
@@ -86,7 +83,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 
 	started := step("start", func() (string, error) {
 		if err := rt.Start(ctx, spec, sess); err != nil {
-			return "", fmt.Errorf("%w: start: %v", ErrFailed, err)
+			return "", fmt.Errorf("%w: start: %w", ErrFailed, err)
 		}
 		return "", store.Save(sess)
 	})
@@ -99,7 +96,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 		stopped = true
 		step("stop", func() (string, error) {
 			if err := rt.Stop(context.WithoutCancel(ctx), sess); err != nil {
-				return "", fmt.Errorf("%w: stop: %v", ErrFailed, err)
+				return "", fmt.Errorf("%w: stop: %w", ErrFailed, err)
 			}
 			return "", store.Stop(sess)
 		})
@@ -125,7 +122,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	if !step("check-before", func() (string, error) {
 		res, err := rt.Check(ctx, spec, sess, runtime.CheckOptions{})
 		if err != nil {
-			return res.Output, fmt.Errorf("%w: check.sh could not run before the fix: %v", ErrFailed, err)
+			return res.Output, fmt.Errorf("%w: check.sh could not run before the fix: %w", ErrFailed, err)
 		}
 		if res.Passed {
 			return res.Output, fmt.Errorf("%w: check.sh passed before the fix; the scenario is not broken or the check is too weak:\n%s", ErrFailed, res.Output)
@@ -139,7 +136,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	if !step("solution", func() (string, error) {
 		res, err := runtime.RunScript(ctx, rt, spec, sess, scenario.FileSolution, "solution", runtime.SolutionTimeout)
 		if err != nil {
-			return "", fmt.Errorf("%w: solution.sh could not run: %v", ErrFailed, err)
+			return "", fmt.Errorf("%w: solution.sh could not run: %w", ErrFailed, err)
 		}
 		if res.ExitCode != 0 {
 			return res.Output(), fmt.Errorf("%w: solution.sh exited %d:\n%s", ErrFailed, res.ExitCode, res.Output())
@@ -159,7 +156,7 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	if !step("check-after", func() (string, error) {
 		res, err := rt.Check(ctx, spec, sess, after)
 		if err != nil {
-			return res.Output, fmt.Errorf("%w: check.sh could not run after the fix: %v", ErrFailed, err)
+			return res.Output, fmt.Errorf("%w: check.sh could not run after the fix: %w", ErrFailed, err)
 		}
 		if !res.Passed {
 			return res.Output, fmt.Errorf("%w: check.sh still fails after solution.sh:\n%s", ErrFailed, res.Output)
@@ -173,8 +170,6 @@ func Run(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *sc
 	if failure != nil {
 		return rep, failure
 	}
-	fail = nil
-	_ = fail
 	return rep, nil
 }
 

@@ -19,7 +19,7 @@ func newShellCmd(a *app) *cobra.Command {
 		ValidArgsFunction: a.completeActiveScenarios,
 		Args:              cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 			sess, err := a.resolveSession(sessionID, args)
 			if err != nil {

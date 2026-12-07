@@ -28,6 +28,7 @@ spec:
             - /bin/sh
             - -c
             - |
+              trap 'exit 0' TERM
               while true; do
                 echo "$(date -u +%FT%TZ) settling with LOG_LEVEL=${LOG_LEVEL:-unset} REGION=${REGION:-unset} token=(set, ${#SETTLEMENT_BATCH_TOKEN} chars)"
                 sleep 10

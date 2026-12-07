@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -132,24 +133,28 @@ func TestResolveHost(t *testing.T) {
 	env := func(vars map[string]string) func(string) string {
 		return func(k string) string { return vars[k] }
 	}
-	run := func(out string, err error) func(string, ...string) ([]byte, error) {
-		return func(name string, args ...string) ([]byte, error) {
+	run := func(out string, err error) func(context.Context, string, ...string) ([]byte, error) {
+		return func(ctx context.Context, name string, args ...string) ([]byte, error) {
+			if _, ok := ctx.Deadline(); !ok {
+				t.Errorf("host probe context has no deadline")
+			}
 			if name != "docker" || args[0] != "context" {
 				t.Errorf("unexpected command %s %v", name, args)
 			}
 			return []byte(out), err
 		}
 	}
-	if got := resolveHost(env(map[string]string{"DOCKER_HOST": "tcp://1.2.3.4:2375"}), run("unix:///other", nil)); got != "tcp://1.2.3.4:2375" {
+	ctx := context.Background()
+	if got := resolveHost(ctx, env(map[string]string{"DOCKER_HOST": "tcp://1.2.3.4:2375"}), run("unix:///other", nil)); got != "tcp://1.2.3.4:2375" {
 		t.Errorf("DOCKER_HOST ignored: %q", got)
 	}
-	if got := resolveHost(env(nil), run("unix:///Users/me/.colima/default/docker.sock\n", nil)); got != "unix:///Users/me/.colima/default/docker.sock" {
+	if got := resolveHost(ctx, env(nil), run("unix:///Users/me/.colima/default/docker.sock\n", nil)); got != "unix:///Users/me/.colima/default/docker.sock" {
 		t.Errorf("context host = %q", got)
 	}
-	if got := resolveHost(env(nil), run("", errors.New("no docker"))); got != "" {
+	if got := resolveHost(ctx, env(nil), run("", errors.New("no docker"))); got != "" {
 		t.Errorf("failed lookup should fall back to default, got %q", got)
 	}
-	if got := resolveHost(env(nil), run("<no value>", nil)); got != "" {
+	if got := resolveHost(ctx, env(nil), run("<no value>", nil)); got != "" {
 		t.Errorf("garbage should fall back to default, got %q", got)
 	}
 }
@@ -181,6 +186,30 @@ func TestTailBuffer(t *testing.T) {
 	}
 	if !strings.Contains(s, "line 099") || strings.Contains(s, "line 000") {
 		t.Errorf("tail does not hold the latest output: %q", s[:60])
+	}
+}
+
+func TestTailBufferConcurrent(t *testing.T) {
+	var tb tailBuffer
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			payload := fmt.Sprintf("goroutine-%d %s\n", id, strings.Repeat("a", 64))
+			for i := 0; i < 100; i++ {
+				if _, err := tb.Write([]byte(payload)); err != nil {
+					t.Errorf("Write error: %v", err)
+				}
+				if i%25 == 0 {
+					_ = tb.String()
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	if got := len(tb.String()); got == 0 || got > 4096 {
+		t.Errorf("concurrent tailBuffer length = %d, want (0, 4096]", got)
 	}
 }
 

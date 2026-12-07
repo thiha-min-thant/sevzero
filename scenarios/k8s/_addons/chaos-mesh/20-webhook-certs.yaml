@@ -1,10 +1,14 @@
+# Provenance: authored for sevzero to pair with Chaos Mesh v2.8.4, using
+# registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.6.9
+# (https://github.com/kubernetes/ingress-nginx, Apache-2.0, pinned by digest).
+#
 # Issues the TLS certificate for the Chaos Mesh admission webhook inside the
 # cluster, at setup time, so that no private key lives in this repository.
 # kube-webhook-certgen is the helper the ingress-nginx project ships for the
 # same purpose. This file holds the RBAC and the "create" Job, which writes a
 # self-signed certificate for the webhook Service into the Secret the
 # controller mounts (keys tls.crt and tls.key, which controller-runtime
-# expects, plus the CA under "ca"). setup.sh waits for it, then applies
+# expects, plus the CA under "ca"). install.sh waits for it, then applies
 # 21-webhook-certs-patch.yaml.
 apiVersion: v1
 kind: ServiceAccount

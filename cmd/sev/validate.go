@@ -39,7 +39,7 @@ one id per line, and stops; CI deals that list over its runners.`,
   sev validate --since origin/main --list   # what would that run?`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 
 			var specs []*scenario.Spec

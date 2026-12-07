@@ -1,10 +1,14 @@
+# Provenance: authored for sevzero to pair with Chaos Mesh v2.8.4, using
+# registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.6.9
+# (https://github.com/kubernetes/ingress-nginx, Apache-2.0, pinned by digest).
+#
 # Second step of the webhook certificate issuance: "patch" reads the CA from
 # the Secret created by 20-webhook-certs.yaml and writes it into the caBundle
 # of the three webhook configurations the chart renders (one container per
 # configuration name; the patch subcommand knows no --cert-name/--key-name
-# flags and reads the CA from the Secret's "ca" key). Applied by setup.sh only
-# after the create Job has completed, so it can never run before the Secret
-# exists.
+# flags and reads the CA from the Secret's "ca" key). Applied by install.sh
+# only after the create Job has completed, so it can never run before the
+# Secret exists.
 apiVersion: batch/v1
 kind: Job
 metadata:

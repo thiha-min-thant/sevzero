@@ -26,7 +26,7 @@ and drops you into a shell. The brief, the sandbox baseline and any extra
 privileges the scenario requests are printed first.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := signalContext()
+			ctx, cancel := signalContext(cmd.Context())
 			defer cancel()
 			return a.startScenario(ctx, args[0], yes, noShell)
 		},

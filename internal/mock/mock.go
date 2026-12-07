@@ -10,6 +10,7 @@ package mock
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -406,7 +407,7 @@ func Load(root string) (*Sitting, error) {
 	}
 	var s Sitting
 	if err := json.Unmarshal(data, &s); err != nil {
-		return nil, errors.New("mock.json: " + err.Error())
+		return nil, fmt.Errorf("mock.json: %w", err)
 	}
 	return &s, nil
 }
@@ -420,9 +421,27 @@ func Save(root string, s *Sitting) error {
 	if err != nil {
 		return err
 	}
-	tmp := path(root) + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
+	tmp, err := os.CreateTemp(root, ".mock-*.json")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path(root))
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Chmod(tmpName, 0o600); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, path(root)); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
 }
