@@ -4,7 +4,7 @@
 # services are bash scripts. sev starts the incident from setup.sh.
 FROM ghcr.io/shopify/toxiproxy:2.12.0@sha256:9378ed52a28bc50edc1350f936f518f31fa95f0d15917d6eb40b8e376d1a214e AS toxiproxy
 
-FROM debian:13-slim
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # hadolint ignore=DL3008
 RUN apt-get update \

@@ -3,7 +3,7 @@
 # Multi-arch (amd64 + arm64) offline Debian 13 image with pinned Trivy.
 FROM ghcr.io/aquasecurity/trivy:0.62.1@sha256:fc10faf341a1d8fa8256c5ff1a6662ef74dd38b65034c8ce42346cf958a02d5d AS trivy
 
-FROM debian:13-slim
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # Debian trixie does not pin package versions across point releases.
 # hadolint ignore=DL3008
