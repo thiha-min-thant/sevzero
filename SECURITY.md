@@ -4,7 +4,7 @@ What the `sevzero` sandbox enforces and what it does not protect.
 
 ## Reporting a vulnerability
 
-Use GitHub private vulnerability reporting ("Report a vulnerability" under the Security tab).
+Use [GitHub private vulnerability reporting](https://github.com/thiha-min-thant/sevzero/security/advisories/new) ("Report a vulnerability" under the Security tab).
 Include the version or commit, runtime (Docker or kind), platform, and reproduction steps. Expect an
 acknowledgement within a few days, and allow a reasonable fix window before public disclosure.
 
@@ -59,5 +59,5 @@ Only run scenarios you trust, and review any third-party scenario directory befo
 
 ## Reporting a scenario that accepts an insecure fix
 
-A `check.sh` that accepts an insecure fix is a scenario bug. Open a regular issue with the fix you
+A `check.sh` that accepts an insecure fix is a scenario bug. [Open a regular issue](https://github.com/thiha-min-thant/sevzero/issues/new?template=bug_report.yml) with the fix you
 applied and the `sev check` output; private reporting is only needed for sandbox weaknesses.

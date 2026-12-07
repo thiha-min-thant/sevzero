@@ -1,4 +1,4 @@
-FROM quay.io/curl/curl:8.22.0
+FROM quay.io/curl/curl:8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
 
 # Starter Dockerfile for phoenix-banner.
 # Complete this Dockerfile before building and pushing phoenix-banner:1.4.0:

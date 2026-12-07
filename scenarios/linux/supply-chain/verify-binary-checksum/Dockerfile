@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Environment for linux/supply-chain/verify-binary-checksum.
 # Hardened Debian 13 image (--network none, non-root, multi-arch).
-FROM debian:13-slim
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # Debian trixie does not pin package versions across point releases.
 # hadolint ignore=DL3008
