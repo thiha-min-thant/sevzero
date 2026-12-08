@@ -50,7 +50,8 @@ and optional Kubernetes tools are ready. For the six Kubestronaut exams,
 sev exam shows your scorecard per curriculum domain, sev quiz asks
 multiple-choice questions for the two associate exams, and sev mock runs
 timed mock papers and hands-on sittings.`,
-		Example: `  sev doctor                             # check local prerequisites
+		Example: `  sev init                               # download scenarios and quizzes
+  sev doctor                             # check local prerequisites
   sev list                               # browse available scenarios
   sev start linux/process/runaway-logger # start a scenario and open a shell
   sev exam                               # view Kubestronaut readiness
@@ -81,6 +82,7 @@ timed mock papers and hands-on sittings.`,
 		newMockCmd(a),
 		newHistoryCmd(a),
 		newReviewCmd(a),
+		newInitCmd(a),
 		newDoctorCmd(a),
 		newValidateCmd(a),
 		newVersionCmd(),
@@ -89,17 +91,30 @@ timed mock papers and hands-on sittings.`,
 }
 
 func defaultScenariosDir() string {
-	if v := os.Getenv("SEV_SCENARIOS"); v != "" {
-		return v
-	}
-	return "scenarios"
+	return defaultAssetDir("SEV_SCENARIOS", "scenarios")
 }
 
 func defaultQuizzesDir() string {
-	if v := os.Getenv("SEV_QUIZZES"); v != "" {
+	return defaultAssetDir("SEV_QUIZZES", "quizzes")
+}
+
+func defaultAssetDir(envKey, subdir string) string {
+	if v := os.Getenv(envKey); v != "" {
 		return v
 	}
-	return "quizzes"
+	if isDir(subdir) {
+		return subdir
+	}
+	candidate := filepath.Join(defaultHome(), "repo", subdir)
+	if isDir(candidate) {
+		return candidate
+	}
+	return subdir
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 func defaultHome() string {

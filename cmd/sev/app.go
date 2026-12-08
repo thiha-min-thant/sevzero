@@ -34,6 +34,7 @@ type app struct {
 	clock          func() time.Time
 	runtimeFactory func(ctx context.Context, track string) (runtime.Runtime, func(), error)
 	doctorProbe    *doctorProber
+	initRunner     *initRunner
 }
 
 func newApp(opts *options) *app {
@@ -64,7 +65,7 @@ func (a *app) requireScenariosDir() error {
 	info, err := os.Stat(a.opts.scenariosDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("scenarios directory %q not found; run sev from a sevzero checkout or set --scenarios / SEV_SCENARIOS", a.opts.scenariosDir)
+			return fmt.Errorf("scenarios directory %q not found; run 'sev init', run sev from a sevzero checkout, or set --scenarios / SEV_SCENARIOS", a.opts.scenariosDir)
 		}
 		return fmt.Errorf("scenarios directory %q: %w", a.opts.scenariosDir, err)
 	}
@@ -78,7 +79,7 @@ func (a *app) requireQuizzesDir() error {
 	info, err := os.Stat(a.opts.quizzesDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("quizzes directory %q not found; run sev from a sevzero checkout or set --quizzes / SEV_QUIZZES", a.opts.quizzesDir)
+			return fmt.Errorf("quizzes directory %q not found; run 'sev init', run sev from a sevzero checkout, or set --quizzes / SEV_QUIZZES", a.opts.quizzesDir)
 		}
 		return fmt.Errorf("quizzes directory %q: %w", a.opts.quizzesDir, err)
 	}
