@@ -1,0 +1,30 @@
+spec_version: 1
+id: k8s/resources/build-limit-range
+title: Default limits and namespace quota
+description: |
+  Namespace ledger currently has no resource guardrails. Set up default
+  container limits, cap total namespace usage, and verify that new workloads
+  inherit the defaults automatically:
+
+  1. Create a LimitRange in namespace ledger for Container resources with
+     default limits of 200m CPU / 128Mi memory and default requests of
+     100m CPU / 64Mi memory.
+  2. Create a ResourceQuota in namespace ledger capping total pods to 4,
+     limits.cpu to 1, and limits.memory to 512Mi.
+  3. Deploy a 2-replica Deployment named ledger-worker in namespace ledger
+     (for example using image registry.k8s.io/e2e-test-images/agnhost:2.57
+     with args ["pause"]) with no explicit container resources in its pod
+     spec so the LimitRange admission controller injects the defaults.
+     Verify both pods are Running and Ready.
+track: k8s
+topic: resources
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Create the LimitRange before the Deployment so the LimitRanger admission controller injects default requests and limits when pods are created."
+  - "Check the LimitRange schema with kubectl explain limitrange.spec.limits: use type: Container with default and defaultRequest maps."
+  - "Verify the injected values on the running pods with kubectl -n ledger describe pod -l app=ledger-worker and inspect quota accounting with kubectl -n ledger describe resourcequota."
+exams:
+  - cka/workloads-and-scheduling
+  - ckad/application-environment-configuration-and-security

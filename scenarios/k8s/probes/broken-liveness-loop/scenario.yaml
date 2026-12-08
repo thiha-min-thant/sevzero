@@ -1,0 +1,24 @@
+spec_version: 1
+id: k8s/probes/broken-liveness-loop
+title: The liveness probe restart loop
+description: |
+  The phoenix-api Deployment in namespace ledger is stuck in a restart loop.
+  The application itself is healthy and serves HTTP 200 on /healthz over port
+  8080, yet the kubelet keeps killing and restarting the container every few
+  seconds.
+
+  Fix the liveness probe in place so phoenix-api rolls out cleanly, stays
+  Ready with zero restarts, and continues serving /healthz on port 8080.
+  Removing the liveness probe or recreating the Deployment is not allowed.
+track: k8s
+topic: probes
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "Inspect the pod events with kubectl -n ledger describe pod -l app=phoenix-api to see why the kubelet is restarting the container."
+  - "Compare the livenessProbe httpGet path and port in deploy/phoenix-api with the port the container actually listens on."
+  - "Patch or edit deploy/phoenix-api so livenessProbe.httpGet targets port 8080 (or the named port http) on /healthz, then wait for rollout."
+exams:
+  - cka/workloads-and-scheduling
+  - ckad/application-observability-and-maintenance
