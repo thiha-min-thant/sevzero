@@ -8,6 +8,8 @@
 package mock
 
 import (
+	cryptorand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,6 +65,15 @@ type Sitting struct {
 	// sitting. It extends the effective deadline so startup wait does not
 	// consume solving time.
 	StartupCredit session.Duration `json:"startup_credit,omitempty"`
+	// Warm enables shared warm-cluster reuse for compatible Kubernetes
+	// scenarios during this sitting.
+	Warm bool `json:"warm,omitempty"`
+	// WarmCluster is the kind cluster name provisioned for this warm sitting
+	// (e.g. "sev-mock-<shortid>"), empty until created or after teardown.
+	WarmCluster string `json:"warm_cluster,omitempty"`
+	// WarmKubeconfig is the private kubeconfig path for WarmCluster under
+	// the sevzero home directory. ~/.kube/config is never touched.
+	WarmKubeconfig string `json:"warm_kubeconfig,omitempty"`
 }
 
 // EndsAt returns the effective deadline of the sitting: Deadline plus any
@@ -113,6 +124,35 @@ func (s *Sitting) CreditStartup(d time.Duration) {
 		return
 	}
 	s.StartupCredit = session.Duration(time.Duration(s.StartupCredit) + d)
+}
+
+// HasWarmCluster reports whether this sitting currently has a provisioned
+// warm cluster recorded on file.
+func (s *Sitting) HasWarmCluster() bool {
+	return s.WarmCluster != "" && s.WarmKubeconfig != ""
+}
+
+// ClearWarmCluster removes the warm cluster handles after teardown while
+// preserving Warm so sitting history still records that warm mode was used.
+func (s *Sitting) ClearWarmCluster() {
+	s.WarmCluster = ""
+	s.WarmKubeconfig = ""
+}
+
+// NewWarmClusterName returns a fresh kind cluster name for a warm mock sitting,
+// shaped like "sev-mock-<8 lowercase hex chars>".
+func NewWarmClusterName() (string, error) {
+	b := make([]byte, 4)
+	if _, err := cryptorand.Read(b); err != nil {
+		return "", fmt.Errorf("generate warm cluster id: %w", err)
+	}
+	return "sev-mock-" + hex.EncodeToString(b), nil
+}
+
+// WarmKubeconfigPath returns the private kubeconfig path for a warm mock
+// cluster under the sevzero home directory. It never touches ~/.kube/config.
+func WarmKubeconfigPath(root, clusterName string) string {
+	return filepath.Join(root, "warm", clusterName, "kubeconfig")
 }
 
 // Candidate is a scenario that can be drawn for an exam.

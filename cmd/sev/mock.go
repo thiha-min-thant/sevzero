@@ -14,6 +14,8 @@ import (
 	"github.com/thiha-min-thant/sevzero/internal/exam"
 	"github.com/thiha-min-thant/sevzero/internal/mock"
 	"github.com/thiha-min-thant/sevzero/internal/quiz"
+	"github.com/thiha-min-thant/sevzero/internal/runtime"
+	"github.com/thiha-min-thant/sevzero/internal/runtime/kind"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
@@ -25,6 +27,7 @@ func newMockCmd(a *app) *cobra.Command {
 		seed      int64
 		end       bool
 		short     bool
+		warm      bool
 	)
 	cmd := &cobra.Command{
 		Use:               "mock [kcna|kcsa|cka|ckad|cks|ckne]",
@@ -42,13 +45,15 @@ For a hands-on exam (cka, ckad, cks, ckne) it draws a playlist of scenarios by
 domain weight whose time limits fill nine tenths of the sitting (the rest is
 for clusters starting) and starts the clock. Pass --short to prefer shorter
 scenarios (<= 15m) so a sitting packs more exam-paced tasks while keeping
-domain-weight proportions. Work through the playlist in any order with
-sev start, sev check and sev stop, or step through it with sev mock next.
-Cluster and setup startup time for scenarios in the sitting is credited back
-to the clock. A scenario counts when a check passed before the clock ran out,
-in a session started during the sitting, with no hint taken. sev mock without
-an argument shows the clock and the state of each item; sev mock --end closes
-the sitting early.
+domain-weight proportions. Pass --warm to reuse one shared single-node kind
+cluster across compatible Kubernetes scenarios (multi-node, custom-networking,
+control-plane and Linux scenarios still run isolated). Work through the
+playlist in any order with sev start, sev check and sev stop, or step through
+it with sev mock next. Cluster and setup startup time for scenarios in the
+sitting is credited back to the clock. A scenario counts when a check passed
+before the clock ran out, in a session started during the sitting, with no
+hint taken. sev mock without an argument shows the clock and the state of each
+item; sev mock --end closes the sitting early and tears down any warm cluster.
 
 A sitting draws only from this repository's material, so it cannot contain
 what the repository does not cover (docs/exam-coverage.md lists that). Its
@@ -60,7 +65,12 @@ score says how the sitting went. It is not a prediction of an exam result.`,
 				if short {
 					return fmt.Errorf("--short starts a new hands-on sitting; pass an exam such as cka")
 				}
-				return a.mockStatus(now, end)
+				if warm {
+					return fmt.Errorf("--warm starts a new hands-on sitting; pass an exam such as cka")
+				}
+				ctx, cancel := signalContext(cmd.Context())
+				defer cancel()
+				return a.mockStatus(ctx, now, end)
 			}
 			if end {
 				return fmt.Errorf("--end closes the sitting on file; run it without an exam")
@@ -83,9 +93,14 @@ score says how the sitting went. It is not a prediction of an exam result.`,
 				if short {
 					return fmt.Errorf("--short applies to hands-on exams only (cka, ckad, cks, ckne)")
 				}
+				if warm {
+					return fmt.Errorf("--warm applies to hands-on exams only (cka, ckad, cks, ckne)")
+				}
 				return a.mockPaper(e, questions, time.Duration(minutes)*time.Minute, rng)
 			}
-			return a.mockStart(e, time.Duration(minutes)*time.Minute, seed, rng, now, mock.DrawOptions{Short: short})
+			ctx, cancel := signalContext(cmd.Context())
+			defer cancel()
+			return a.mockStart(ctx, e, time.Duration(minutes)*time.Minute, seed, rng, now, mock.DrawOptions{Short: short}, warm)
 		},
 	}
 	cmd.Flags().IntVar(&minutes, "minutes", 0, "length of the sitting (default: the exam's own length)")
@@ -93,6 +108,7 @@ score says how the sitting went. It is not a prediction of an exam result.`,
 	cmd.Flags().Int64Var(&seed, "seed", 0, "fix the draw (0 picks one from the clock)")
 	cmd.Flags().BoolVar(&end, "end", false, "close the hands-on sitting on file now and print its result")
 	cmd.Flags().BoolVar(&short, "short", false, "prefer shorter scenarios (<= 15m) when drawing a hands-on sitting")
+	cmd.Flags().BoolVar(&warm, "warm", false, "reuse one shared single-node kind cluster across compatible scenarios in a hands-on sitting")
 	cmd.AddCommand(newMockNextCmd(a))
 	return cmd
 }
@@ -231,7 +247,7 @@ func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand
 	return &exitError{code: exitCodeFail}
 }
 
-func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time, opts mock.DrawOptions) error {
+func (a *app) mockStart(ctx context.Context, e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time, opts mock.DrawOptions, warm bool) error {
 	current, err := mock.Load(a.opts.home)
 	if err != nil {
 		return err
@@ -239,6 +255,11 @@ func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *ran
 	if current != nil && current.Running(now) {
 		return fmt.Errorf("a %s sitting is running until %s; `sev mock` shows it, `sev mock --end` closes it",
 			strings.ToUpper(current.Exam), current.EndsAt().Local().Format("15:04"))
+	}
+	if current != nil && current.HasWarmCluster() {
+		if err := a.teardownWarmCluster(ctx, current); err != nil {
+			fmt.Fprintf(a.err, "warning: could not delete previous warm mock cluster: %v\n", err)
+		}
 	}
 	if err := a.requireScenariosDir(); err != nil {
 		return err
@@ -253,13 +274,16 @@ func (a *app) mockStart(e *exam.Exam, length time.Duration, seed int64, rng *ran
 	}
 	sitting := &mock.Sitting{
 		Exam: e.ID, Seed: seed, Started: now.Truncate(time.Second), Deadline: now.Add(length).Truncate(time.Second),
-		Items: items, Without: without,
+		Items: items, Without: without, Warm: warm,
 	}
 	if err := mock.Save(a.opts.home, sitting); err != nil {
 		return err
 	}
 	fmt.Fprintf(a.out, "%s, mock sitting: %d scenarios, %d minutes. The clock is running.\n\n", e.Name, len(items), int(length/time.Minute))
 	a.printSitting(e, sitting, sitting.Grade(nil), now)
+	if warm {
+		fmt.Fprintln(a.out, "\nWarm cluster mode: compatible Kubernetes scenarios will share one kind cluster; multi-node, custom-networking, control-plane and Linux scenarios still run isolated.")
+	}
 	fmt.Fprintln(a.out, "\nAny order: `sev start <scenario>`, work, `sev check`, `sev stop` (or `sev mock next`). A hint voids its scenario.")
 	fmt.Fprintln(a.out, "`sev mock` shows the clock; `sev mock --end` closes the sitting early.")
 	return nil
@@ -278,7 +302,7 @@ func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell
 		return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
 	}
 	if !sitting.Running(now) {
-		return a.mockStatus(now, false)
+		return a.mockStatus(ctx, now, false)
 	}
 	store := a.store()
 	records, err := store.Records()
@@ -326,6 +350,47 @@ func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell
 	return a.startScenario(ctx, nextItem.Scenario, true, noShell)
 }
 
+// teardownWarmCluster deletes the sitting's shared warm kind cluster, marks
+// any active sessions attached to it as stopped, and clears the warm cluster
+// handles on sitting. The caller is responsible for saving sitting.
+func (a *app) teardownWarmCluster(ctx context.Context, sitting *mock.Sitting) error {
+	if sitting == nil || !sitting.HasWarmCluster() {
+		return nil
+	}
+	clusterName := sitting.WarmCluster
+	kubeconfig := sitting.WarmKubeconfig
+
+	rt, release, err := a.runtimeFor(ctx, scenario.TrackK8s)
+	if err != nil {
+		return fmt.Errorf("delete warm cluster %s: %w", clusterName, err)
+	}
+	defer release()
+
+	if warmRT, ok := rt.(runtime.WarmClusterRuntime); ok {
+		if err := warmRT.DeleteWarmCluster(ctx, clusterName, kubeconfig); err != nil {
+			return fmt.Errorf("delete warm cluster %s: %w", clusterName, err)
+		}
+	}
+
+	store := a.store()
+	if active, err := store.Active(); err == nil {
+		for _, sess := range active {
+			if kind.SharedClusterName(sess) == clusterName {
+				if err := store.Stop(sess); err == nil {
+					_ = store.Record(session.Record{
+						Event: "stop", SessionID: sess.ID, ScenarioID: sess.ScenarioID,
+						Elapsed: session.Duration(sess.Elapsed(a.now())),
+					})
+				}
+			}
+		}
+	}
+
+	sitting.ClearWarmCluster()
+	fmt.Fprintf(a.out, "Deleted warm mock cluster %s.\n", clusterName)
+	return nil
+}
+
 // creditMockStartup credits environment provisioning time to the active
 // hands-on mock sitting when scenarioID belongs to its playlist, and prints
 // the remaining mock clock.
@@ -351,7 +416,7 @@ func (a *app) creditMockStartup(scenarioID string, startBegin, readyAt time.Time
 	fmt.Fprintf(a.out, "Mock sitting (%s): %s left.\n", strings.ToUpper(sitting.Exam), fmtDuration(sitting.Remaining(readyAt)))
 }
 
-func (a *app) mockStatus(now time.Time, end bool) error {
+func (a *app) mockStatus(ctx context.Context, now time.Time, end bool) error {
 	sitting, err := mock.Load(a.opts.home)
 	if err != nil {
 		return err
@@ -365,12 +430,26 @@ func (a *app) mockStatus(now time.Time, end bool) error {
 	}
 	if end {
 		if !sitting.Running(now) {
-			return fmt.Errorf("the sitting on file is already over")
-		}
-		closed := now.Truncate(time.Second)
-		sitting.Ended = &closed
-		if err := mock.Save(a.opts.home, sitting); err != nil {
-			return err
+			if !sitting.HasWarmCluster() {
+				return fmt.Errorf("the sitting on file is already over")
+			}
+			if err := a.teardownWarmCluster(ctx, sitting); err != nil {
+				return err
+			}
+			if err := mock.Save(a.opts.home, sitting); err != nil {
+				return err
+			}
+		} else {
+			if sitting.HasWarmCluster() {
+				if err := a.teardownWarmCluster(ctx, sitting); err != nil {
+					return err
+				}
+			}
+			closed := now.Truncate(time.Second)
+			sitting.Ended = &closed
+			if err := mock.Save(a.opts.home, sitting); err != nil {
+				return err
+			}
 		}
 	}
 	records, err := a.store().Records()
@@ -410,6 +489,13 @@ func (a *app) printSitting(e *exam.Exam, s *mock.Sitting, result mock.Result, no
 		clock += fmt.Sprintf(" (+%s cluster startup credited)", fmtDuration(time.Duration(s.StartupCredit)))
 	}
 	fmt.Fprintf(w, "%s mock sitting, started %s: %s.\n", strings.ToUpper(e.ID), s.Started.Local().Format("15:04"), clock)
+	if s.Warm {
+		if s.HasWarmCluster() {
+			fmt.Fprintf(w, "Warm cluster: %s (active)\n", s.WarmCluster)
+		} else if s.Running(now) {
+			fmt.Fprintln(w, "Warm cluster: enabled (created on first compatible scenario)")
+		}
+	}
 	tw := tabwriter.NewWriter(w, 2, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "  \tSTATE\tLIMIT\tDOMAIN\tSCENARIO")
 	for i, o := range result.Outcomes {

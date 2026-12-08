@@ -18,12 +18,18 @@ import (
 )
 
 type fakeRuntime struct {
-	name          string
-	startDuration time.Duration
-	advance       func(time.Duration)
-	started       []string
-	shelled       []string
-	stopped       []string
+	name             string
+	startDuration    time.Duration
+	warmCreateDur    time.Duration
+	warmStartDur     time.Duration
+	advance          func(time.Duration)
+	started          []string
+	shelled          []string
+	stopped          []string
+	warmCreated      []string
+	warmDeleted      []string
+	warmStarted      []string
+	warmStartedOn    map[string]string // scenarioID -> clusterName
 }
 
 func (f *fakeRuntime) Name() string { return f.name }
@@ -32,6 +38,43 @@ func (f *fakeRuntime) Start(_ context.Context, spec *scenario.Spec, _ *session.S
 	f.started = append(f.started, spec.ID)
 	if f.advance != nil && f.startDuration > 0 {
 		f.advance(f.startDuration)
+	}
+	return nil
+}
+
+func (f *fakeRuntime) CreateWarmCluster(_ context.Context, name, kubeconfig string) error {
+	f.warmCreated = append(f.warmCreated, name)
+	if err := os.MkdirAll(filepath.Dir(kubeconfig), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(kubeconfig, []byte("apiVersion: v1\nkind: Config\n"), 0o600); err != nil {
+		return err
+	}
+	if f.advance != nil && f.warmCreateDur > 0 {
+		f.advance(f.warmCreateDur)
+	}
+	return nil
+}
+
+func (f *fakeRuntime) DeleteWarmCluster(_ context.Context, name, kubeconfig string) error {
+	f.warmDeleted = append(f.warmDeleted, name)
+	if kubeconfig != "" {
+		_ = os.Remove(kubeconfig)
+	}
+	return nil
+}
+
+func (f *fakeRuntime) StartOnWarmCluster(_ context.Context, spec *scenario.Spec, sess *session.Session, clusterName, kubeconfig string) error {
+	f.warmStarted = append(f.warmStarted, spec.ID)
+	if f.warmStartedOn == nil {
+		f.warmStartedOn = map[string]string{}
+	}
+	f.warmStartedOn[spec.ID] = clusterName
+	sess.SetRuntime("cluster_name", clusterName)
+	sess.SetRuntime("kubeconfig", kubeconfig)
+	sess.SetRuntime("shared_cluster", "true")
+	if f.advance != nil && f.warmStartDur > 0 {
+		f.advance(f.warmStartDur)
 	}
 	return nil
 }
@@ -383,5 +426,238 @@ func TestMockNextWhenClockExpiredPrintsSummary(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "over since") || !strings.Contains(out.String(), mockCaveat) {
 		t.Fatalf("expected expired sitting summary and caveat, got:\n%s", out.String())
+	}
+}
+
+func runStopCmd(a *app, args ...string) error {
+	cmd := newStopCmd(a)
+	cmd.SilenceUsage = true
+	cmd.SilenceErrors = true
+	cmd.SetArgs(args)
+	return cmd.Execute()
+}
+
+func TestMockWarmFlagValidation(t *testing.T) {
+	a, rt, _, out, _ := newTestMockEnv(t)
+
+	if err := runMockCmd(a, "--warm"); err == nil || !strings.Contains(err.Error(), "--warm") {
+		t.Fatalf("expected --warm without exam to fail, got %v", err)
+	}
+	if err := runMockCmd(a, "kcna", "--warm"); err == nil || !strings.Contains(err.Error(), "hands-on") {
+		t.Fatalf("expected --warm on kcna to fail, got %v", err)
+	}
+
+	out.Reset()
+	if err := runMockCmd(a, "cka", "--warm", "--short", "--minutes", "60", "--seed", "1"); err != nil {
+		t.Fatalf("sev mock cka --warm: %v", err)
+	}
+	if !strings.Contains(out.String(), "Warm cluster mode") {
+		t.Fatalf("expected warm cluster note in output, got:\n%s", out.String())
+	}
+	sitting, err := mock.Load(a.opts.home)
+	if err != nil || sitting == nil {
+		t.Fatalf("Load sitting: %v, %v", sitting, err)
+	}
+	if !sitting.Warm {
+		t.Fatal("expected sitting.Warm = true")
+	}
+	if len(rt.warmCreated) != 0 {
+		t.Fatalf("expected warm cluster to be created lazily on first compatible scenario, got %v", rt.warmCreated)
+	}
+}
+
+func TestMockWarmClusterReuseFallbackAndTeardown(t *testing.T) {
+	a, rt, now, out, errBuf := newTestMockEnv(t)
+	rt.warmCreateDur = 60 * time.Second
+	rt.warmStartDur = 10 * time.Second
+
+	// Add a multi-node scenario (incompatible with warm cluster) to the scenarios dir.
+	writeTestScenario(t, a.opts.scenariosDir, "k8s/scheduling/multi-node", "10m", []string{"cka/workloads-and-scheduling"}, false)
+	multiCluster := filepath.Join(a.opts.scenariosDir, "k8s", "scheduling", "multi-node", "cluster.yaml")
+	if err := os.WriteFile(multiCluster, []byte("kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n  - role: control-plane\n  - role: worker\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Put a warm sitting on file with: compatible k8s, multi-node k8s, linux, compatible k8s.
+	start := *now
+	sitting := &mock.Sitting{
+		Exam:     "cka",
+		Seed:     1,
+		Started:  start,
+		Deadline: start.Add(60 * time.Minute),
+		Warm:     true,
+		Items: []mock.Item{
+			{Scenario: "k8s/storage/short-pvc", Domain: "storage", Limit: session.Duration(10 * time.Minute)},
+			{Scenario: "k8s/scheduling/multi-node", Domain: "workloads-and-scheduling", Limit: session.Duration(10 * time.Minute)},
+			{Scenario: "linux/io/priv-task", Domain: "troubleshooting", Limit: session.Duration(10 * time.Minute)},
+			{Scenario: "k8s/networking/short-net", Domain: "servicing-and-networking", Limit: session.Duration(15 * time.Minute)},
+		},
+	}
+	if err := mock.Save(a.opts.home, sitting); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. First compatible scenario creates the warm cluster and credits its startup time (60s + 10s = 70s).
+	out.Reset()
+	if err := runMockCmd(a, "next", "--no-shell"); err != nil {
+		t.Fatalf("first warm mock next: %v", err)
+	}
+	if len(rt.warmCreated) != 1 || !strings.HasPrefix(rt.warmCreated[0], "sev-mock-") {
+		t.Fatalf("warmCreated = %v, want 1 sev-mock-* cluster", rt.warmCreated)
+	}
+	warmName := rt.warmCreated[0]
+	if len(rt.warmStarted) != 1 || rt.warmStarted[0] != "k8s/storage/short-pvc" {
+		t.Fatalf("warmStarted = %v, want [k8s/storage/short-pvc]", rt.warmStarted)
+	}
+	if len(rt.started) != 0 {
+		t.Fatalf("isolated started = %v, want empty", rt.started)
+	}
+	loaded, err := mock.Load(a.opts.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.WarmCluster != warmName || !strings.HasPrefix(loaded.WarmKubeconfig, filepath.Join(a.opts.home, "warm", warmName)) {
+		t.Fatalf("persisted warm handles = (%q, %q)", loaded.WarmCluster, loaded.WarmKubeconfig)
+	}
+	if time.Duration(loaded.StartupCredit) != 70*time.Second {
+		t.Fatalf("StartupCredit = %s, want 1m10s", time.Duration(loaded.StartupCredit))
+	}
+
+	// Starting a second compatible scenario while item 1 is still active on the warm cluster is refused.
+	if err := a.startScenario(context.Background(), "k8s/networking/short-net", true, true); err == nil || !strings.Contains(err.Error(), "currently in use") {
+		t.Fatalf("expected warm cluster in-use error, got %v", err)
+	}
+
+	// `sev mock` status displays the active warm cluster.
+	out.Reset()
+	if err := runMockCmd(a); err != nil {
+		t.Fatalf("sev mock status: %v", err)
+	}
+	if !strings.Contains(out.String(), "Warm cluster: "+warmName) {
+		t.Fatalf("expected active warm cluster in status output, got:\n%s", out.String())
+	}
+
+	// 2. Pass item 1 -> next stops item 1 (without deleting warm cluster) and falls back to isolated for multi-node.
+	active, _ := a.store().Active()
+	sess1 := active[0]
+	*now = now.Add(2 * time.Minute)
+	_ = a.store().Record(session.Record{At: *now, Event: "check", SessionID: sess1.ID, ScenarioID: sess1.ScenarioID, Passed: boolPtr(true)})
+
+	errBuf.Reset()
+	if err := runMockCmd(a, "next", "--no-shell"); err != nil {
+		t.Fatalf("second warm mock next (multi-node): %v", err)
+	}
+	if len(rt.warmDeleted) != 0 {
+		t.Fatalf("warm cluster deleted prematurely: %v", rt.warmDeleted)
+	}
+	if len(rt.started) != 1 || rt.started[0] != "k8s/scheduling/multi-node" {
+		t.Fatalf("isolated started = %v, want [k8s/scheduling/multi-node]", rt.started)
+	}
+	if !strings.Contains(errBuf.String(), "Warm cluster skipped") {
+		t.Fatalf("expected fallback notice in stderr, got:\n%s", errBuf.String())
+	}
+
+	// 3. Pass item 2 -> next starts Linux scenario isolated.
+	active, _ = a.store().Active()
+	sess2 := active[0]
+	*now = now.Add(2 * time.Minute)
+	_ = a.store().Record(session.Record{At: *now, Event: "check", SessionID: sess2.ID, ScenarioID: sess2.ScenarioID, Passed: boolPtr(true)})
+
+	if err := runMockCmd(a, "next", "--no-shell"); err != nil {
+		t.Fatalf("third warm mock next (linux): %v", err)
+	}
+	if len(rt.started) != 2 || rt.started[1] != "linux/io/priv-task" {
+		t.Fatalf("isolated started = %v, want linux/io/priv-task second", rt.started)
+	}
+
+	// 4. Pass item 3 -> next REUSES the same warm cluster for item 4!
+	active, _ = a.store().Active()
+	sess3 := active[0]
+	*now = now.Add(2 * time.Minute)
+	_ = a.store().Record(session.Record{At: *now, Event: "check", SessionID: sess3.ID, ScenarioID: sess3.ScenarioID, Passed: boolPtr(true)})
+
+	if err := runMockCmd(a, "next", "--no-shell"); err != nil {
+		t.Fatalf("fourth warm mock next (reuse): %v", err)
+	}
+	if len(rt.warmCreated) != 1 {
+		t.Fatalf("warmCreated = %v, want still only 1 warm cluster created", rt.warmCreated)
+	}
+	if len(rt.warmStarted) != 2 || rt.warmStarted[1] != "k8s/networking/short-net" || rt.warmStartedOn["k8s/networking/short-net"] != warmName {
+		t.Fatalf("warmStarted = %v (%v), want k8s/networking/short-net on %s", rt.warmStarted, rt.warmStartedOn, warmName)
+	}
+
+	// 5. `sev mock --end` tears down the warm cluster and stops active sessions on it.
+	out.Reset()
+	if err := runMockCmd(a, "--end"); err != nil {
+		t.Fatalf("sev mock --end: %v", err)
+	}
+	if len(rt.warmDeleted) != 1 || rt.warmDeleted[0] != warmName {
+		t.Fatalf("warmDeleted = %v, want [%s]", rt.warmDeleted, warmName)
+	}
+	if !strings.Contains(out.String(), "Deleted warm mock cluster "+warmName) {
+		t.Fatalf("expected warm cluster deletion message in --end output, got:\n%s", out.String())
+	}
+	loaded, _ = mock.Load(a.opts.home)
+	if loaded.HasWarmCluster() {
+		t.Fatalf("expected warm cluster handles cleared after --end, got %+v", loaded)
+	}
+	remainingActive, _ := a.store().Active()
+	if len(remainingActive) != 0 {
+		t.Fatalf("expected 0 active sessions after --end tore down warm cluster, got %v", remainingActive)
+	}
+}
+
+func TestStopAllTearsDownWarmCluster(t *testing.T) {
+	a, rt, now, out, _ := newTestMockEnv(t)
+	rt.warmCreateDur = 30 * time.Second
+	rt.warmStartDur = 5 * time.Second
+
+	start := *now
+	sitting := &mock.Sitting{
+		Exam:     "cka",
+		Seed:     1,
+		Started:  start,
+		Deadline: start.Add(60 * time.Minute),
+		Warm:     true,
+		Items: []mock.Item{
+			{Scenario: "k8s/storage/short-pvc", Domain: "storage", Limit: session.Duration(10 * time.Minute)},
+		},
+	}
+	if err := mock.Save(a.opts.home, sitting); err != nil {
+		t.Fatal(err)
+	}
+	if err := runMockCmd(a, "next", "--no-shell"); err != nil {
+		t.Fatalf("warm mock next: %v", err)
+	}
+	warmName := rt.warmCreated[0]
+
+	// Stop the scenario session individually: warm cluster must stay alive.
+	if err := runStopCmd(a); err != nil {
+		t.Fatalf("sev stop: %v", err)
+	}
+	if len(rt.warmDeleted) != 0 {
+		t.Fatalf("individual sev stop should not delete warm cluster: %v", rt.warmDeleted)
+	}
+
+	// Now `sev stop --all` (even with 0 active sessions) must tear down the warm cluster.
+	out.Reset()
+	if err := runStopCmd(a, "--all"); err != nil {
+		t.Fatalf("sev stop --all: %v", err)
+	}
+	if len(rt.warmDeleted) != 1 || rt.warmDeleted[0] != warmName {
+		t.Fatalf("warmDeleted = %v, want [%s]", rt.warmDeleted, warmName)
+	}
+	loaded, _ := mock.Load(a.opts.home)
+	if loaded.HasWarmCluster() {
+		t.Fatalf("expected warm cluster cleared after sev stop --all, got %+v", loaded)
+	}
+
+	// Running `sev stop --all` again with nothing active prints "No active sessions."
+	out.Reset()
+	if err := runStopCmd(a, "--all"); err != nil {
+		t.Fatalf("second sev stop --all: %v", err)
+	}
+	if !strings.Contains(out.String(), "No active sessions.") {
+		t.Fatalf("expected 'No active sessions.', got:\n%s", out.String())
 	}
 }

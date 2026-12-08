@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/thiha-min-thant/sevzero/internal/mock"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
 
@@ -27,13 +28,17 @@ func newStopCmd(a *app) *cobra.Command {
 			store := a.store()
 
 			var targets []*session.Session
+			var warmSitting *mock.Sitting
 			if all {
 				active, err := store.Active()
 				if err != nil {
 					return err
 				}
 				targets = active
-				if len(targets) == 0 {
+				if s, err := mock.Load(a.opts.home); err == nil && s != nil && s.HasWarmCluster() {
+					warmSitting = s
+				}
+				if len(targets) == 0 && warmSitting == nil {
 					fmt.Fprintln(a.out, "No active sessions.")
 					return nil
 				}
@@ -52,6 +57,13 @@ func newStopCmd(a *app) *cobra.Command {
 					continue
 				}
 				fmt.Fprintf(a.out, "Stopped %s (%s) after %s.\n", sess.ID, sess.ScenarioID, fmtDuration(sess.Elapsed(a.now())))
+			}
+			if warmSitting != nil {
+				if err := a.teardownWarmCluster(ctx, warmSitting); err != nil {
+					errs = append(errs, err)
+				} else if err := mock.Save(a.opts.home, warmSitting); err != nil {
+					errs = append(errs, err)
+				}
 			}
 			return errors.Join(errs...)
 		},
