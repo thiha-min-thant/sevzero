@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-settings
+  namespace: ledger
+data:
+  log_level: info
+  refresh_seconds: "30"

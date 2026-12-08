@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Added
+
+- `guided` scenario type (`spec/scenario.schema.json`, `internal/scenario`, `sev start`, `sev check`) with structured `steps` checkpoints, live `[x]`/`[ ]` progress output, and next-step prompts.
+- Two flagship guided walkthroughs: `linux/process/guided-first-triage` and `k8s/workloads/guided-first-deployment`.
+- Four two-direction Kubestronaut exam scenarios: `k8s/probes/broken-liveness-loop` (`fix`), `k8s/resources/build-limit-range` (`task`), `k8s/security/build-hardened-pod` (`task`), and `k8s/rbac/build-least-privilege-role` (`task`) — bringing the catalog to 129 scenarios.
+
 ## [0.2.1] - 2026-12-08
 
 ### Security
@@ -37,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).
 - Release workflow with cross-platform archives (`darwin`/`linux`, `amd64`/`arm64`), SHA-256 checksums, and SLSA build provenance attestation.
 
-[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thiha-min-thant/sevzero/releases/tag/v0.1.0

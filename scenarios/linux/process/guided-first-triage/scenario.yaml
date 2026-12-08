@@ -1,0 +1,38 @@
+spec_version: 1
+id: linux/process/guided-first-triage
+title: Guided first process triage
+description: |
+  A runaway diagnostic process (`wren-burn`) was left running on this Ledger
+  host alongside the healthy `phoenix-worker` service.
+
+  Follow the three guided steps to identify the runaway worker, stop it
+  cleanly without disturbing `phoenix-worker` or its heartbeat log at
+  `/var/lib/ledger/heartbeat.log`, and record that the host is healthy.
+  Run `sev check` after each step to verify your progress and unlock the
+  next instruction.
+track: linux
+topic: process
+level: beginner
+time_limit: 15m
+type: guided
+steps:
+  - title: Find the runaway worker
+    prompt: |
+      Inspect the running processes (for example with `ps aux` or `pgrep -af wren-burn`)
+      to find the PID of the runaway `wren-burn` worker, and write that single integer
+      PID to `/home/sev/runaway.pid`.
+  - title: Stop the runaway worker
+    prompt: |
+      Terminate the `wren-burn` process (for example with `kill <PID>`) so it is no
+      longer running or suspended. Leave `phoenix-worker` and `/var/lib/ledger/heartbeat.log`
+      untouched.
+  - title: Verify the healthy service
+    prompt: |
+      Confirm that `phoenix-worker` is still running and appending fresh heartbeats to
+      `/var/lib/ledger/heartbeat.log`. Once `wren-burn` is stopped and the heartbeat is
+      healthy, write `healthy` to `/home/sev/triage.status`.
+hints:
+  - Run `ps aux` or `pgrep -af wren-burn` to see the runaway worker's PID, then redirect it into `/home/sev/runaway.pid`.
+  - Use `kill "$(cat /home/sev/runaway.pid)"` and confirm `pgrep -af wren-burn` prints nothing.
+  - Check `tail -f /var/lib/ledger/heartbeat.log` (Ctrl-C to stop) to confirm `phoenix-worker` is still ticking, then run `echo healthy > /home/sev/triage.status`.
+privileges: []

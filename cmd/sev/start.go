@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -97,6 +98,12 @@ func (a *app) startScenario(ctx context.Context, ref string, yes, noShell bool) 
 	case scenario.TypeTask:
 		fmt.Fprintln(a.out, "  sev check   grade what you built   sev hint   get a nudge")
 		fmt.Fprintln(a.out, "  sev shell   return to the shell    sev stop   tear it down")
+	case scenario.TypeGuided:
+		fmt.Fprintln(a.out, "  sev check   check step progress   sev hint   get a nudge")
+		fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")
+		if len(spec.Steps) > 0 {
+			fmt.Fprintf(a.out, "\nStep 1/%d: %s\n%s\n", len(spec.Steps), spec.Steps[0].Title, strings.TrimSpace(spec.Steps[0].Prompt))
+		}
 	default:
 		fmt.Fprintln(a.out, "  sev check   grade your fix        sev hint   get a nudge")
 		fmt.Fprintln(a.out, "  sev shell   return to the shell   sev stop   tear it down")

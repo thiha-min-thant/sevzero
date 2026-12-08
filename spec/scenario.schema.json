@@ -55,7 +55,30 @@
     },
     "type": {
       "enum": ["fix", "ctf", "task", "guided"],
-      "description": "fix: the trainee repairs the environment and check.sh grades the state. ctf: the trainee finds a flag derived from the session nonce and submits it with sev check --flag; check.sh receives it as SEV_FLAG. task: nothing is broken; the trainee builds what the brief asks for and check.sh grades it by how it behaves. guided is reserved and fails validation with a clear message."
+      "description": "fix: the trainee repairs the environment and check.sh grades the state. ctf: the trainee finds a flag derived from the session nonce and submits it with sev check --flag; check.sh receives it as SEV_FLAG. task: nothing is broken; the trainee builds what the brief asks for and check.sh grades it by how it behaves. guided: multi-step walkthrough with ordered steps in scenario.yaml; check.sh emits STEP <N>: PASS or STEP <N>: FAIL lines and sev check shows progress plus the next unpassed step."
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "prompt"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 80
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 600
+          }
+        }
+      },
+      "description": "Ordered walkthrough steps (2-8 entries). Required when type is guided; must not be present for other types."
     },
     "hints": {
       "type": "array",
@@ -87,6 +110,22 @@
         "pattern": "^(kcna|kcsa|cka|ckad|cks|ckne)/[a-z0-9]+(-[a-z0-9]+)*$"
       },
       "description": "Curriculum domains this scenario is practice for, as exam/domain, e.g. ckne/service-networking-and-dns. sev checks the domain against its exam registry (internal/exam); sev list --exam filters on it and sev exam weighs results by it."
+    }
+  },
+  "if": {
+    "properties": {
+      "type": {
+        "const": "guided"
+      }
+    },
+    "required": ["type"]
+  },
+  "then": {
+    "required": ["steps"]
+  },
+  "else": {
+    "not": {
+      "required": ["steps"]
     }
   }
 }

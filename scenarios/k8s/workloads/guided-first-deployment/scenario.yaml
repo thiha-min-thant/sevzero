@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/workloads/guided-first-deployment
+title: Guided first deployment and service
+description: |
+  The `ledger` namespace already runs `phoenix-web`, a frontend caller that
+  polls `http://phoenix-api.ledger.svc.cluster.local:8080/hostname` every few
+  seconds. The backend Deployment and Service do not exist yet.
+
+  Follow the three guided steps to deploy `phoenix-api`, expose it behind a
+  ClusterIP Service so `phoenix-web` receives `200` responses, and scale it
+  to 2 ready replicas. Leave `phoenix-web` untouched. Run `sev check` after
+  each step to verify progress and unlock the next instruction.
+track: k8s
+topic: workloads
+level: beginner
+time_limit: 20m
+type: guided
+steps:
+  - title: Create the phoenix-api Deployment
+    prompt: |
+      In namespace `ledger`, create a Deployment named `phoenix-api` using image
+      `registry.k8s.io/e2e-test-images/agnhost:2.57` with args
+      `["netexec", "--http-port=8080"]`, container port `8080`, and pod label
+      `app=phoenix-api`. Wait until at least 1 replica is Ready.
+  - title: Expose phoenix-api with a ClusterIP Service
+    prompt: |
+      In namespace `ledger`, create a ClusterIP Service named `phoenix-api` on
+      port `8080` targeting port `8080` for pods labeled `app=phoenix-api`.
+      Confirm `phoenix-web` logs `ok: phoenix-api answered` (allow up to 30s for
+      CoreDNS negative caching to clear).
+  - title: Scale phoenix-api to 2 ready replicas
+    prompt: |
+      Scale Deployment `phoenix-api` in namespace `ledger` to `2` replicas
+      (`kubectl -n ledger scale deploy/phoenix-api --replicas=2`) and wait until
+      both replicas are Ready and backing the `phoenix-api` Service.
+hints:
+  - 'Create the Deployment with `kubectl apply -f` using `image: registry.k8s.io/e2e-test-images/agnhost:2.57`, `args: ["netexec", "--http-port=8080"]`, and label `app: phoenix-api`.'
+  - 'Expose it with `kubectl -n ledger expose deploy/phoenix-api --name=phoenix-api --port=8080 --target-port=8080 --type=ClusterIP`.'
+  - 'Scale with `kubectl -n ledger scale deploy/phoenix-api --replicas=2` and verify with `kubectl -n ledger rollout status deploy/phoenix-api`.'
+exams:
+  - cka/workloads-and-scheduling
+  - ckad/application-design-and-build

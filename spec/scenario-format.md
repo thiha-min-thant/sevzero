@@ -28,7 +28,10 @@ track: linux                          # linux | k8s
 topic: process                        # lowercase, digits, dashes
 level: intermediate                   # beginner | intermediate | advanced
 time_limit: 20m                       # Go duration, whole minutes/hours, 5m-4h (advisory)
-type: fix                             # fix | ctf | task | guided (unimplemented)
+type: fix                             # fix | ctf | task | guided
+steps:                                # required iff type == guided (2-8 entries)
+  - title: Inspect the service        # 3-80 chars
+    prompt: Find the process and inspect its logs. # 10-600 chars
 hints:                                # 1-10 entries, revealed one at a time
   - First nudge.
   - Second nudge.
@@ -59,7 +62,16 @@ exams:                                # optional, see Exam tags
 | `fix` | Repairs a broken environment. | Symptom gone, root cause fixed (not hidden), collateral intact. |
 | `ctf` | Investigates, finds a flag, submits via `sev check --flag`. | Flag matches, and brief-specified collateral/evidence remains intact. |
 | `task` | Builds or configures what the brief asks in a healthy environment. | Result behaves as requested, meets all brief constraints, collateral unchanged. |
-| `guided` | Reserved. | Not implemented; `sev` refuses the scenario. |
+| `guided` | Works through 2-8 ordered `steps` defined in `scenario.yaml`. | Grades each step with `STEP <N>: PASS` / `STEP <N>: FAIL`; exits `0` only when all steps pass. |
+
+### Guided walkthroughs
+
+A `guided` scenario breaks a beginner exercise into 2 to 8 ordered `steps` in `scenario.yaml`, each with a `title` (3-80 chars) and `prompt` (10-600 chars). `steps` is required when `type` is `guided` and rejected for other types.
+
+- `sev start` prints Step 1's title and prompt once the environment is ready.
+- `check.sh` grades every step independently and prints `STEP <N>: PASS` or `STEP <N>: FAIL` (1-indexed, optionally followed by a short reason after `-` or `:`), exiting `0` only when all steps pass.
+- `sev check` parses those `STEP` lines, renders a step checklist (`[x]` / `[ ]`), and prints the prompt for the first unpassed step until every step passes.
+- `sev validate` runs the standard loop (`check-before` fails, `solution.sh` completes all steps, `check-after` passes).
 
 ### Tasks
 

@@ -27,7 +27,8 @@ const (
 // Scenario types. TypeFix grades a repair; TypeCTF grades a flag the
 // trainee finds in the environment and submits with sev check --flag;
 // TypeTask grades something the trainee builds from the brief in an
-// environment where nothing is broken. TypeGuided is reserved.
+// environment where nothing is broken; TypeGuided walks a trainee through
+// ordered steps graded individually by check.sh.
 const (
 	TypeFix    = "fix"
 	TypeCTF    = "ctf"
@@ -62,12 +63,28 @@ var (
 	timeLimitPattern = regexp.MustCompile(`^[1-9][0-9]*(m|h)$`)
 	levels           = []string{"beginner", "intermediate", "advanced"}
 	types            = []string{TypeFix, TypeCTF, TypeTask, TypeGuided}
-	implemented      = []string{TypeFix, TypeCTF, TypeTask}
+	implemented      = []string{TypeFix, TypeCTF, TypeTask, TypeGuided}
 
 	// FlagPattern is the shape of a ctf flag: sev{ and 16 lowercase hex
 	// digits. setup.sh derives the digits from the session nonce
 	// (spec/scenario-format.md, "Flags") so every session has its own.
 	FlagPattern = regexp.MustCompile(`^sev\{[0-9a-f]{16}\}$`)
+)
+
+// Step is one ordered stage in a guided scenario.
+type Step struct {
+	Title  string `yaml:"title" json:"title"`
+	Prompt string `yaml:"prompt" json:"prompt"`
+}
+
+// Guided step bounds.
+const (
+	MinSteps      = 2
+	MaxSteps      = 8
+	MinStepTitle  = 3
+	MaxStepTitle  = 80
+	MinStepPrompt = 10
+	MaxStepPrompt = 600
 )
 
 // Spec is the parsed scenario.yaml plus the directory it came from.
@@ -81,6 +98,7 @@ type Spec struct {
 	Level       string   `yaml:"level"`
 	TimeLimit   string   `yaml:"time_limit"`
 	Type        string   `yaml:"type"`
+	Steps       []Step   `yaml:"steps,omitempty"`
 	Hints       []string `yaml:"hints"`
 	Privileges  []string `yaml:"privileges"`
 	// Exams lists the curriculum domains this scenario is practice for, as
@@ -212,6 +230,21 @@ func (s *Spec) validate() error {
 		add("type must be one of %s, got %q", strings.Join(types, ", "), s.Type)
 	case !contains(implemented, s.Type):
 		add("type %q is not implemented yet; only %s scenarios run in this version", s.Type, strings.Join(implemented, ", "))
+	}
+	if s.Type == TypeGuided {
+		if n := len(s.Steps); n < MinSteps || n > MaxSteps {
+			add("steps must have %d-%d entries for guided scenarios, got %d", MinSteps, MaxSteps, n)
+		}
+		for i, st := range s.Steps {
+			if n := len(strings.TrimSpace(st.Title)); n < MinStepTitle || n > MaxStepTitle {
+				add("step %d title must be %d-%d characters, got %d", i+1, MinStepTitle, MaxStepTitle, n)
+			}
+			if n := len(strings.TrimSpace(st.Prompt)); n < MinStepPrompt || n > MaxStepPrompt {
+				add("step %d prompt must be %d-%d characters, got %d", i+1, MinStepPrompt, MaxStepPrompt, n)
+			}
+		}
+	} else if len(s.Steps) > 0 {
+		add("steps are only allowed for guided scenarios")
 	}
 	if n := len(s.Hints); n < 1 || n > 10 {
 		add("hints must have 1-10 entries, got %d", n)

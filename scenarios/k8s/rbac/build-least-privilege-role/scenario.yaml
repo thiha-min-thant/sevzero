@@ -1,0 +1,28 @@
+spec_version: 1
+id: k8s/rbac/build-least-privilege-role
+title: Build a least-privilege RBAC role and watcher
+description: |
+  Namespace `ledger` already exists and contains a ConfigMap named
+  `app-settings` and a Secret named `db-credentials` (leave both untouched).
+
+  Build a least-privilege RBAC setup and workload in namespace `ledger`:
+  - a ServiceAccount named `config-reader`;
+  - a Role named `config-reader` that allows ONLY `get` and `list` on
+    `configmaps` (no `secrets`, no `pods`, no wildcards, no write verbs);
+  - a RoleBinding named `config-reader` binding Role `config-reader` to
+    ServiceAccount `config-reader`;
+  - a 1-replica Deployment named `config-watcher` running under
+    `serviceAccountName: config-reader` with `automountServiceAccountToken: true`
+    that stays Running and Ready (for example using `quay.io/curl/curl:8.22.0`).
+track: k8s
+topic: rbac
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "kubectl -n ledger create serviceaccount config-reader, kubectl -n ledger create role config-reader --verb=get,list --resource=configmaps, and kubectl -n ledger create rolebinding config-reader --role=config-reader --serviceaccount=ledger:config-reader create the RBAC objects."
+  - "Test permissions with kubectl auth can-i get configmaps -n ledger --as=system:serviceaccount:ledger:config-reader and confirm write verbs, secrets, pods, and other namespaces return no."
+  - "Create Deployment config-watcher with replicas: 1, serviceAccountName: config-reader, automountServiceAccountToken: true, and a long-running command so it reaches 1/1 Ready."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cks/cluster-hardening

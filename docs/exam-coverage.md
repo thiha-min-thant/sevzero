@@ -70,16 +70,16 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Competency | Covered by | Open |
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
-| Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter` | |
+| Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter`, `rbac/build-least-privilege-role` | |
 | Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance`, `control-plane/snapshot-of-etcd`, `control-plane/restore-etcd-snapshot`, `control-plane/ha-control-plane` | `kubeadm` installs and upgrades *(runtime: VM)* |
 | Helm and Kustomize | `workloads/install-with-helm`, `workloads/kustomize-prod-overlay` | |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report`, `extensions/never-scheduled`, `extensions/install-the-operator` | |
 | **Workloads and Scheduling (15%)** | | |
 | ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec`, `config/key-as-a-file` | |
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
-| Robust, self-healing deployments | `probes/restart-when-stuck` | |
+| Robust, self-healing deployments | `probes/restart-when-stuck`, `probes/broken-liveness-loop`, `workloads/guided-first-deployment` | |
 | Autoscaling | `resources/hpa-not-scaling` | |
-| Admission and scheduling | `resources/over-quota`, `workloads/agent-on-every-node`, `scheduling/nowhere-to-run`, `scheduling/drain-for-maintenance`, `scheduling/two-and-two`, `scheduling/first-in-line`, `scheduling/fast-disks-only` | |
+| Admission and scheduling | `resources/over-quota`, `resources/build-limit-range`, `workloads/agent-on-every-node`, `scheduling/nowhere-to-run`, `scheduling/drain-for-maintenance`, `scheduling/two-and-two`, `scheduling/first-in-line`, `scheduling/fast-disks-only` | |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip`, `networking/expose-with-ip-pool` | |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/pod-cidr-split`, `security/block-node-metadata` | |
@@ -108,13 +108,13 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip` | |
 | Helm, Kustomize | `workloads/install-with-helm`, `workloads/kustomize-prod-overlay` | |
 | **Application Observability and Maintenance (15%)** | | |
-| Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck` | |
+| Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck`, `probes/broken-liveness-loop` | |
 | Container logs | `workloads/log-to-stdout` | |
 | API deprecations, debugging | `upgrades/removed-api-versions`, `workloads/debug-a-pod` | |
 | **Application Environment, Configuration and Security (25%)** | | |
 | ConfigMaps, quotas, ServiceAccounts and RBAC | `config/missing-key`, `config/stale-environment`, `resources/over-quota`, `rbac/forbidden-settings`, `rbac/account-for-the-reporter`, `rbac/token-for-one` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | |
-| SecurityContexts, capabilities | `security/runs-as-root` | |
+| SecurityContexts, capabilities | `security/runs-as-root`, `security/build-hardened-pod` | |
 | Admission control | `security/restricted-namespace` | |
 | CRDs and operators | `extensions/schedule-a-report`, `extensions/install-the-operator` | |
 | **Services and Networking (20%)** | | |
@@ -129,12 +129,12 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Network policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/clusterwide-policy-tier`, `networking/admin-policy-tiers` | |
 | CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum`, `networking/ingress-tls`, `security/block-node-metadata`, `security/cis-apiserver-hardening` | |
 | **Cluster Hardening (15%)** | | |
-| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter`, `rbac/token-for-one`, `security/reduce-host-footprint` | |
+| RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter`, `rbac/token-for-one`, `rbac/build-least-privilege-role`, `security/reduce-host-footprint` | |
 | API access, upgrades | `security/cis-apiserver-hardening` | `kubeadm` cluster version upgrades *(runtime: VM)* |
 | **System Hardening (10%)** | | |
 | seccomp, host footprint, AppArmor | `security/runs-as-root`, `security/profile-on-the-node`, `security/reduce-host-footprint` | `AppArmor` *(runtime: VM)* |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
-| Pod security standards | `security/restricted-namespace` | |
+| Pod security standards | `security/restricted-namespace`, `security/build-hardened-pod` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file`, `security/encrypt-secrets-at-rest` | |
 | Isolation, pod-to-pod encryption | `networking/wireguard-between-nodes`, `gateway/backend-tls`, `networking/spire-mutual-auth`, `security/sandboxed-runtime-class` | |
 | **Supply Chain Security (20%)** | `supply-chain/only-known-registries`, `supply-chain/scan-running-images`, `linux/supply-chain/harden-release-artifacts`, `linux/supply-chain/verify-signatures-and-sbom` | |
