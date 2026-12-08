@@ -18,18 +18,18 @@ import (
 )
 
 type fakeRuntime struct {
-	name             string
-	startDuration    time.Duration
-	warmCreateDur    time.Duration
-	warmStartDur     time.Duration
-	advance          func(time.Duration)
-	started          []string
-	shelled          []string
-	stopped          []string
-	warmCreated      []string
-	warmDeleted      []string
-	warmStarted      []string
-	warmStartedOn    map[string]string // scenarioID -> clusterName
+	name          string
+	startDuration time.Duration
+	warmCreateDur time.Duration
+	warmStartDur  time.Duration
+	advance       func(time.Duration)
+	started       []string
+	shelled       []string
+	stopped       []string
+	warmCreated   []string
+	warmDeleted   []string
+	warmStarted   []string
+	warmStartedOn map[string]string // scenarioID -> clusterName
 }
 
 func (f *fakeRuntime) Name() string { return f.name }
