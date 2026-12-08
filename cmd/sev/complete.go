@@ -88,3 +88,20 @@ func (a *app) completeActiveScenarios(_ *cobra.Command, args []string, toComplet
 	}
 	return out, cobra.ShellCompDirectiveNoFileComp
 }
+
+func (a *app) completeReviewTargets(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	if len(args) > 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	all, err := a.store().List()
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	out := make([]string, 0, len(all))
+	for _, s := range all {
+		if strings.HasPrefix(s.ID, toComplete) {
+			out = append(out, fmt.Sprintf("%s\t%s (%s)", s.ID, s.ScenarioID, s.State))
+		}
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp
+}
