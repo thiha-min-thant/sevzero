@@ -47,7 +47,7 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
 
   lint:
-    name: shellcheck, hadolint, schema
+    name: shellcheck, hadolint, actionlint, schema
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,6 +73,11 @@ jobs:
               hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e \
               hadolint - < "$f"
           done
+      - name: actionlint
+        run: |
+          # actionlint v1.7.7
+          docker run --rm -v "$PWD:/repo:ro" --workdir /repo \
+            rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
       - name: scenario.yaml against spec/scenario.schema.json
         run: |
           pipx run --spec check-jsonschema==0.38.2 check-jsonschema \
