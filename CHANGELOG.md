@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 ### Added
 
 - `sev` CLI for running local Linux (Docker) and Kubernetes (kind) chaos engineering and incident-response labs, with hardened Linux container defaults (`internal/policy`), per-session kubeconfigs, transcripts, progressive hints, and reviewer-grade grading (`check.sh`).
@@ -17,3 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Node-level Kubernetes troubleshooting via `sev shell --node <node>` (restricted to the active session's kind nodes).
 - Local environment diagnostics via `sev doctor` (Docker, kind, kubectl, and platform checks).
 - Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).
+- Release workflow with cross-platform archives (`darwin`/`linux`, `amd64`/`arm64`), SHA-256 checksums, and SLSA build provenance attestation.
+
+[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/thiha-min-thant/sevzero/releases/tag/v0.1.0
