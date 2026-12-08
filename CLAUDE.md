@@ -13,6 +13,13 @@ instead and grades what the trainee builds in it. Linux scenarios run in a harde
 (non-root, all capabilities dropped, no network); Kubernetes scenarios run
 in a throwaway kind cluster with a session-private kubeconfig.
 
+The project is organized around four core pillars:
+
+1. **Hands-on Linux & Kubernetes troubleshooting** (`fix`, `task`, `ctf`, and `guided` scenarios).
+2. **CNCF Kubestronaut exams** (`KCNA`, `KCSA`, `CKA`, `CKAD`, `CKS`, `CKNE`).
+3. **Linux Foundation LFCS** — LFCS exam registry and Linux scenarios (Docker-compatible domains first; `systemd`, LVM, and kernel topics via the `v1.0.0` VM runtime).
+4. **SRE / DevOps / Platform interview prep** — timed mixed drills and `sev review` transcript post-mortems.
+
 Read these before touching scenarios:
 
 - `spec/scenario-format.md`: the contract (file layout, stdin-streamed
