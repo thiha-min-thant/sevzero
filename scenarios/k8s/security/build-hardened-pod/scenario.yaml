@@ -1,0 +1,29 @@
+spec_version: 1
+id: k8s/security/build-hardened-pod
+title: Build a hardened pod from scratch
+description: |
+  Namespace `ledger` already exists and holds a ConfigMap named `vault-config`
+  that other workloads depend on (leave it untouched).
+
+  Create a 1-replica Deployment named `ledger-vault` in namespace `ledger`
+  whose pod runs a hardened, non-root container:
+  - `runAsNonRoot: true` and `runAsUser: 10001`;
+  - `readOnlyRootFilesystem: true`;
+  - `allowPrivilegeEscalation: false`;
+  - `capabilities.drop: [ALL]` (no added capabilities);
+  - `seccompProfile.type: RuntimeDefault`;
+  - a writable `emptyDir` volume mounted at `/tmp` (no `hostPath` volumes);
+  - a command that writes a heartbeat file at `/tmp/ready` and keeps the
+    container Running and Ready (for example using `quay.io/curl/curl:8.22.0`).
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Pod-level securityContext can set runAsNonRoot, runAsUser, and seccompProfile; container-level securityContext sets readOnlyRootFilesystem, allowPrivilegeEscalation, and capabilities.drop: [ALL]."
+  - "Mount an emptyDir volume at /tmp so the container can write /tmp/ready while its root filesystem stays read-only."
+  - "Verify from inside the running pod with kubectl -n ledger exec: check /proc/1/status for Uid 10001 and CapEff 0000000000000000, confirm touch /ro-test fails, and confirm /tmp/ready exists."
+exams:
+  - cks/minimize-microservice-vulnerabilities
+  - ckad/application-environment-configuration-and-security
