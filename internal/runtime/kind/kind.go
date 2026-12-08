@@ -29,9 +29,10 @@ import (
 
 // Keys stored in session.Runtime.
 const (
-	keyCluster     = "cluster_name"
-	keyKubeconfig  = "kubeconfig"
-	keyScenarioDir = "scenario_dir"
+	keyCluster       = "cluster_name"
+	keyKubeconfig    = "kubeconfig"
+	keyScenarioDir   = "scenario_dir"
+	keySharedCluster = "shared_cluster"
 )
 
 const (
@@ -126,8 +127,9 @@ type Runtime struct {
 }
 
 var (
-	_ runtime.Runtime     = (*Runtime)(nil)
-	_ runtime.NodeSheller = (*Runtime)(nil)
+	_ runtime.Runtime            = (*Runtime)(nil)
+	_ runtime.NodeSheller        = (*Runtime)(nil)
+	_ runtime.WarmClusterRuntime = (*Runtime)(nil)
 )
 
 // New checks that kind and kubectl are available.
@@ -483,7 +485,10 @@ func (r *Runtime) Check(ctx context.Context, spec *scenario.Spec, sess *session.
 }
 
 // Stop implements runtime.Runtime: delete the cluster and the session's
-// kubeconfig. Deleting a cluster that no longer exists is fine.
+// kubeconfig. For sessions attached to a shared warm cluster
+// (shared_cluster="true"), Stop cleans non-system namespaces on the warm
+// cluster instead of deleting the cluster or its kubeconfig. Deleting a
+// cluster that no longer exists is fine.
 func (r *Runtime) Stop(ctx context.Context, sess *session.Session) error {
 	name := sess.Runtime[keyCluster]
 	if name == "" {
@@ -492,6 +497,15 @@ func (r *Runtime) Stop(ctx context.Context, sess *session.Session) error {
 	kubeconfig := sess.Runtime[keyKubeconfig]
 	if kubeconfig == "" {
 		kubeconfig = sess.KubeconfigPath()
+	}
+	if sess.Runtime[keySharedCluster] == "true" {
+		if kubeconfig == "" {
+			return nil
+		}
+		if _, err := os.Stat(kubeconfig); errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return r.ResetWarmCluster(ctx, name, kubeconfig)
 	}
 	res, err := r.run(ctx, command{
 		name: r.kind,

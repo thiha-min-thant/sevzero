@@ -564,3 +564,82 @@ func TestResultNextUnpassed(t *testing.T) {
 		t.Fatalf("NextUnpassed when all passed = %v, want nil", got)
 	}
 }
+
+func TestSittingWarmFieldsOmitEmptyAndRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	start := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+
+	// Non-warm sitting omits all warm fields in JSON.
+	plain := &Sitting{
+		Exam:     "cka",
+		Seed:     1,
+		Started:  start,
+		Deadline: start.Add(time.Hour),
+		Items:    []Item{{Scenario: "k8s/storage/pvc", Domain: "storage", Limit: session.Duration(10 * time.Minute)}},
+	}
+	if err := Save(root, plain); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "mock.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{`"warm"`, `"warm_cluster"`, `"warm_kubeconfig"`} {
+		if strings.Contains(string(raw), field) {
+			t.Fatalf("expected %s to be omitted for non-warm sitting, got:\n%s", field, raw)
+		}
+	}
+	if plain.HasWarmCluster() {
+		t.Fatal("HasWarmCluster() = true on non-warm sitting")
+	}
+
+	// Warm sitting round-trips Warm, WarmCluster, and WarmKubeconfig cleanly.
+	clusterName, err := NewWarmClusterName()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(clusterName, "sev-mock-") || len(clusterName) != len("sev-mock-")+8 {
+		t.Fatalf("unexpected warm cluster name %q", clusterName)
+	}
+	otherName, err := NewWarmClusterName()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if otherName == clusterName {
+		t.Fatalf("expected distinct warm cluster names, got %q twice", clusterName)
+	}
+	kubeconfig := WarmKubeconfigPath(root, clusterName)
+	if !strings.HasPrefix(kubeconfig, filepath.Join(root, "warm", clusterName)) {
+		t.Fatalf("WarmKubeconfigPath = %q, want under %s/warm/%s", kubeconfig, root, clusterName)
+	}
+
+	warmSitting := &Sitting{
+		Exam:           "cka",
+		Seed:           2,
+		Started:        start,
+		Deadline:       start.Add(time.Hour),
+		Items:          plain.Items,
+		Warm:           true,
+		WarmCluster:    clusterName,
+		WarmKubeconfig: kubeconfig,
+	}
+	if !warmSitting.HasWarmCluster() {
+		t.Fatal("HasWarmCluster() = false when cluster and kubeconfig are set")
+	}
+	if err := Save(root, warmSitting); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.Warm || loaded.WarmCluster != clusterName || loaded.WarmKubeconfig != kubeconfig {
+		t.Fatalf("reloaded warm sitting = %+v, want Warm=true cluster=%s kubeconfig=%s", loaded, clusterName, kubeconfig)
+	}
+
+	// ClearWarmCluster clears handles while keeping Warm=true.
+	loaded.ClearWarmCluster()
+	if loaded.HasWarmCluster() || !loaded.Warm || loaded.WarmCluster != "" || loaded.WarmKubeconfig != "" {
+		t.Fatalf("after ClearWarmCluster: %+v", loaded)
+	}
+}

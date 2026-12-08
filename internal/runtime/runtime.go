@@ -51,6 +51,21 @@ type NodeSheller interface {
 	NodeShell(ctx context.Context, sess *session.Session, node string, transcript io.Writer) error
 }
 
+// WarmClusterRuntime is an optional interface implemented by runtimes that can
+// manage a long-lived shared cluster for warm mock sittings.
+type WarmClusterRuntime interface {
+	// CreateWarmCluster provisions a shared single-node cluster with its own
+	// private kubeconfig at kubeconfig.
+	CreateWarmCluster(ctx context.Context, name, kubeconfig string) error
+	// DeleteWarmCluster tears down a shared warm cluster and removes its
+	// private kubeconfig and cache. It is safe to call more than once.
+	DeleteWarmCluster(ctx context.Context, name, kubeconfig string) error
+	// StartOnWarmCluster resets non-system namespaces on the warm cluster,
+	// attaches sess to it (marking it as shared so Stop cleans namespaces
+	// instead of deleting the cluster), and runs spec's setup.sh.
+	StartOnWarmCluster(ctx context.Context, spec *scenario.Spec, sess *session.Session, clusterName, kubeconfig string) error
+}
+
 // ExecOptions controls a script run.
 type ExecOptions struct {
 	// Label names the script in errors and logs: "setup", "check", "solution".

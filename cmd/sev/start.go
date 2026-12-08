@@ -7,6 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/thiha-min-thant/sevzero/internal/mock"
+	"github.com/thiha-min-thant/sevzero/internal/runtime"
+	"github.com/thiha-min-thant/sevzero/internal/runtime/kind"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
@@ -65,9 +68,16 @@ func (a *app) startScenario(ctx context.Context, ref string, yes, noShell bool) 
 	}
 	startBegin := a.now().UTC()
 	fmt.Fprintf(a.err, "Starting session %s\n", sess.ID)
-	if err := rt.Start(ctx, spec, sess); err != nil {
+	startedWarm, err := a.tryStartOnWarmCluster(ctx, rt, store, spec, sess, startBegin)
+	if err != nil {
 		_ = store.Stop(sess)
 		return fmt.Errorf("start %s: %w", spec.ID, err)
+	}
+	if !startedWarm {
+		if err := rt.Start(ctx, spec, sess); err != nil {
+			_ = store.Stop(sess)
+			return fmt.Errorf("start %s: %w", spec.ID, err)
+		}
 	}
 	// Start may have run for a while (image build, kind cluster); the clock starts now.
 	readyAt := a.now().UTC()
@@ -96,4 +106,56 @@ func (a *app) startScenario(ctx context.Context, ref string, yes, noShell bool) 
 	}
 	fmt.Fprintln(a.out)
 	return a.runShell(ctx, rt, spec, sess)
+}
+
+// tryStartOnWarmCluster starts spec on the active warm mock sitting's shared
+// cluster when applicable and compatible. It returns (true, nil) if the
+// session was started on the warm cluster, (false, nil) to fall back to an
+// isolated cluster/container, or (false, err) on failure.
+func (a *app) tryStartOnWarmCluster(ctx context.Context, rt runtime.Runtime, store *session.Store, spec *scenario.Spec, sess *session.Session, now time.Time) (bool, error) {
+	sitting, err := mock.Load(a.opts.home)
+	if err != nil || sitting == nil || !sitting.Running(now) || !sitting.Warm || !sitting.Contains(spec.ID) {
+		return false, nil
+	}
+	warmRT, ok := rt.(runtime.WarmClusterRuntime)
+	if !ok {
+		return false, nil
+	}
+	compat, reason := kind.WarmCompatible(spec)
+	if !compat {
+		fmt.Fprintf(a.err, "Warm cluster skipped for %s (%s); starting isolated environment.\n", spec.ID, reason)
+		return false, nil
+	}
+	if sitting.HasWarmCluster() {
+		active, err := store.Active()
+		if err != nil {
+			return false, err
+		}
+		for _, other := range active {
+			if other.ID != sess.ID && kind.SharedClusterName(other) == sitting.WarmCluster {
+				return false, fmt.Errorf("warm cluster %s is currently in use by session %s (%s); stop it first with `sev stop` or use `sev mock next --stop-previous`",
+					sitting.WarmCluster, other.ID, other.ScenarioID)
+			}
+		}
+	} else {
+		clusterName, err := mock.NewWarmClusterName()
+		if err != nil {
+			return false, err
+		}
+		kubeconfig := mock.WarmKubeconfigPath(a.opts.home, clusterName)
+		fmt.Fprintf(a.err, "Creating warm mock cluster %s for this sitting\n", clusterName)
+		if err := warmRT.CreateWarmCluster(ctx, clusterName, kubeconfig); err != nil {
+			return false, fmt.Errorf("create warm cluster %s: %w", clusterName, err)
+		}
+		sitting.WarmCluster = clusterName
+		sitting.WarmKubeconfig = kubeconfig
+		if err := mock.Save(a.opts.home, sitting); err != nil {
+			_ = warmRT.DeleteWarmCluster(ctx, clusterName, kubeconfig)
+			return false, err
+		}
+	}
+	if err := warmRT.StartOnWarmCluster(ctx, spec, sess, sitting.WarmCluster, sitting.WarmKubeconfig); err != nil {
+		return false, err
+	}
+	return true, nil
 }
