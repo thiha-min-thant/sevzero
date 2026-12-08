@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Security
+
+- Sign all release archives and `checksums.txt` with keyless Sigstore `cosign` (`*.sigstore.json`) and attach SLSA provenance (`*.intoto.jsonl`) directly to GitHub Releases.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
@@ -31,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).
 - Release workflow with cross-platform archives (`darwin`/`linux`, `amd64`/`arm64`), SHA-256 checksums, and SLSA build provenance attestation.
 
-[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thiha-min-thant/sevzero/releases/tag/v0.1.0

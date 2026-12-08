@@ -46,7 +46,16 @@ jobs:
           done
           (cd dist && sha256sum sev_*.tar.gz > checksums.txt)
           cat dist/checksums.txt
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign release artifacts with keyless Sigstore
+        run: |
+          set -euo pipefail
+          for f in dist/sev_*.tar.gz dist/checksums.txt; do
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
+          done
       - name: Attest build provenance
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -55,8 +64,14 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATTEST_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
+          set -euo pipefail
+          assets=(dist/sev_*.tar.gz dist/checksums.txt dist/*.sigstore.json)
+          if [ -n "${ATTEST_BUNDLE:-}" ] && [ -f "$ATTEST_BUNDLE" ]; then
+            cp "$ATTEST_BUNDLE" "dist/sev_${GITHUB_REF_NAME}.intoto.jsonl"
+            assets+=("dist/sev_${GITHUB_REF_NAME}.intoto.jsonl")
+          fi
           gh release create "$GITHUB_REF_NAME" \
-            dist/sev_*.tar.gz \
-            dist/checksums.txt \
+            "${assets[@]}" \
             --generate-notes
