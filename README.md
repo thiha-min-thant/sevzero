@@ -9,7 +9,7 @@
 
 Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`stress-ng`, `toxiproxy`, `libfaketime`, `libfiu`, Chaos Mesh, chaoskube) and build tasks in hardened Docker containers or throwaway [kind](https://kind.sigs.k8s.io/) clusters. Each session provides a shell, a timer, and a behavior-based grader, and never touches `~/.kube/config`.
 
-- **123 scenarios** across 25 topics (`51` `fix`, `67` `task`, `5` `ctf`) — see [docs/scenarios.md](docs/scenarios.md)
+- **129 scenarios** across 25 topics (`52` `fix`, `70` `task`, `5` `ctf`, `2` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`180` KCNA, `180` KCSA)
 - **All 6 Kubestronaut exams** mapped with domain scorecards and timed mock sittings
 
@@ -60,9 +60,9 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 |---|---|---|---:|---:|---|---|
 | `kcna` | multiple-choice | 90m | 0 | 180 | 4/4 | Kubernetes and Cloud Native Associate |
 | `kcsa` | multiple-choice | 90m | 0 | 180 | 6/6 | Kubernetes and Cloud Native Security Associate |
-| `cka` | hands-on | 120m | 66 | 0 | 5/5 | Certified Kubernetes Administrator |
-| `ckad` | hands-on | 120m | 38 | 0 | 5/5 | Certified Kubernetes Application Developer |
-| `cks` | hands-on | 120m | 32 | 0 | 6/6 | Certified Kubernetes Security Specialist |
+| `cka` | hands-on | 120m | 70 | 0 | 5/5 | Certified Kubernetes Administrator |
+| `ckad` | hands-on | 120m | 42 | 0 | 5/5 | Certified Kubernetes Application Developer |
+| `cks` | hands-on | 120m | 34 | 0 | 6/6 | Certified Kubernetes Security Specialist |
 | `ckne` | hands-on | 120m | 43 | 0 | 5/5 | Certified Kubernetes Network Engineer |
 
 - `sev exam <exam>` shows domain weights and progress.
@@ -114,14 +114,14 @@ Linux scenario containers run as non-root with all capabilities dropped, `no-new
 
 Every pull request and push to `main` is verified in [GitHub Actions](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml):
 
-- **End-to-end scenarios:** `sev validate` runs affected scenarios (or all 123 when shared code changes) through `start -> check fails -> solution -> check passes -> stop` across Linux containers and live kind clusters.
+- **End-to-end scenarios:** `sev validate` runs affected scenarios (or all 129 when shared code changes) through `start -> check fails -> solution -> check passes -> stop` across Linux containers and live kind clusters.
 - **Offline grader suites:** 49 `check.sh` regression suites under `hack/offline-checks/` test edge cases and anti-cheat paths.
 - **Go tests and security:** `go vet`, `go test -race` (including live Docker daemon sandbox verification), and `govulncheck`.
 - **Static analysis and supply chain:** `shellcheck`, `hadolint`, JSON schema validation, reproducible Cilium add-on rendering, and weekly [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/thiha-min-thant/sevzero) checks.
 
 ## Documentation
 
-- [docs/scenarios.md](docs/scenarios.md) — full 123-scenario catalog and shared Kubernetes add-ons
+- [docs/scenarios.md](docs/scenarios.md) — full 129-scenario catalog and shared Kubernetes add-ons
 - [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut curriculum mapping and runtime boundaries
 - [docs/chaos-engineering.md](docs/chaos-engineering.md) — chaos injector architecture and sandbox compatibility
 - [spec/scenario-format.md](spec/scenario-format.md) — scenario directory contract, types, and scripts
@@ -129,9 +129,8 @@ Every pull request and push to `main` is verified in [GitHub Actions](https://gi
 
 ## Roadmap
 
-- Two-direction (repair + build) coverage per competency.
+- Deeper two-direction (repair + build) coverage across remaining competencies.
 - Full Linux VM runtime for VM-only topics (AppArmor and `kubeadm` cluster upgrades).
-- `guided` scenario type (already in the schema).
 
 ## Reporting
 
