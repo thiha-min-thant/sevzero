@@ -82,9 +82,9 @@ elif [ "${restarts:-1}" != "0" ]; then
   say_fail "pod $pod has ${restarts:-unknown} restarts; expected 0 restarts after rollout"
 else
   # Confirm live HTTP 200 on /healthz through the apiserver pod proxy.
-  body=$(k get --raw "/api/v1/namespaces/$NS/pods/${pod}:8080/proxy/healthz" 2>/dev/null)
-  rc=$?
-  if [ "$rc" -ne 0 ] || [ -z "$body" ]; then
+  # agnhost netexec returns HTTP 200 with an empty body on /healthz; kubectl
+  # get --raw exits non-zero for any non-2xx response.
+  if ! k get --raw "/api/v1/namespaces/$NS/pods/${pod}:8080/proxy/healthz" >/dev/null 2>&1; then
     say_fail "GET /healthz on ${pod}:8080 did not return HTTP 200"
   fi
 fi
