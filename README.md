@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml/badge.svg)](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/thiha-min-thant/sevzero/badge)](https://scorecard.dev/viewer/?uri=github.com/thiha-min-thant/sevzero)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17684/badge)](https://www.bestpractices.dev/projects/17684)
 [![Release](https://img.shields.io/github/v/release/thiha-min-thant/sevzero?include_prereleases)](https://github.com/thiha-min-thant/sevzero/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Go 1.27+](https://img.shields.io/badge/Go-1.27+-00ADD8.svg)](go.mod)
