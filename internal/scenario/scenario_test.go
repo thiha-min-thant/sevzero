@@ -100,6 +100,42 @@ func TestTaskTypeLoads(t *testing.T) {
 	}
 }
 
+const goodGuidedYAML = `spec_version: 1
+id: linux/process/runaway-logger
+title: Guided first triage
+description: Walk through inspecting a host, stopping a runaway worker, and verifying the service is healthy.
+track: linux
+topic: process
+level: beginner
+time_limit: 15m
+type: guided
+steps:
+  - title: Find the runaway worker
+    prompt: Inspect the running processes and find the worker pegging the host.
+  - title: Stop the runaway worker
+    prompt: Terminate the runaway worker while keeping the healthy service running.
+hints:
+  - Use ps aux to inspect running processes.
+`
+
+func TestGuidedTypeLoads(t *testing.T) {
+	root := t.TempDir()
+	dir := writeScenario(t, root, "linux/process/runaway-logger", goodGuidedYAML)
+	spec, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.Type != TypeGuided {
+		t.Errorf("Type = %q, want %q", spec.Type, TypeGuided)
+	}
+	if len(spec.Steps) != 2 {
+		t.Fatalf("len(Steps) = %d, want 2", len(spec.Steps))
+	}
+	if spec.Steps[0].Title != "Find the runaway worker" {
+		t.Errorf("Steps[0].Title = %q", spec.Steps[0].Title)
+	}
+}
+
 func TestExamTags(t *testing.T) {
 	root := t.TempDir()
 	dir := writeScenario(t, root, "linux/process/runaway-logger", goodYAML+"exams: [cka/troubleshooting, ckne/observability, cka/storage]\n")
@@ -134,7 +170,12 @@ func TestLoadRejects(t *testing.T) {
 		{"time_limit too short", replace("time_limit: 20m", "time_limit: 2m"), "between"},
 		{"time_limit too long", replace("time_limit: 20m", "time_limit: 5h"), "between"},
 		{"type unknown", replace("type: fix", "type: quiz"), "type"},
-		{"type guided unimplemented", replace("type: fix", "type: guided"), "not implemented"},
+		{"guided without steps", replace("type: fix", "type: guided"), "steps must have 2-8"},
+		{"guided one step", replace("type: fix", "type: guided\nsteps:\n  - title: Only one\n    prompt: This guided scenario only has one step."), "steps must have 2-8"},
+		{"guided nine steps", replace("type: fix", "type: guided\nsteps:\n"+strings.Repeat("  - title: Step title\n    prompt: Do this guided walkthrough step now.\n", 9)), "steps must have 2-8"},
+		{"guided short step title", strings.Replace(goodGuidedYAML, "title: Find the runaway worker", "title: Hi", 1), "step 1 title"},
+		{"guided short step prompt", strings.Replace(goodGuidedYAML, "prompt: Inspect the running processes and find the worker pegging the host.", "prompt: Short.", 1), "step 1 prompt"},
+		{"fix with steps", goodYAML + "steps:\n  - title: Step one\n    prompt: Should not be allowed on fix scenarios.\n  - title: Step two\n    prompt: Still not allowed on fix scenarios.\n", "only allowed for guided"},
 		{"no hints", replace("hints:\n  - Find who holds the file open.\n  - Look at the parent process.\n", "hints: []\n"), "hints"},
 		{"blank hint", replace("  - Look at the parent process.", `  - "   "`), "hint 2"},
 		{"unknown privilege", replace("privileges: []", "privileges: [sys-admin]"), "privileges"},

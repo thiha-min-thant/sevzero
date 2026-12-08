@@ -80,17 +80,18 @@ func newListCmd(a *app) *cobra.Command {
 }
 
 type scenarioJSON struct {
-	ID          string   `json:"id"`
-	Title       string   `json:"title"`
-	Track       string   `json:"track"`
-	Topic       string   `json:"topic"`
-	Level       string   `json:"level"`
-	TimeLimit   string   `json:"time_limit"`
-	Type        string   `json:"type"`
-	Privileges  []string `json:"privileges"`
-	Exams       []string `json:"exams"`
-	Description string   `json:"description"`
-	Dir         string   `json:"dir"`
+	ID          string          `json:"id"`
+	Title       string          `json:"title"`
+	Track       string          `json:"track"`
+	Topic       string          `json:"topic"`
+	Level       string          `json:"level"`
+	TimeLimit   string          `json:"time_limit"`
+	Type        string          `json:"type"`
+	Steps       []scenario.Step `json:"steps,omitempty"`
+	Privileges  []string        `json:"privileges"`
+	Exams       []string        `json:"exams"`
+	Description string          `json:"description"`
+	Dir         string          `json:"dir"`
 }
 
 func writeJSON(a *app, specs []*scenario.Spec) error {
@@ -106,7 +107,7 @@ func writeJSON(a *app, specs []*scenario.Spec) error {
 		}
 		out = append(out, scenarioJSON{
 			ID: s.ID, Title: s.Title, Track: s.Track, Topic: s.Topic, Level: s.Level,
-			TimeLimit: s.TimeLimit, Type: s.Type, Privileges: privs, Exams: exams, Description: s.Description, Dir: s.Dir,
+			TimeLimit: s.TimeLimit, Type: s.Type, Steps: s.Steps, Privileges: privs, Exams: exams, Description: s.Description, Dir: s.Dir,
 		})
 	}
 	enc := json.NewEncoder(a.out)

@@ -162,6 +162,11 @@ func (a *app) printBrief(spec *scenario.Spec) {
 		fmt.Fprintln(w, "behaves, and what the brief says to leave alone has to stay as it is.")
 		fmt.Fprintln(w)
 	}
+	if spec.Type == scenario.TypeGuided {
+		fmt.Fprintf(w, "This is a guided walkthrough (%d steps): work through each step in order\n", len(spec.Steps))
+		fmt.Fprintln(w, "and run `sev check` to verify progress and reveal the next step.")
+		fmt.Fprintln(w)
+	}
 	switch spec.Track {
 	case scenario.TrackLinux:
 		fmt.Fprintln(w, "Sandbox baseline:")
@@ -244,6 +249,8 @@ func (a *app) attachShell(spec *scenario.Spec, sess *session.Session, run func(t
 		fmt.Fprintf(a.err, "\nDetached from %s. `sev check --flag sev{...}` submits the flag, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
 	case scenario.TypeTask:
 		fmt.Fprintf(a.err, "\nDetached from %s. `sev check` grades what you built, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
+	case scenario.TypeGuided:
+		fmt.Fprintf(a.err, "\nDetached from %s. `sev check` checks step progress, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
 	default:
 		fmt.Fprintf(a.err, "\nDetached from %s. `sev check` grades it, `sev shell` returns, `sev stop` tears it down.\n", sess.ID)
 	}

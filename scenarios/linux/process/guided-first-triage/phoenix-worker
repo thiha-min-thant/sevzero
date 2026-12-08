@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Healthy Ledger background worker: appends a heartbeat line every second.
+set -euo pipefail
+trap 'exit 0' TERM INT
+
+LOG=/var/lib/ledger/heartbeat.log
+while true; do
+  printf '%s INFO phoenix-worker heartbeat ok\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG"
+  sleep 1
+done
