@@ -56,12 +56,12 @@ jobs:
           persist-credentials: false
       - name: shellcheck
         run: |
-          scripts=$(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks | sort)
-          echo "$scripts"
-          # shellcheck v0.11.0
+          mapfile -t scripts < <(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks | sort)
+          printf '%s\n' "${scripts[@]}"
+          # koalaman/shellcheck v0.11.0
           docker run --rm -v "$PWD:/mnt:ro" \
             koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
-            -S style $scripts
+            -S style "${scripts[@]}"
       - name: no pipeline ends in grep -q
         run: make pipes
       - name: hadolint
@@ -80,9 +80,10 @@ jobs:
             rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
       - name: scenario.yaml against spec/scenario.schema.json
         run: |
+          mapfile -t specs < <(git ls-files 'scenarios/*/*/*/scenario.yaml')
           pipx run --spec check-jsonschema==0.38.2 check-jsonschema \
             --schemafile spec/scenario.schema.json \
-            $(git ls-files 'scenarios/*/*/*/scenario.yaml')
+            "${specs[@]}"
 
   offline-checks:
     name: offline check.sh tests
