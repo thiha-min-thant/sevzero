@@ -23,7 +23,7 @@ cd sevzero
 make build        # -> ./bin/sev
 ```
 
-Or download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases) or install with `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`, then run from a checkout (or pass `--scenarios` / `--quizzes`). Run `./bin/sev doctor` to check local prerequisites.
+Or download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases), install via the [Homebrew formula](packaging/homebrew/sev.rb), or run `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`. After installing the binary, run `sev init` once to clone the scenarios and quiz banks into `~/.sevzero/repo` (auto-discovered from any directory), then run `sev doctor` to check local prerequisites.
 
 Start a scenario or exam workflow:
 
@@ -66,7 +66,7 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 | `ckne` | hands-on | 120m | 43 | 0 | 5/5 | Certified Kubernetes Network Engineer |
 
 - `sev exam <exam>` shows domain weights and progress.
-- `sev mock <exam>` draws a domain-weighted sitting (60 questions for `kcna`/`kcsa`; a playlist filling 90% of the clock for hands-on exams). Pass `--short` to prefer `<= 15m` scenarios while preserving domain weights, and use `sev mock next` to advance; cluster and scenario startup time is credited back to the mock clock.
+- `sev mock <exam>` draws a domain-weighted sitting (60 questions for `kcna`/`kcsa`; a playlist filling 90% of the clock for hands-on exams). Pass `--short` to prefer `<= 15m` scenarios while preserving domain weights, `--warm` to reuse a single warm `kind` cluster across compatible scenarios, and use `sev mock next` to advance; cluster and scenario startup time is credited back to the mock clock.
 - Readiness and mock scores measure practice on this repository's material, not an exam prediction. See [docs/exam-coverage.md](docs/exam-coverage.md) for the competency map and VM-only topics.
 
 ## Commands
@@ -81,8 +81,11 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 | `sev stop [--all]` | Tear down the container or kind cluster. |
 | `sev exam [<exam>]` | Show all six exams or one exam's domain scorecard. |
 | `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Practise multiple-choice questions with explanations and doc links. |
-| `sev mock [<exam>] [--minutes N] [--questions N] [--short] [--end]` | Start or inspect a timed mock sitting. |
+| `sev mock [<exam>] [--minutes N] [--questions N] [--short] [--warm] [--end]` | Start or inspect a timed mock sitting. |
 | `sev mock next [--stop-previous] [--no-shell]` | Stop a passed mock session and start the next unpassed scenario. |
+| `sev history [--exam <exam>] [--failed] [--limit N] [--json]` | Show recent runs, pass rate, average solve time, and weakest exam domains. |
+| `sev review [<session-id\|scenario>] [--tail N] [--raw]` | Review a session's recorded shell transcript. |
+| `sev init [--dir <path>] [--ref <tag\|branch>]` | Clone or update scenarios and quizzes into `~/.sevzero/repo`. |
 | `sev validate <scenario> \| --all \| --since <rev> [--list]` | Verify start -> fail -> solution -> pass -> stop. |
 | `sev doctor` | Check local prerequisites (scenarios, quizzes, Docker, kind, kubectl, host tools). |
 | `sev version` | Print the `sev` version and Go runtime info. |
@@ -126,9 +129,9 @@ Every pull request and push to `main` is verified in [GitHub Actions](https://gi
 
 ## Roadmap
 
-- Two-direction (repair + build) coverage per competency and warm shared-cluster mock sittings.
+- Two-direction (repair + build) coverage per competency.
 - Full Linux VM runtime for VM-only topics (AppArmor and `kubeadm` cluster upgrades).
-- `guided` scenario type (already in the schema) and transcript-review tooling.
+- `guided` scenario type (already in the schema).
 
 ## Reporting
 

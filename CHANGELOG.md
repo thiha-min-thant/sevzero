@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Warm shared-cluster mock sittings (`sev mock <exam> --warm`), reusing a single kind cluster across compatible single-node scenarios with namespace cleanup between tasks and automatic isolated fallback for custom-cluster or Linux scenarios.
+- Study analytics (`sev history [--exam] [--failed] [--limit] [--json]`) summarizing recent runs, clean pass rate, average solve time, and weakest exam domains.
+- Shell transcript review (`sev review [<session|scenario>] [--tail] [--raw]`) with ANSI/control-sequence stripping by default.
+- Zero-friction setup (`sev init [--dir] [--ref] [--repo]`) and automatic `~/.sevzero/repo` discovery for scenarios and quizzes from any working directory.
+- Homebrew formula (`packaging/homebrew/sev.rb`) and release renderer (`hack/render-homebrew-formula.sh`).
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
@@ -21,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).
 - Release workflow with cross-platform archives (`darwin`/`linux`, `amd64`/`arm64`), SHA-256 checksums, and SLSA build provenance attestation.
 
-[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thiha-min-thant/sevzero/releases/tag/v0.1.0
