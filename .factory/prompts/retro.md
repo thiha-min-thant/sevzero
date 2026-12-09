@@ -52,7 +52,7 @@ Never edit `.github/**`, Go code (`cmd/`, `internal/`), `scenarios/**`, `Makefil
    - If zero lessons meet the evidence bar and zero new metric lines exist, make no edits, do not commit, do not push, and exit cleanly without opening a PR.
 
 6. **Commit and open one PR.**
-   - Stage only the allowed modified files and verify `git diff` is clean and minimal.
+   - Stage only the allowed modified files and run `git diff --stat origin/main...HEAD` before writing the commit message or PR body. Every claim in a commit message or PR title/body must be backed by the actual diff.
    - Commit on the current `factory/retro-<YYYY-MM-DD>` branch with a short imperative subject (for example `factory: retro 2026-04-12`) and a body explaining why. Include **zero** AI or tool attribution trailers.
    - Push the branch (`git push -u origin HEAD`) and open ONE pull request labelled `factory:learning`:
      ```bash
