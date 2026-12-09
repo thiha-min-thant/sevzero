@@ -16,7 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Lowered `go.mod` directive from `go 1.27.1` to `go 1.27.0` so any Go 1.27 toolchain can build and install `sev`.
 - Added an independent-project disclaimer to `README.md` and `docs/exam-coverage.md` clarifying that `sevzero` is not affiliated with or endorsed by the CNCF or the Linux Foundation.
 
 ### Fixed
