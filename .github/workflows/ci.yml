@@ -54,9 +54,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: shellcheck
         run: |
-          mapfile -t scripts < <(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks | sort)
+          mapfile -t scripts < <(grep -rlE '^#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks hack/smoke | sort)
           printf '%s\n' "${scripts[@]}"
           # koalaman/shellcheck v0.11.0
           docker run --rm -v "$PWD:/mnt:ro" \
@@ -84,6 +85,8 @@ jobs:
           pipx run --spec check-jsonschema==0.38.2 check-jsonschema \
             --schemafile spec/scenario.schema.json \
             "${specs[@]}"
+      - name: Homebrew formula is not stale
+        run: .github/scripts/check-homebrew-formula.sh
 
   offline-checks:
     name: offline check.sh tests
