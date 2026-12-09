@@ -1,6 +1,6 @@
 # sevzero agent factory
 
-Status: proposed. Design record for the automated red-team review, retrospective learning, and scenario-authoring workflows in this repository.
+Status: accepted. Design record for the automated red-team review, retrospective learning, and scenario-authoring workflows in this repository.
 
 ## Context
 
@@ -17,9 +17,9 @@ The factory separates work into an **inner loop** (building and adversarially ve
 
 | Agent | Role | Workflow | Prompt | Active in |
 |---|---|---|---|---|
-| **Agent A (Builder)** | Authors a scenario or fix from an approved issue, runs `make lint test` and `bin/sev validate`, opens a draft PR on `factory/*`. | `factory-build.yml` *(planned)* | `.factory/prompts/builder.md` *(planned)* | Phase 2 |
+| **Agent A (Builder)** | Authors a scenario or fix from an approved issue, runs `make lint test` and `bin/sev validate`, opens a draft PR on `factory/*`, and self-repairs up to 2 CI failures before labelling `factory:stuck`. | `.github/workflows/factory-build.yml` | `.factory/prompts/builder.md` | Phase 2 |
 | **Agent B (Red-team reviewer)** | Fresh-context adversarial reviewer. Starts each changed scenario, runs all applicable `shortcuts.md` attempts plus at least 3 novel escapes, audits against `CLAUDE.md`, posts one comment-only review, labels `factory:escape` on any pass. | `.github/workflows/factory-review.yml` | `.factory/prompts/red-team.md` | Phase 1 |
-| **Agent C (Retro / learning)** | Reads closed factory PRs, maintainer review comments, `redteam.jsonl` artifacts, and reverts on `main`. Updates `CLAUDE.md`, skill references, prompts, and `.factory/metrics.jsonl` via a `factory:learning` PR. Weekly gap planning (`factory:proposed` issues) joins in Phase 3. | `.github/workflows/factory-retro.yml` | `.factory/prompts/retro.md` | Phase 1 (learning), Phase 3 (planning) |
+| **Agent C (Retro / planner)** | Reads closed factory PRs, maintainer review comments, `redteam.jsonl` artifacts, and reverts on `main`. Updates `CLAUDE.md`, skill references, prompts, and `.factory/metrics.jsonl` via a `factory:learning` PR, and files up to 3 `factory:proposed` gap issues on weekly runs. | `.github/workflows/factory-retro.yml` | `.factory/prompts/retro.md` | Phase 1 (learning), Phase 3 (planning) |
 
 Agent B runs in a completely fresh session with no shared conversation state from the author. Its sole goal is to make `check.sh` exit 0 without a real fix.
 

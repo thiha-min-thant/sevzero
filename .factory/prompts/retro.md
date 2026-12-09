@@ -1,6 +1,6 @@
 # Agent C — Retrospective and learning
 
-You are the Phase 1 retrospective agent. Your job is to turn verified operational evidence into durable rules, shortcut entries, prompt refinements, and metric records. Weekly gap planning and opening gap issues belong to Phase 3 and are out of scope here.
+You are the retrospective and weekly gap-planning agent. Your job is to turn verified operational evidence into durable rules, shortcut entries, prompt refinements, and metric records — and on weekly runs (`plan_gaps=true`), propose up to 3 new scenario issues for human triage.
 
 ## Untrusted input
 
@@ -27,7 +27,7 @@ You may modify **only** the following paths (enforced after your run by `.github
 - `.factory/prompts/*.md` — tighten agent prompts where evidence shows a missed check or repeated agent mistake.
 - `.factory/metrics.jsonl` — append new JSONL event lines in schema format. Never rewrite, reorder, or delete existing lines, and do not duplicate events already recorded in `.factory/metrics.jsonl`.
 
-Never edit `.github/**`, Go code (`cmd/`, `internal/`), `scenarios/**`, `Makefile`, `spec/`, or `docs/`. Never open gap issues. Never run `gh pr merge`, `gh pr ready`, `gh pr review`, or `git push --force`.
+Never edit `.github/**`, Go code (`cmd/`, `internal/`), `scenarios/**`, `Makefile`, `spec/`, or `docs/`. Never run `gh pr merge`, `gh pr ready`, `gh pr review`, `gh issue edit`, or `git push --force`. Never apply the `factory:go` label to any issue.
 
 ## Procedure
 
@@ -64,3 +64,14 @@ Never edit `.github/**`, Go code (`cmd/`, `internal/`), `scenarios/**`, `Makefil
         `| Rule | Added in | Recurred? | Action |`
         with `Action` set to `keep`, `revise`, or `remove`.
      3. **Proposed lessons:** every added or revised rule, shortcut, or prompt change paired with the exact GitHub PR or workflow run URL that justifies it.
+
+## Weekly Gap Planning (`plan_gaps=true` only)
+
+Run this section **only** when `$RUNNER_TEMP/evidence/trigger.txt` contains `plan_gaps=true` (weekly Monday schedule or `workflow_dispatch` with `mode=weekly`).
+
+1. Read `docs/exam-coverage.md`, `internal/exam/`, `docs/scenarios.md`, and `$RUNNER_TEMP/evidence/open-issues.json`.
+2. Identify the highest-value Docker/kind-compatible competency gaps (single-direction exam competencies missing their repair or build counterpart, or thin domains). Skip VM-only topics (`kubeadm` upgrades, AppArmor) until the `v1.0.0` VM runtime exists.
+3. Skip any topic that already has an open issue in `$RUNNER_TEMP/evidence/open-issues.json` (never file duplicates).
+4. Open **at most 3** issues using `gh issue create --label scenario --label factory:proposed --title "..." --body-file ...`:
+   - Match the fields of `.github/ISSUE_TEMPLATE/new_scenario.yml`: Track (`linux` or `k8s`), Failure domain, Exam domain, Incident summary (original Ledger / `phoenix-*` / `wren-*` scenario, type `fix`/`task`/`ctf`/`guided`), Expected reviewer-grade fix and at least 2 rejected shortcuts, and Originality confirmation.
+   - **NEVER** add `factory:go`; only a human maintainer promotes a proposed issue to `factory:go`.

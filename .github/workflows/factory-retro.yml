@@ -6,6 +6,15 @@ on:
   schedule:
     - cron: '0 3 * * 1'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Retro mode: learning (default) or weekly (learning + up to 3 gap issues)"
+        required: false
+        default: "learning"
+        type: choice
+        options:
+          - learning
+          - weekly
 
 permissions: {}
 
@@ -44,15 +53,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           TRIGGER_PR: ${{ github.event.pull_request.number || '' }}
+          DISPATCH_MODE: ${{ inputs.mode || 'learning' }}
         run: |
           evidence_dir="$RUNNER_TEMP/evidence"
           mkdir -p "$evidence_dir/redteam" "$evidence_dir/reviews"
 
+          plan_gaps="false"
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$DISPATCH_MODE" = "weekly" ]; then
+            plan_gaps="true"
+          fi
+
           {
             printf 'event_name=%s\n' "$EVENT_NAME"
             printf 'trigger_pr=%s\n' "$TRIGGER_PR"
+            printf 'plan_gaps=%s\n' "$plan_gaps"
             printf 'generated_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } >"$evidence_dir/trigger.txt"
+
+          gh issue list --state open --limit 100 \
+            --json number,title,labels \
+            >"$evidence_dir/open-issues.json" || echo '[]' >"$evidence_dir/open-issues.json"
 
           gh pr list --state closed --limit 30 \
             --json number,title,headRefName,mergedAt,closedAt,labels,author \
@@ -101,10 +121,11 @@ jobs:
             Read `.factory/prompts/retro.md` for your full instructions and allowlist.
             Analyze the evidence gathered in `${{ runner.temp }}/evidence/`.
             Only modify allowlisted learning files (`CLAUDE.md`, `.claude/skills/*/references/shortcuts.md`, `.claude/skills/*/references/check-patterns.md`, `.factory/prompts/*.md`, `.factory/metrics.jsonl`).
+            If `plan_gaps=true` in `${{ runner.temp }}/evidence/trigger.txt`, also run the Weekly Gap Planning step (at most 3 `scenario` + `factory:proposed` issues; NEVER add `factory:go`).
           claude_args: >-
-            --max-turns 25
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(jq:*),Bash(cat:*)"
-            --disallowedTools "Bash(gh pr merge:*),Bash(gh pr ready:*),Bash(gh pr review:*),Bash(git push --force:*)"
+            --max-turns 30
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(jq:*),Bash(cat:*)"
+            --disallowedTools "Bash(gh pr merge:*),Bash(gh pr ready:*),Bash(gh pr review:*),Bash(gh issue edit:*),Bash(git push --force:*)"
 
       - name: Enforce retro guardrails
         run: .github/scripts/factory-guard.sh retro origin/main
