@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/thiha-min-thant/sevzero/discussions
+    about: Ask questions, share study tips, or discuss scenario ideas with the community.
   - name: Report a security vulnerability
     url: https://github.com/thiha-min-thant/sevzero/security/advisories/new
     about: Do not open public issues for sandbox weaknesses or security vulnerabilities. Use GitHub Private Vulnerability Reporting instead.

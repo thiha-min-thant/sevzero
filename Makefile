@@ -9,7 +9,7 @@ ACTIONLINT_IMAGE := rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c60
 GOVULNCHECK      := golang.org/x/vuln/cmd/govulncheck@v1.8.0
 CHECK_JSONSCHEMA := check-jsonschema==0.38.2
 
-SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks | sort)
+SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks hack/smoke | sort)
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
@@ -55,7 +55,7 @@ shellcheck:
 
 ## pipes: reject pipelines ending in grep -q (fails under pipefail via SIGPIPE)
 pipes:
-	@if grep -rnE '\|[[:space:]]*grep[[:space:]]+-[A-Za-z]*q' scenarios .claude/skills --include='*.sh'; then \
+	@if grep -rnE '\|[[:space:]]*grep[[:space:]]+-[A-Za-z]*q' scenarios .claude/skills hack/smoke --include='*.sh'; then \
 		echo "pipes: write 'cmd | grep PATTERN >/dev/null' in the lines above; under pipefail 'cmd | grep -q' fails when grep exits before cmd has finished writing"; \
 		exit 1; \
 	fi

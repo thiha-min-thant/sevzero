@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Fresh-install smoke test (`hack/smoke/fresh-install.sh`) that downloads a release archive, verifies its SHA-256 checksum, and runs the `sev init`, `sev doctor`, `sev list`, Linux (`runaway-logger`), and Kubernetes (`k8s/config/missing-key`) loop in an isolated `SEV_HOME`.
+- Terminal demo GIF and `make demo` target for recording the `sev` workflow.
+- Issue template for grader escapes (`.github/ISSUE_TEMPLATE/shortcut_passed.yml`), GitHub Discussions contact link in `.github/ISSUE_TEMPLATE/config.yml`, and `escape-issues.json` snapshot in the `factory-retro` workflow.
+- CI guard (`.github/scripts/check-homebrew-formula.sh`) that fails when `packaging/homebrew/sev.rb` contains all-zero placeholder checksums or lags behind the latest `v*` git tag.
+
+### Changed
+
+- Lowered `go.mod` directive from `go 1.27.1` to `go 1.27.0` so any Go 1.27 toolchain can build and install `sev`.
+- Added an independent-project disclaimer to `README.md` and `docs/exam-coverage.md` clarifying that `sevzero` is not affiliated with or endorsed by the CNCF or the Linux Foundation.
+
+### Fixed
+
+- Rendered `packaging/homebrew/sev.rb` with `v0.3.0` release checksums instead of placeholder zeroes.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

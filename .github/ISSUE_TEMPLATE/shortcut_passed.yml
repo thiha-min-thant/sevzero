@@ -1,0 +1,38 @@
+name: A shortcut passed the check
+description: Report a scenario check that passed without a real fix (grader escape)
+labels: ["scenario", "factory:escape"]
+body:
+  - type: input
+    id: scenario_id
+    attributes:
+      label: Scenario ID
+      description: Full scenario ID (for example, `linux/process/runaway-logger` or `k8s/config/missing-key`).
+      placeholder: k8s/config/missing-key
+    validations:
+      required: true
+
+  - type: textarea
+    id: shortcut
+    attributes:
+      label: What you did instead of a real fix
+      description: Exact commands or edits you applied that should have been rejected by `check.sh`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: check_output
+    attributes:
+      label: sev check output
+      description: Paste the output of `sev check` showing the unexpected `PASS`.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: sev version and OS/arch
+      description: Paste the output of `sev version` along with your OS and architecture (for example, macOS arm64 or Ubuntu 24.04 amd64).
+      render: shell
+    validations:
+      required: true

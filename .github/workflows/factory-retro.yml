@@ -74,6 +74,10 @@ jobs:
             --json number,title,labels \
             >"$evidence_dir/open-issues.json" || echo '[]' >"$evidence_dir/open-issues.json"
 
+          gh issue list --label factory:escape --state all --limit 30 \
+            --json number,title,url,state,labels \
+            >"$evidence_dir/escape-issues.json" || echo '[]' >"$evidence_dir/escape-issues.json"
+
           gh pr list --state closed --limit 30 \
             --json number,title,headRefName,mergedAt,closedAt,labels,author \
             >"$evidence_dir/closed-prs-all.json"
