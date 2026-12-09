@@ -13,7 +13,7 @@ SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build install test test-docker fmt vet lint shellcheck pipes hadolint actionlint schema vuln validate changed clean help
+.PHONY: all build install test test-docker fmt vet lint shellcheck pipes hadolint actionlint schema vuln validate changed demo clean help
 
 all: build
 
@@ -101,6 +101,17 @@ validate: build
 BASE ?= origin/main
 changed: build
 	$(BIN) validate --since $(BASE)
+
+## demo: record docs/assets/demo.gif from a real runaway-logger session via VHS
+demo: build
+	@command -v vhs >/dev/null 2>&1 || (echo "demo: vhs not found; install with 'brew install vhs'" >&2 && exit 1)
+	@rm -rf /tmp/sev-demo-home
+	@mkdir -p docs/assets
+	@vhs hack/demo/runaway-logger.tape; status=$$?; SEV_HOME=/tmp/sev-demo-home $(BIN) stop --all >/dev/null 2>&1 || true; rm -rf /tmp/sev-demo-home; exit $$status
+	@test -s docs/assets/demo.gif || (echo "demo: docs/assets/demo.gif was not created" >&2 && exit 1)
+	@size=$$(wc -c < docs/assets/demo.gif | tr -d ' '); \
+	echo "demo: docs/assets/demo.gif is $$size bytes"; \
+	test "$$size" -lt 2097152 || (echo "demo: docs/assets/demo.gif exceeds 2097152 bytes ($$size)" >&2 && exit 1)
 
 ## clean: remove build artifacts in bin/
 clean:

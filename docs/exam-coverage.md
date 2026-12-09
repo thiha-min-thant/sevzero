@@ -32,6 +32,8 @@ Kubestronaut requires all CNCF Kubernetes certifications: five exams (`KCNA`, `K
 
 Readiness measures your practice on what this repository contains—never a prediction of an exam score. A domain with one scenario counts as covered even if other competencies are absent, and real exam tasks differ from those rehearsed here. 100% readiness means nothing remains in this repo to practise, not that the exam holds no surprises.
 
+`sevzero` is an independent open-source project and is not affiliated with, sponsored by, or endorsed by the Cloud Native Computing Foundation (CNCF) or the Linux Foundation. Kubernetes, CNCF, Kubestronaut, KCNA, KCSA, CKA, CKAD, CKS, CKNE, and LFCS are registered trademarks or trademarks of the Linux Foundation.
+
 ### Question-bank rules
 
 - **Original wording:** never copied or paraphrased from exams, courses, or dumps (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
