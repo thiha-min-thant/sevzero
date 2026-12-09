@@ -3,8 +3,9 @@
 # its SHA-256 checksum, and runs the Quick start loop in an isolated SEV_HOME.
 set -euo pipefail
 
-SEV_VERSION="${SEV_VERSION:-v0.3.0}"
+SEV_VERSION="${SEV_VERSION:-}"
 REPO_URL="${SEV_RELEASE_BASE_URL:-https://github.com/thiha-min-thant/sevzero/releases/download}"
+LATEST_RELEASE_URL="${SEV_RELEASE_LATEST_URL:-https://github.com/thiha-min-thant/sevzero/releases/latest}"
 
 WORK_DIR=""
 SEV_BIN=""
@@ -104,6 +105,18 @@ main() {
   os="$(detect_os)"
   arch="$(detect_arch)"
   version="$SEV_VERSION"
+  if [[ -z "$version" ]]; then
+    CURRENT_STEP="resolve-latest-release"
+    printf '==> %s\n' "$CURRENT_STEP"
+    local latest_url
+    latest_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$LATEST_RELEASE_URL")" \
+      || fail "$CURRENT_STEP" "could not resolve ${LATEST_RELEASE_URL}"
+    version="${latest_url##*/}"
+    if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+      fail "$CURRENT_STEP" "unexpected release tag '${version}' from ${latest_url}"
+    fi
+    printf 'OK: latest release %s\n' "$version"
+  fi
   if [[ "$version" != v* ]]; then
     version="v${version}"
   fi

@@ -1,6 +1,6 @@
 name: A shortcut passed the check
 description: Report a scenario check that passed without a real fix (grader escape)
-labels: ["scenario", "factory:escape"]
+labels: ["scenario", "escape:reported"]
 body:
   - type: input
     id: scenario_id
