@@ -229,6 +229,17 @@ tag the exam domains it rehearses and update the table in
 `docs/exam-coverage.md`; put the `sev validate` output and the tried shortcuts
 in the pull request.
 
+## Factory
+
+- On a `factory/*` branch, the `factory:go` label counts as the request
+  to open a draft pull request (the one exception to "Do not open a pull
+  request unless asked" below).
+- Agents never touch `.github/**`, vendored manifests
+  (`manifests/chaos-mesh/`, rendered `scenarios/k8s/_addons/*`), or
+  `internal/policy`.
+- Agents never merge, approve, or mark pull requests ready.
+- See `docs/factory.md` for architecture, guardrails, and rollout phases.
+
 ## Git
 
 - Branch from `main`; never commit to `main` directly.

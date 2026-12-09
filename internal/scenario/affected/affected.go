@@ -53,7 +53,7 @@ type Plan struct {
 // a module of its own, which the binary cannot import without a change to
 // go.mod, and go.mod selects everything.
 var (
-	inertDirs  = []string{"docs/", "quizzes/", "spec/", ".claude/", "hack/"}
+	inertDirs  = []string{"docs/", "quizzes/", "spec/", ".claude/", ".factory/", "hack/"}
 	inertFiles = map[string]bool{"LICENSE": true, ".gitignore": true, "Makefile": true}
 )
 

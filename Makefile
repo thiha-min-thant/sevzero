@@ -5,6 +5,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 SHELLCHECK_IMAGE := koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
 HADOLINT_IMAGE   := hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e
+ACTIONLINT_IMAGE := rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
 GOVULNCHECK      := golang.org/x/vuln/cmd/govulncheck@v1.8.0
 CHECK_JSONSCHEMA := check-jsonschema==0.38.2
 
@@ -12,7 +13,7 @@ SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build install test test-docker fmt vet lint shellcheck pipes hadolint schema vuln validate changed clean help
+.PHONY: all build install test test-docker fmt vet lint shellcheck pipes hadolint actionlint schema vuln validate changed clean help
 
 all: build
 
@@ -40,8 +41,8 @@ fmt:
 vet:
 	$(GO) vet ./...
 
-## lint: run fmt, vet, shellcheck, pipes, hadolint, and schema checks
-lint: fmt vet shellcheck pipes hadolint schema
+## lint: run fmt, vet, shellcheck, pipes, hadolint, actionlint, and schema checks
+lint: fmt vet shellcheck pipes hadolint actionlint schema
 
 ## shellcheck: uses a local shellcheck when installed, otherwise the pinned image
 shellcheck:
@@ -67,6 +68,15 @@ hadolint:
 		else docker run --rm -i $(HADOLINT_IMAGE) hadolint - < "$$f"; fi || exit 1; \
 	done
 	@echo "hadolint: ok"
+
+## actionlint: lint GitHub Actions workflows
+actionlint:
+	@if command -v actionlint >/dev/null 2>&1; then \
+		actionlint; \
+	else \
+		docker run --rm -v "$(CURDIR):/repo:ro" --workdir /repo $(ACTIONLINT_IMAGE); \
+	fi
+	@echo "actionlint: ok"
 
 ## schema: every scenario.yaml against spec/scenario.schema.json
 schema:

@@ -1,2 +1,6 @@
 # Default repository owner for pull request reviews.
 * @thiha-min-thant
+
+# Factory control plane: workflows, scripts, and agent prompts.
+.github/** @thiha-min-thant
+.factory/prompts/** @thiha-min-thant

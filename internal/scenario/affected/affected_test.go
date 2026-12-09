@@ -116,6 +116,13 @@ func TestSelect(t *testing.T) {
 			},
 		},
 		{
+			name: "factory metadata and prompts select nothing",
+			changed: []string{
+				".factory/metrics.jsonl",
+				".factory/prompts/retro.md",
+			},
+		},
+		{
 			name:    "Go code selects everything, whatever it is for",
 			changed: []string{"internal/quiz/quiz.go"},
 			all:     true,
