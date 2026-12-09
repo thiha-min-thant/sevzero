@@ -9,13 +9,17 @@
 
 Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`stress-ng`, `toxiproxy`, `libfaketime`, `libfiu`, Chaos Mesh, chaoskube) and build tasks in hardened Docker containers or throwaway [kind](https://kind.sigs.k8s.io/) clusters. Each session provides a shell, a timer, and a behavior-based grader, and never touches `~/.kube/config`.
 
+![sevzero demo](docs/assets/demo.gif)
+
 - **129 scenarios** across 25 topics (`52` `fix`, `70` `task`, `5` `ctf`, `2` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`180` KCNA, `180` KCSA)
 - **All 6 Kubestronaut exams** mapped with domain scorecards and timed mock sittings
 
+`sevzero` is an independent project and is not affiliated with or endorsed by the CNCF or the Linux Foundation; Kubestronaut, KCNA, KCSA, CKA, CKAD, CKS, CKNE, and LFCS are trademarks of the Linux Foundation.
+
 ## Quick start
 
-Requires **Docker** (with BuildKit) and **Go 1.27+**. Kubernetes scenarios also need **[kind](https://kind.sigs.k8s.io/) 0.33+** and **`kubectl` 1.36+** ([Prerequisites](#prerequisites)).
+Requires **Docker** (with BuildKit); **Go 1.27+** is only needed when building from source or using `go install`. Kubernetes scenarios also need **[kind](https://kind.sigs.k8s.io/) 0.33+** and **`kubectl` 1.36+** ([Prerequisites](#prerequisites)).
 
 ```bash
 git clone https://github.com/thiha-min-thant/sevzero.git
@@ -23,7 +27,7 @@ cd sevzero
 make build        # -> ./bin/sev
 ```
 
-Or download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases), install via the [Homebrew formula](packaging/homebrew/sev.rb), or run `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`. After installing the binary, run `sev init` once to clone the scenarios and quiz banks into `~/.sevzero/repo` (auto-discovered from any directory), then run `sev doctor` to check local prerequisites.
+Or download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases), or run `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`. After installing the binary, run `sev init` once to clone the scenarios and quiz banks into `~/.sevzero/repo` (auto-discovered from any directory), then run `sev doctor` to check local prerequisites.
 
 Start a scenario or exam workflow:
 
@@ -132,9 +136,11 @@ Every pull request and push to `main` is verified in [GitHub Actions](https://gi
 - Deeper two-direction (repair + build) coverage across remaining competencies.
 - Full Linux VM runtime for VM-only topics (AppArmor and `kubeadm` cluster upgrades).
 
-## Reporting
+## Feedback
 
-- **Bug or broken check:** [open a bug report](https://github.com/thiha-min-thant/sevzero/issues/new?template=bug_report.yml) (includes grader shortcuts and flaky scenarios).
+- **Questions and ideas:** start a thread in [GitHub Discussions](https://github.com/thiha-min-thant/sevzero/discussions).
+- **Try to break a check:** if a shortcut or cheat passes `sev check`, report it with [A shortcut passed the check](https://github.com/thiha-min-thant/sevzero/issues/new?template=shortcut_passed.yml).
+- **Bug or flaky scenario:** [open a bug report](https://github.com/thiha-min-thant/sevzero/issues/new?template=bug_report.yml).
 - **New scenario:** [propose a scenario](https://github.com/thiha-min-thant/sevzero/issues/new?template=new_scenario.yml).
 - **Security vulnerability:** report privately via [GitHub Security Advisories](https://github.com/thiha-min-thant/sevzero/security/advisories/new) — see [SECURITY.md](SECURITY.md).
 

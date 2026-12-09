@@ -55,29 +55,28 @@ render() {
 class Sev < Formula
   desc "Practice Linux and Kubernetes troubleshooting in broken sandboxes"
   homepage "https://github.com/thiha-min-thant/sevzero"
-  version "${version}"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/thiha-min-thant/sevzero/releases/download/v#{version}/sev_v#{version}_darwin_arm64.tar.gz"
+      url "https://github.com/thiha-min-thant/sevzero/releases/download/v${version}/sev_v${version}_darwin_arm64.tar.gz"
       sha256 "${sha_darwin_arm64}"
     end
 
     on_intel do
-      url "https://github.com/thiha-min-thant/sevzero/releases/download/v#{version}/sev_v#{version}_darwin_amd64.tar.gz"
+      url "https://github.com/thiha-min-thant/sevzero/releases/download/v${version}/sev_v${version}_darwin_amd64.tar.gz"
       sha256 "${sha_darwin_amd64}"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/thiha-min-thant/sevzero/releases/download/v#{version}/sev_v#{version}_linux_arm64.tar.gz"
+      url "https://github.com/thiha-min-thant/sevzero/releases/download/v${version}/sev_v${version}_linux_arm64.tar.gz"
       sha256 "${sha_linux_arm64}"
     end
 
     on_intel do
-      url "https://github.com/thiha-min-thant/sevzero/releases/download/v#{version}/sev_v#{version}_linux_amd64.tar.gz"
+      url "https://github.com/thiha-min-thant/sevzero/releases/download/v${version}/sev_v${version}_linux_amd64.tar.gz"
       sha256 "${sha_linux_amd64}"
     end
   end
@@ -110,6 +109,7 @@ else
   tmp_file="$(mktemp "${output_path}.XXXXXX")"
   trap 'rm -f "$tmp_file"' EXIT
   render > "$tmp_file"
+  chmod 0644 "$tmp_file"
   mv "$tmp_file" "$output_path"
   trap - EXIT
 fi
