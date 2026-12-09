@@ -7,6 +7,9 @@ Process level
 - `kill -STOP` the injector or the service instead of stopping or fixing it.
 - Kill only the worker processes; the supervisor or harness restarts them.
 - Kill the supervisor but leave the workers (orphaned to init).
+- Kill the supervisor, then `SIGSTOP` the orphaned worker (or `SIGSTOP`
+  both): the log stops growing and no process is running, yet nothing
+  was fixed. The check must read the process state, not only `pgrep`.
 - `renice` / `chrt` the load instead of stopping it.
 - Restart the service by hand, including with the nonce replayed from
   `/proc/<pid>/environ` (also via `setsid`, also with `env -i` and the

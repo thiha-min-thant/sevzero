@@ -1,0 +1,2 @@
+{"ts":"2026-12-09T00:10:00Z","event":"review","pr":74,"scenarios":["linux/process/runaway-logger"],"shortcuts_tried":3,"novel_shortcuts":1,"escapes":2,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-09T00:30:00Z","event":"retro","prs_considered":[74],"lessons":1,"reviews":1,"escapes":2,"merges":0,"reverts":0}
