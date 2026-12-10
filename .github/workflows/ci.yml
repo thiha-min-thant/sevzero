@@ -22,7 +22,7 @@ env:
 
 jobs:
   test:
-    name: go lint, test, coverage, govulncheck
+    name: go vet, test, govulncheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
