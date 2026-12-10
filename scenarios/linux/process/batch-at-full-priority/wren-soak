@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# wren-soak: the platform team's batch runner. phoenix-reporter's hourly
+# reconciliation is run through it: units of CPU-bound work back to back,
+# one progress line per finished unit in the report file. Owned by the
+# platform team; how it is started (priority, limits) is decided by the
+# wrapper, ledger-batch, not here.
+set -u
+
+REPORT=/var/lib/ledger/batch/report.out
+
+unit=0
+while :; do
+  stress-ng --cpu 2 --timeout 3s --quiet
+  unit=$((unit + 1))
+  printf 'unit=%s done ts=%s\n' "$unit" "$EPOCHSECONDS" >> "$REPORT"
+done

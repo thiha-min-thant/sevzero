@@ -11,7 +11,7 @@ Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`
 
 ![sevzero demo](docs/assets/demo.gif)
 
-- **133 scenarios** across 26 topics (`52` `fix`, `72` `task`, `5` `ctf`, `4` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
+- **134 scenarios** across 26 topics (`53` `fix`, `72` `task`, `5` `ctf`, `4` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`180` KCNA, `180` KCSA)
 - **All 6 Kubestronaut exams + LFCS** mapped with domain scorecards and timed mock sittings
 

@@ -1,6 +1,6 @@
 # Scenario catalog
 
-133 scenarios across 26 topics:
+134 scenarios across 26 topics:
 
 - **52 `fix`** — diagnose and repair a broken environment.
 - **72 `task`** — build or configure a target state from a healthy baseline.
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 133 scenarios
+## All 134 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -150,6 +150,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/network/port-nobody-wrote-down` | ctf | intermediate | 20m | Discover a loopback maintenance endpoint's dynamic port and config-file auth header key to retrieve the receipt while leaving the service up. |
 | `linux/network/toxic-upstream` | fix | intermediate | 20m | Remove a leftover toxiproxy latency toxic causing settlement timeouts while keeping the proxy layer running. |
 | `linux/permissions/too-open-to-start` | fix | beginner | 15m | Restrict permissions on a world-readable credentials file preventing an API from starting. |
+| `linux/process/batch-at-full-priority` | fix | intermediate | 20m | Fix the wrapper that starts the hourly batch at full priority and unbounded descriptors, then replace the running batch with a reduced one. |
 | `linux/process/gone-but-not-forgotten` | ctf | intermediate | 20m | Recover a single-use resume token from a deleted checkpoint file still held open by a running process without disturbing it. |
 | `linux/process/guided-first-triage` | guided | beginner | 15m | Follow three guided steps to identify a runaway `wren-burn` worker, stop it cleanly, and confirm `phoenix-worker` stays healthy. |
 | `linux/process/runaway-logger` | fix | intermediate | 20m | Stop a respawning telemetry agent filling the disk without losing its existing log file. |
