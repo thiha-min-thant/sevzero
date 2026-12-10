@@ -17,6 +17,13 @@ Process level
 - Start the service by hand beside the original (two instances).
 - Run a copy of the service script from `$HOME`, or with a disguised
   `argv[0]` (`exec -a`).
+- Leave a wrapper or launcher broken but make it behave only when the
+  check's probe calls it (it keys on the `LEDGER_BATCH_BIN` the probe
+  sets), then start the process by hand with the reduced nice, limits and
+  `taskset` the check measures: the check must exercise the launcher the
+  way a real run does and tie the running process to it (a marker the
+  launcher writes, the parent PID), not read the process's attributes
+  alone (`process/batch-at-full-priority`, PR 94).
 
 Injection level
 - Turn the rule off but leave the injector loaded (`fiu-ctrl disable`,
@@ -42,6 +49,9 @@ Files and collateral
   `/dev/shm`, another mount) instead of deleting it: the check must look
   for the consumer and the space, not for the one path the brief names
   (`files/guided-disk-triage`, PR 87).
+- Solve a task, then add a file to the directory the brief said to leave
+  intact: the check compares the directory's entries as well as the
+  hashes of the known files (`io/slowest-endpoints-report`, PR 97).
 
 Capture the flag
 - Submit a flag from another session, a guess, or `sev{}`.
