@@ -26,6 +26,15 @@ die() {
   kubectl --request-timeout=10s -n "$NS" get events --sort-by=.lastTimestamp 2>/dev/null | tail -n 15 >&2 || true
   exit 1
 }
+hash_uid() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:%s' "$1" "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:%s' "$1" "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest%% *}"
+}
 
 k apply -f manifests/00-namespace.yaml >/dev/null || die "could not create namespace"
 k apply -f manifests/10-phoenix-reporter.yaml >/dev/null || die "could not apply phoenix-reporter"
@@ -36,6 +45,12 @@ k -n "$NS" annotate deploy phoenix-reporter "ledger.internal/instance=$SEV_NONCE
   || die "could not tag phoenix-reporter"
 k -n "$NS" annotate svc phoenix-reporter "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
   || die "could not tag phoenix-reporter Service"
+svc_uid=$(k -n "$NS" get svc phoenix-reporter -o jsonpath='{.metadata.uid}') \
+  || die "could not read phoenix-reporter Service uid"
+[ -n "$svc_uid" ] || die "phoenix-reporter Service uid is empty"
+svc_uid_hash=$(hash_uid "$svc_uid")
+k annotate namespace "$NS" "ledger.internal/svc-uid-hash=$svc_uid_hash" --overwrite >/dev/null \
+  || die "could not annotate namespace with Service uid hash"
 k -n "$NS" annotate deploy phoenix-gateway "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
   || die "could not tag phoenix-gateway"
 

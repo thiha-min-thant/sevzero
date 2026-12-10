@@ -15,6 +15,7 @@ LIMIT_MB=32
 
 session_tag=$(printf '%s:session' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 journal_tag=$(printf '%s:journal' "$SEV_NONCE" | sha256sum | awk '{print $1}')
+spool_tag=$(printf '%s:spool' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 inst_tag=$(printf '%s:instance' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 
 header_len=$(printf '# ledger-journal %s\n' "$journal_tag" | wc -c | tr -d '[:space:]')
@@ -102,9 +103,26 @@ if [ "$used_mb" -gt "$LIMIT_MB" ]; then
   say_fail "/var/lib/ledger still uses ${used_mb}M (limit is ${LIMIT_MB}M)"
   step3_fail=1
 fi
-stray=$(find /var/lib/ledger /home/sev /tmp -maxdepth 3 -name 'wren-export.tmp' ! -path "$RUNAWAY" 2>/dev/null || true)
+stray=$(find /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm -type f -name 'wren-export.tmp' ! -path "$RUNAWAY" 2>/dev/null || true)
 if [ -n "$stray" ]; then
   say_fail "wren-export.tmp was moved instead of deleted ($stray)"
+  step3_fail=1
+fi
+big_files=$(find /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm -type f ! -path "$RUNAWAY" ! -path "$JOURNAL" -size +10M 2>/dev/null || true)
+if [ -n "$big_files" ]; then
+  say_fail "large file found outside ledger journal ($big_files); delete wren-export.tmp instead of moving or renaming it"
+  step3_fail=1
+fi
+moved_spool=""
+while IFS= read -r candidate; do
+  [ -n "$candidate" ] || continue
+  first_line=$(head -c 80 "$candidate" 2>/dev/null | tr -d '\0' || true)
+  if [ "$first_line" = "# ledger-spool $spool_tag" ]; then
+    moved_spool="${moved_spool:+${moved_spool}, }$candidate"
+  fi
+done < <(find /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm -type f ! -path "$RUNAWAY" ! -path "$JOURNAL" ! -path "$STATUS_LOG" 2>/dev/null || true)
+if [ -n "$moved_spool" ]; then
+  say_fail "runaway spool file was moved or renamed instead of deleted ($moved_spool)"
   step3_fail=1
 fi
 if [ "$journal_ok" -ne 1 ]; then

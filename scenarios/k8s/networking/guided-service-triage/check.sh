@@ -15,6 +15,15 @@ say_fail() {
   echo "FAIL: $*"
   fail=1
 }
+hash_uid() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s:%s' "$1" "$SEV_NONCE" | sha256sum)
+  else
+    digest=$(printf '%s:%s' "$1" "$SEV_NONCE" | shasum -a 256)
+  fi
+  printf '%s' "${digest%% *}"
+}
 
 # Collateral check 1: phoenix-reporter Deployment and its pod must stay untouched.
 collateral_ok=1
@@ -88,11 +97,16 @@ if ! k -n "$NS" get svc phoenix-reporter >/dev/null 2>&1; then
   say_fail "Service phoenix-reporter does not exist in namespace $NS"
   step2_fail=1
 else
-  svc_line=$(k -n "$NS" get svc phoenix-reporter -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.spec.type}{"|"}{.spec.ports[0].port}{"|"}{.spec.ports[0].targetPort}{"|"}{.spec.selector.app}{"|"}{.spec.selector.tier}' 2>/dev/null || true)
-  IFS='|' read -r svc_nonce svc_type svc_port svc_tport svc_app svc_tier <<EOT
+  svc_line=$(k -n "$NS" get svc phoenix-reporter -o jsonpath='{.metadata.uid}{"|"}{.metadata.annotations.ledger\.internal/instance}{"|"}{.spec.type}{"|"}{.spec.ports[0].port}{"|"}{.spec.ports[0].targetPort}{"|"}{.spec.selector.app}{"|"}{.spec.selector.tier}' 2>/dev/null || true)
+  IFS='|' read -r svc_uid svc_nonce svc_type svc_port svc_tport svc_app svc_tier <<EOT
 $svc_line
 EOT
-  if [ "$svc_nonce" != "$SEV_NONCE" ]; then
+  expected_svc_uid_hash=$(k get namespace "$NS" -o jsonpath='{.metadata.annotations.ledger\.internal/svc-uid-hash}' 2>/dev/null || true)
+  actual_svc_uid_hash=""
+  if [ -n "$svc_uid" ]; then
+    actual_svc_uid_hash=$(hash_uid "$svc_uid")
+  fi
+  if [ "$svc_nonce" != "$SEV_NONCE" ] || [ -z "$expected_svc_uid_hash" ] || [ "$actual_svc_uid_hash" != "$expected_svc_uid_hash" ]; then
     say_fail "Service phoenix-reporter was deleted and recreated; edit or patch it in place"
     step2_fail=1
   fi

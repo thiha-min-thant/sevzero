@@ -11,6 +11,7 @@ RUNAWAY=/var/lib/ledger/spool/wren-export.tmp
 
 session_tag=$(printf '%s:session' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 journal_tag=$(printf '%s:journal' "$SEV_NONCE" | sha256sum | awk '{print $1}')
+spool_tag=$(printf '%s:spool' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 inst_tag=$(printf '%s:instance' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 
 printf '# ledger-session %s\n' "$session_tag" > "$STATUS_LOG"
@@ -22,7 +23,10 @@ chmod 0640 "$STATUS_LOG"
 } > "$JOURNAL"
 chmod 0640 "$JOURNAL"
 
-dd if=/dev/zero of="$RUNAWAY" bs=1M count=48 status=none
+{
+  printf '# ledger-spool %s\n' "$spool_tag"
+  dd if=/dev/zero bs=1M count=48 status=none
+} > "$RUNAWAY"
 chmod 0640 "$RUNAWAY"
 
 setsid nohup env LEDGER_INSTANCE="$inst_tag" /usr/local/lib/ledger/phoenix-ledgerd </dev/null >/dev/null 2>&1 &
