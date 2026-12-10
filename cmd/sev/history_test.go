@@ -191,7 +191,7 @@ func TestReviewCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("default cleaned review", func(t *testing.T) {
+	t.Run("default cleaned review with post-mortem summary", func(t *testing.T) {
 		a, out := newHistoryTestApp(t, t.TempDir(), t.TempDir(), homeDir, now)
 		cmd := newReviewCmd(a)
 		cmd.SilenceUsage = true
@@ -201,11 +201,14 @@ func TestReviewCommand(t *testing.T) {
 		}
 		got := out.String()
 		for _, want := range []string{
+			"Post-mortem summary",
 			"Session:  " + sess.ID,
 			"Scenario: linux/process/runaway-logger",
+			"Outcome:  IN PROGRESS",
 			"State:    active",
 			"Elapsed:  6m00s (limit 15m00s)",
 			"Hints:    1",
+			"Commands: ~2 (top: kill (1), ps (1))",
 			"root@box:~# ps aux",
 			"root@box:~# kill 42",
 		} {
@@ -218,7 +221,37 @@ func TestReviewCommand(t *testing.T) {
 		}
 	})
 
-	t.Run("raw and tail flags with scenario ref", func(t *testing.T) {
+	t.Run("cleaned review with tail keeps full post-mortem command stats", func(t *testing.T) {
+		if err := store.Record(session.Record{
+			At: now.Add(-1 * time.Minute), Event: "check", SessionID: sess.ID,
+			ScenarioID: sess.ScenarioID, Passed: boolPtr(true),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		a, out := newHistoryTestApp(t, t.TempDir(), t.TempDir(), homeDir, now)
+		cmd := newReviewCmd(a)
+		cmd.SilenceUsage = true
+		cmd.SilenceErrors = true
+		cmd.SetArgs([]string{"--tail", "1"})
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("review --tail 1 failed: %v", err)
+		}
+		got := out.String()
+		for _, want := range []string{
+			"Outcome:  PASSED",
+			"Commands: ~2 (top: kill (1), ps (1))",
+			"root@box:~# kill 42",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("review --tail output missing %q\ngot:\n%s", want, got)
+			}
+		}
+		if strings.Contains(got, "ps aux") {
+			t.Errorf("expected --tail 1 to omit earlier transcript lines:\n%s", got)
+		}
+	})
+
+	t.Run("raw and tail flags omit post-mortem header", func(t *testing.T) {
 		a, out := newHistoryTestApp(t, t.TempDir(), t.TempDir(), homeDir, now)
 		cmd := newReviewCmd(a)
 		cmd.SilenceUsage = true
@@ -233,6 +266,9 @@ func TestReviewCommand(t *testing.T) {
 		}
 		if strings.Contains(got, "ps aux") {
 			t.Errorf("expected --tail 1 to omit earlier lines:\n%s", got)
+		}
+		if strings.Contains(got, "Post-mortem summary") {
+			t.Errorf("expected --raw to omit post-mortem summary header:\n%s", got)
 		}
 	})
 
