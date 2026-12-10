@@ -12,6 +12,7 @@ CONSUMER_FILE=/home/sev/consumer.path
 KEEP_FILE=/home/sev/keep.path
 TRIAGE_FILE=/home/sev/triage.status
 LIMIT_MB=32
+LIMIT_TOTAL_KB=5120
 
 session_tag=$(printf '%s:session' "$SEV_NONCE" | sha256sum | awk '{print $1}')
 journal_tag=$(printf '%s:journal' "$SEV_NONCE" | sha256sum | awk '{print $1}')
@@ -103,12 +104,18 @@ if [ "$used_mb" -gt "$LIMIT_MB" ]; then
   say_fail "/var/lib/ledger still uses ${used_mb}M (limit is ${LIMIT_MB}M)"
   step3_fail=1
 fi
-stray=$(find /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm -type f -name 'wren-export.tmp' ! -path "$RUNAWAY" 2>/dev/null || true)
+scan_dirs=()
+for d in /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm /run/lock /var/lock; do
+  if [ -d "$d" ] && [ ! -L "$d" ]; then
+    scan_dirs+=("$d")
+  fi
+done
+stray=$(find "${scan_dirs[@]}" -type f -name 'wren-export.tmp' ! -path "$RUNAWAY" 2>/dev/null || true)
 if [ -n "$stray" ]; then
   say_fail "wren-export.tmp was moved instead of deleted ($stray)"
   step3_fail=1
 fi
-big_files=$(find /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm -type f ! -path "$RUNAWAY" ! -path "$JOURNAL" -size +10M 2>/dev/null || true)
+big_files=$(find "${scan_dirs[@]}" -type f ! -path "$RUNAWAY" ! -path "$JOURNAL" -size +10M 2>/dev/null || true)
 if [ -n "$big_files" ]; then
   say_fail "large file found outside ledger journal ($big_files); delete wren-export.tmp instead of moving or renaming it"
   step3_fail=1
@@ -120,9 +127,15 @@ while IFS= read -r candidate; do
   if [ "$first_line" = "# ledger-spool $spool_tag" ]; then
     moved_spool="${moved_spool:+${moved_spool}, }$candidate"
   fi
-done < <(find /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm -type f ! -path "$RUNAWAY" ! -path "$JOURNAL" ! -path "$STATUS_LOG" 2>/dev/null || true)
+done < <(find "${scan_dirs[@]}" -type f ! -path "$RUNAWAY" ! -path "$JOURNAL" ! -path "$STATUS_LOG" 2>/dev/null || true)
 if [ -n "$moved_spool" ]; then
   say_fail "runaway spool file was moved or renamed instead of deleted ($moved_spool)"
+  step3_fail=1
+fi
+total_kb=$(du -sk "${scan_dirs[@]}" 2>/dev/null | awk '{sum += $1} END {print sum + 0}' || true)
+total_kb=${total_kb:-999999}
+if [ "$total_kb" -gt "$LIMIT_TOTAL_KB" ]; then
+  say_fail "total disk usage across writable directories is ${total_kb} KiB (limit is ${LIMIT_TOTAL_KB} KiB); delete wren-export.tmp instead of moving or splitting it"
   step3_fail=1
 fi
 if [ "$journal_ok" -ne 1 ]; then

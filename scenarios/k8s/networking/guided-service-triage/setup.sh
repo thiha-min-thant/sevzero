@@ -41,18 +41,25 @@ k apply -f manifests/10-phoenix-reporter.yaml >/dev/null || die "could not apply
 k apply -f manifests/20-phoenix-reporter-svc.yaml >/dev/null || die "could not apply phoenix-reporter Service"
 k apply -f manifests/30-phoenix-gateway.yaml >/dev/null || die "could not apply phoenix-gateway"
 
-k -n "$NS" annotate deploy phoenix-reporter "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
-  || die "could not tag phoenix-reporter"
-k -n "$NS" annotate svc phoenix-reporter "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
-  || die "could not tag phoenix-reporter Service"
 svc_uid=$(k -n "$NS" get svc phoenix-reporter -o jsonpath='{.metadata.uid}') \
   || die "could not read phoenix-reporter Service uid"
 [ -n "$svc_uid" ] || die "phoenix-reporter Service uid is empty"
+rep_uid=$(k -n "$NS" get deploy phoenix-reporter -o jsonpath='{.metadata.uid}') \
+  || die "could not read phoenix-reporter Deployment uid"
+[ -n "$rep_uid" ] || die "phoenix-reporter Deployment uid is empty"
+gw_uid=$(k -n "$NS" get deploy phoenix-gateway -o jsonpath='{.metadata.uid}') \
+  || die "could not read phoenix-gateway Deployment uid"
+[ -n "$gw_uid" ] || die "phoenix-gateway Deployment uid is empty"
+
 svc_uid_hash=$(hash_uid "$svc_uid")
-k annotate namespace "$NS" "ledger.internal/svc-uid-hash=$svc_uid_hash" --overwrite >/dev/null \
-  || die "could not annotate namespace with Service uid hash"
-k -n "$NS" annotate deploy phoenix-gateway "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
-  || die "could not tag phoenix-gateway"
+rep_uid_hash=$(hash_uid "$rep_uid")
+gw_uid_hash=$(hash_uid "$gw_uid")
+k annotate namespace "$NS" \
+  "ledger.internal/svc-uid-hash=$svc_uid_hash" \
+  "ledger.internal/reporter-uid-hash=$rep_uid_hash" \
+  "ledger.internal/gateway-uid-hash=$gw_uid_hash" \
+  --overwrite >/dev/null \
+  || die "could not annotate namespace with object uid hashes"
 
 kubectl -n "$NS" rollout status deploy/phoenix-reporter --timeout="$(budget 150)s" >/dev/null \
   || die "phoenix-reporter did not roll out"

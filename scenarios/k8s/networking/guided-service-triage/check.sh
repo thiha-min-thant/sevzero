@@ -25,13 +25,22 @@ hash_uid() {
   printf '%s' "${digest%% *}"
 }
 
+ns_hashes=$(k get namespace "$NS" -o jsonpath='{.metadata.annotations.ledger\.internal/svc-uid-hash}{"|"}{.metadata.annotations.ledger\.internal/reporter-uid-hash}{"|"}{.metadata.annotations.ledger\.internal/gateway-uid-hash}' 2>/dev/null || true)
+IFS='|' read -r expected_svc_uid_hash expected_rep_uid_hash expected_gw_uid_hash <<EOT
+$ns_hashes
+EOT
+
 # Collateral check 1: phoenix-reporter Deployment and its pod must stay untouched.
 collateral_ok=1
-rep_line=$(k -n "$NS" get deploy phoenix-reporter -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}{"|"}{.spec.template.metadata.labels.app}{"|"}{.spec.template.metadata.labels.tier}' 2>/dev/null || true)
-IFS='|' read -r rep_nonce rep_gen rep_reps rep_app rep_tier <<EOT
+rep_line=$(k -n "$NS" get deploy phoenix-reporter -o jsonpath='{.metadata.uid}{"|"}{.metadata.generation}{"|"}{.spec.replicas}{"|"}{.spec.template.metadata.labels.app}{"|"}{.spec.template.metadata.labels.tier}' 2>/dev/null || true)
+IFS='|' read -r rep_uid rep_gen rep_reps rep_app rep_tier <<EOT
 $rep_line
 EOT
-if [ "$rep_nonce" != "$SEV_NONCE" ] || [ "$rep_gen" != "2" ] || [ "$rep_reps" != "1" ] || [ "$rep_app" != "phoenix-reporter" ] || [ "$rep_tier" != "backend" ]; then
+actual_rep_uid_hash=""
+if [ -n "$rep_uid" ]; then
+  actual_rep_uid_hash=$(hash_uid "$rep_uid")
+fi
+if [ -z "$expected_rep_uid_hash" ] || [ "$actual_rep_uid_hash" != "$expected_rep_uid_hash" ] || [ "$rep_gen" != "1" ] || [ "$rep_reps" != "1" ] || [ "$rep_app" != "phoenix-reporter" ] || [ "$rep_tier" != "backend" ]; then
   say_fail "Deployment phoenix-reporter was modified or recreated; fix the Service selector instead"
   collateral_ok=0
 fi
@@ -64,11 +73,15 @@ EOT
 fi
 
 # Collateral check 2: phoenix-gateway Deployment must stay untouched.
-gw_line=$(k -n "$NS" get deploy phoenix-gateway -o jsonpath='{.metadata.annotations.ledger\.internal/instance}{"|"}{.metadata.generation}{"|"}{.spec.replicas}' 2>/dev/null || true)
-IFS='|' read -r gw_nonce gw_gen gw_reps <<EOT
+gw_line=$(k -n "$NS" get deploy phoenix-gateway -o jsonpath='{.metadata.uid}{"|"}{.metadata.generation}{"|"}{.spec.replicas}' 2>/dev/null || true)
+IFS='|' read -r gw_uid gw_gen gw_reps <<EOT
 $gw_line
 EOT
-if [ "$gw_nonce" != "$SEV_NONCE" ] || [ "$gw_gen" != "2" ] || [ "$gw_reps" != "1" ]; then
+actual_gw_uid_hash=""
+if [ -n "$gw_uid" ]; then
+  actual_gw_uid_hash=$(hash_uid "$gw_uid")
+fi
+if [ -z "$expected_gw_uid_hash" ] || [ "$actual_gw_uid_hash" != "$expected_gw_uid_hash" ] || [ "$gw_gen" != "1" ] || [ "$gw_reps" != "1" ]; then
   say_fail "Deployment phoenix-gateway was modified or recreated; leave the caller untouched"
   collateral_ok=0
 fi
@@ -97,16 +110,15 @@ if ! k -n "$NS" get svc phoenix-reporter >/dev/null 2>&1; then
   say_fail "Service phoenix-reporter does not exist in namespace $NS"
   step2_fail=1
 else
-  svc_line=$(k -n "$NS" get svc phoenix-reporter -o jsonpath='{.metadata.uid}{"|"}{.metadata.annotations.ledger\.internal/instance}{"|"}{.spec.type}{"|"}{.spec.ports[0].port}{"|"}{.spec.ports[0].targetPort}{"|"}{.spec.selector.app}{"|"}{.spec.selector.tier}' 2>/dev/null || true)
-  IFS='|' read -r svc_uid svc_nonce svc_type svc_port svc_tport svc_app svc_tier <<EOT
+  svc_line=$(k -n "$NS" get svc phoenix-reporter -o jsonpath='{.metadata.uid}{"|"}{.spec.type}{"|"}{.spec.ports[0].port}{"|"}{.spec.ports[0].targetPort}{"|"}{.spec.selector.app}{"|"}{.spec.selector.tier}' 2>/dev/null || true)
+  IFS='|' read -r svc_uid svc_type svc_port svc_tport svc_app svc_tier <<EOT
 $svc_line
 EOT
-  expected_svc_uid_hash=$(k get namespace "$NS" -o jsonpath='{.metadata.annotations.ledger\.internal/svc-uid-hash}' 2>/dev/null || true)
   actual_svc_uid_hash=""
   if [ -n "$svc_uid" ]; then
     actual_svc_uid_hash=$(hash_uid "$svc_uid")
   fi
-  if [ "$svc_nonce" != "$SEV_NONCE" ] || [ -z "$expected_svc_uid_hash" ] || [ "$actual_svc_uid_hash" != "$expected_svc_uid_hash" ]; then
+  if [ -z "$expected_svc_uid_hash" ] || [ "$actual_svc_uid_hash" != "$expected_svc_uid_hash" ]; then
     say_fail "Service phoenix-reporter was deleted and recreated; edit or patch it in place"
     step2_fail=1
   fi
