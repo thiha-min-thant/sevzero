@@ -277,7 +277,7 @@ func extractPrimaryCommand(segment string) string {
 		if isEnvAssignment(tok) {
 			continue
 		}
-		tok = strings.TrimLeft(tok, `\(({!`)
+		tok = strings.TrimLeft(tok, `\({!`)
 		if tok == "" {
 			continue
 		}

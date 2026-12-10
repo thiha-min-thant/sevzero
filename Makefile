@@ -6,14 +6,16 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 SHELLCHECK_IMAGE := koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
 HADOLINT_IMAGE   := hadolint/hadolint@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e
 ACTIONLINT_IMAGE := rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
+GOLANGCI_LINT    := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 GOVULNCHECK      := golang.org/x/vuln/cmd/govulncheck@v1.8.0
 CHECK_JSONSCHEMA := check-jsonschema==0.38.2
+MIN_COVERAGE     ?= 80.0
 
 SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks hack/smoke | sort)
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build install test test-docker fmt vet lint shellcheck pipes hadolint actionlint schema vuln validate changed demo clean help
+.PHONY: all build install test coverage test-docker fmt vet golangci-lint lint shellcheck pipes hadolint actionlint schema vuln validate changed demo clean help
 
 all: build
 
@@ -29,6 +31,16 @@ install:
 test:
 	$(GO) test -race -count=1 ./...
 
+## coverage: run unit tests with coverage and fail if total statement coverage < MIN_COVERAGE
+coverage:
+	@set -e; \
+	trap 'rm -f coverage.out' EXIT; \
+	$(GO) test -race -count=1 -coverprofile=coverage.out ./...; \
+	$(GO) tool cover -func=coverage.out; \
+	total=$$($(GO) tool cover -func=coverage.out | awk '/^total:/ {gsub(/%/, "", $$3); print $$3}'); \
+	echo "total statement coverage: $${total}% (minimum: $(MIN_COVERAGE)%)"; \
+	awk -v total="$$total" -v min="$(MIN_COVERAGE)" 'BEGIN { if (total + 0 < min + 0) { printf "coverage: %.1f%% is below minimum %.1f%%\n", total, min > "/dev/stderr"; exit 1 } }'
+
 ## test-docker: the container hardening proof; fails instead of skipping when Docker is down
 test-docker:
 	SEV_REQUIRE_DOCKER=1 $(GO) test -race -count=1 -v -run 'TestContainerIsHardened|TestStartRefusesRootImage' ./internal/runtime/docker/
@@ -41,8 +53,17 @@ fmt:
 vet:
 	$(GO) vet ./...
 
-## lint: run fmt, vet, shellcheck, pipes, hadolint, actionlint, and schema checks
-lint: fmt vet shellcheck pipes hadolint actionlint schema
+## golangci-lint: run Go style and static analysis checks (uses local binary when installed)
+golangci-lint:
+	@if command -v golangci-lint >/dev/null 2>&1; then \
+		golangci-lint run ./...; \
+	else \
+		$(GO) run $(GOLANGCI_LINT) run ./...; \
+	fi
+	@echo "golangci-lint: ok"
+
+## lint: run fmt, vet, golangci-lint, shellcheck, pipes, hadolint, actionlint, and schema checks
+lint: fmt vet golangci-lint shellcheck pipes hadolint actionlint schema
 
 ## shellcheck: uses a local shellcheck when installed, otherwise the pinned image
 shellcheck:
