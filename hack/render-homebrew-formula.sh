@@ -5,9 +5,9 @@ usage() {
   cat >&2 <<'EOF'
 Usage: render-homebrew-formula.sh <version> <checksums.txt> [output-path]
 
-Renders packaging/homebrew/sev.rb from a release tag (e.g. v0.2.0 or 0.2.0)
+Renders a Homebrew formula from a release tag (e.g. v0.4.0 or 0.4.0)
 and the sha256sum checksums.txt produced by the release workflow.
-Pass "-" as output-path to write to stdout.
+Defaults to writing to stdout ("-"); pass a path (e.g. ../homebrew-tap/Formula/sev.rb) to write a file.
 EOF
 }
 
@@ -18,7 +18,7 @@ fi
 
 raw_version="$1"
 checksums_file="$2"
-output_path="${3:-packaging/homebrew/sev.rb}"
+output_path="${3:--}"
 
 version="${raw_version#v}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then

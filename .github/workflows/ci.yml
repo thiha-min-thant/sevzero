@@ -87,8 +87,6 @@ jobs:
           pipx run --spec check-jsonschema==0.38.2 check-jsonschema \
             --schemafile spec/scenario.schema.json \
             "${specs[@]}"
-      - name: Homebrew formula is not stale
-        run: .github/scripts/check-homebrew-formula.sh
 
   offline-checks:
     name: offline check.sh tests
