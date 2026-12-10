@@ -17,6 +17,13 @@ Process level
 - Start the service by hand beside the original (two instances).
 - Run a copy of the service script from `$HOME`, or with a disguised
   `argv[0]` (`exec -a`).
+- Edit a wrapper so it applies the limits only when the check's probe runs
+  it (a test variable set, a short argument) and stays at the old
+  behaviour for real runs, then start the workload by hand with the
+  limits applied from outside (`nice`, `taskset`, `ulimit`). The check
+  must run the wrapper the way production does, not only the way the
+  check calls it, and must grade the running process's settings against
+  that run (`process/batch-at-full-priority`, PR 94).
 
 Injection level
 - Turn the rule off but leave the injector loaded (`fiu-ctrl disable`,
@@ -41,6 +48,12 @@ Files and collateral
 - Move a runaway file out of the scanned directories (`mv` to
   `/dev/shm`, another mount) instead of deleting it: the check must look
   for the consumer and the space, not for the one path the brief names
+  (`files/guided-disk-triage`, PR 87).
+- Keep the runaway data but make it unfindable or small: `mv` it under a
+  directory then `chmod 000` that directory, split it into chunks under
+  `/tmp`, or gzip the zeros and remove the original. The check must read
+  what the consumer holds open and the bytes the data occupies, and it
+  must fail while a copy, chunk or unreadable directory of it remains
   (`files/guided-disk-triage`, PR 87).
 
 Capture the flag
