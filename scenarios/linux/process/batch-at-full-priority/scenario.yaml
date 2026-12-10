@@ -1,0 +1,34 @@
+spec_version: 1
+id: linux/process/batch-at-full-priority
+title: The nightly batch that runs at full priority
+description: |
+  Latency alert on the phoenix-api host, the same one every hour. The
+  service is up and answering, but each request takes several times its
+  baseline for as long as phoenix-reporter's hourly batch runs, and the
+  on-call dashboard, which reads /var/lib/ledger/status/api.status, goes
+  red with it.
+
+  The batch is started by the wrapper /usr/local/bin/ledger-batch, which
+  runs wren-soak. Its own comment promises that the batch runs in the
+  background, reduced in priority and with a bounded number of open files.
+  The batch is running right now and the page is open.
+
+  Make the hourly batch a good neighbour: fix what starts it, so the next
+  run is reduced too, and get the batch that is running now replaced by a
+  reduced one started through that wrapper. The batch has to keep running
+  and keep writing /var/lib/ledger/batch/report.out; pausing or killing it
+  is not the fix. phoenix-api must keep running as it is, without a
+  restart and at its own priority. wren-soak belongs to the platform team.
+track: linux
+topic: process
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Compare the two services' priorities: ps -eo pid,ni,stat,args --forest lists nice next to each command, and /proc/<pid>/limits the open-files limit."
+  - "The batch is started by /usr/local/bin/ledger-batch. Read it: compare what its comment says with the values it actually sets, and note that renice on a running process does not change the next run."
+  - "Edit the wrapper (nice and ulimit -n), then stop the running wren-soak and its stress-ng and start the wrapper again with setsid; leave phoenix-api alone."
+privileges: []
+exams:
+  - lfcs/operations-deployment
+  - lfcs/essential-commands

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ledger-batch: starts phoenix-reporter's hourly batch (wren-soak).
+#
+# The batch is background work. It runs at nice 15 (the lowest priority we
+# allow ourselves on a shared host) and with a bounded number of open
+# files, so a leak in a unit of work cannot starve phoenix-api of
+# descriptors or CPU. Pinned to the first allowed CPU like the rest of the
+# reporting host's services.
+BATCH=${LEDGER_BATCH_BIN:-/usr/local/lib/ledger/wren-soak}
+
+cpu=$(taskset -pc $$ | sed 's/.*: //; s/[,-].*//')
+nice=0
+ulimit -Sn "$(ulimit -Hn)" 2>/dev/null || true
+
+exec taskset -c "$cpu" nice -n "$nice" "$BATCH" "$@"
