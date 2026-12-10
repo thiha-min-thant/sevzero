@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Simulated phoenix-reporter: the nightly report writer. It idles between
+# runs; the exports it wrote earlier are already in the exports directory.
+# Its environment carries the session's baseline for the check.
+trap 'exit 0' TERM
+while :; do
+  sleep 5 &
+  wait $!
+done

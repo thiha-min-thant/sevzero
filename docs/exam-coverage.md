@@ -175,7 +175,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 | Competency | Covered by | Open |
 |---|---|---|
 | **Operations Deployment (25%)** | | |
-| Diagnose, identify, manage, and troubleshoot processes and services | `linux/disk/phantom-space`, `linux/files/build-config-links`, `linux/io/flaky-writes`, `linux/load/noisy-neighbour`, `linux/process/gone-but-not-forgotten`, `linux/process/guided-first-triage`, `linux/process/runaway-logger`, `linux/time/three-days-behind` | `systemd` unit management and journalctl *(runtime: VM)* |
+| Diagnose, identify, manage, and troubleshoot processes and services | `linux/disk/phantom-space`, `linux/files/build-config-links`, `linux/io/flaky-writes`, `linux/load/noisy-neighbour`, `linux/process/batch-at-full-priority`, `linux/process/gone-but-not-forgotten`, `linux/process/guided-first-triage`, `linux/process/runaway-logger`, `linux/time/three-days-behind` | `systemd` unit management and journalctl *(runtime: VM)* |
 | Manage or schedule jobs for executing commands | `linux/scheduling/works-by-hand` | `cron` / `at` / `systemd` timers *(runtime: VM)* |
 | Kernel parameters, packages/repos, recovery, VMs, containers, SELinux | | Persistent/non-persistent `sysctl` kernel parameters, `libvirt` VMs, SELinux MAC, OS/filesystem recovery *(runtime: VM)* |
 | **Networking (25%)** | | |
@@ -189,7 +189,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 | Create, delete, copy, move files, directories, and links | `linux/files/build-config-links` | |
 | Monitor and troubleshoot performance, constraints, and SSL/TLS certificates | `linux/limits/too-many-shards`, `linux/load/noisy-neighbour`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed`, `linux/tls/rotated-root`, `linux/tls/served-not-stored` | Basic Git workflow tasks |
 | **Users and Groups (10%)** | | |
-| File permissions, ownership, and resource limits | `linux/files/build-log-archive`, `linux/limits/too-many-shards`, `linux/permissions/too-open-to-start` | Local user/group lifecycle, `/etc/sudoers`, ACLs, LDAP *(runtime: VM)* |
+| File permissions, ownership, and resource limits | `linux/files/build-log-archive`, `linux/limits/too-many-shards`, `linux/permissions/read-only-exports`, `linux/permissions/too-open-to-start` | Local user/group lifecycle, `/etc/sudoers`, LDAP *(runtime: VM)* |
 
 ## Runtime boundaries and open work
 
