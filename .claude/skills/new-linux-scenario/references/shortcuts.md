@@ -49,6 +49,10 @@ Files and collateral
   `/dev/shm`, another mount) instead of deleting it: the check must look
   for the consumer and the space, not for the one path the brief names
   (`files/guided-disk-triage`, PR 87).
+- Keep the bytes but hide or shrink them: `mv` into a directory then
+  `chmod 000` it, or split the file into small chunks under `/tmp`. The
+  check must grade total usage across all writable paths and reject
+  unreadable directories (`files/guided-disk-triage`, PR 87).
 - Solve a task, then add a file to the directory the brief said to leave
   intact: the check compares the directory's entries as well as the
   hashes of the known files (`io/slowest-endpoints-report`, PR 97).

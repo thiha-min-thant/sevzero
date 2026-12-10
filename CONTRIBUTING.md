@@ -11,14 +11,15 @@ Every scenario and quiz question must be original work. Do not copy or paraphras
 ```bash
 make build        # build ./bin/sev
 make test         # unit tests with -race
+make coverage     # unit tests with -race and >= 80.0% statement coverage gate
 make test-docker  # container hardening proof (needs Docker)
-make lint         # gofmt, go vet, shellcheck, hadolint, scenario.yaml schema
+make lint         # gofmt, go vet, golangci-lint, shellcheck, pipes, hadolint, actionlint, schema
 make vuln         # govulncheck
 make validate     # sev validate --all (needs Docker, kind, kubectl)
 make changed      # sev validate --since origin/main
 ```
 
-`make lint` uses local `shellcheck`, `hadolint`, and `check-jsonschema` when installed, and falls back to pinned container images otherwise. CI validates scenarios affected by your diff (changed scenarios, scenarios using a changed add-on, or all scenarios when Go code, `go.mod`, or CI workflows change). Run `bin/sev validate --since origin/main --list` to preview what will run.
+`make lint` uses local `golangci-lint`, `shellcheck`, `hadolint`, `actionlint`, and `check-jsonschema` when installed, and falls back to pinned tool versions or digest-pinned container images otherwise. CI validates scenarios affected by your diff (changed scenarios, scenarios using a changed add-on, or all scenarios when Go code, `go.mod`, or CI workflows change). Run `bin/sev validate --since origin/main --list` to preview what will run.
 
 Repository layout:
 
@@ -38,11 +39,37 @@ scenarios/k8s/_addons/    vendored cluster add-ons shared by scenarios (gateway-
 spec/                     scenario.yaml JSON Schema and format specification
 ```
 
-Code guidelines:
-- Keep `gofmt`, `go vet`, and `go test -race` clean.
-- Add tests for new behavior; `internal/policy` tests every default and rejection.
-- Keep dependencies minimal (`cobra`, Docker SDK, YAML, `x/term`); open an issue before adding one.
-- Write commit messages with a short imperative subject (optional area prefix such as `fix(scenario): ...`) and a body explaining why.
+## Coding standards
+
+`sevzero`'s primary languages are **Go** and **Bash** only. All new CLI code, scenarios, tests, and helper scripts must be written in Go or Bash (do not introduce new languages; existing `hack/offline-checks/` Python harnesses remain grandfathered). Automated enforcement runs locally via `make lint` and on every push and pull request in `.github/workflows/ci.yml`.
+
+- **Go**: Follow [Effective Go](https://go.dev/doc/effective_go) and [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments). Keep code `gofmt`-clean, pass `go vet` and `golangci-lint` (`.golangci.yml`), and keep third-party dependencies minimal (`cobra`, Docker SDK, YAML, `x/term`; open an issue before adding one).
+- **Shell / Bash**: Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html). Scripts must enable strict mode (`set -euo pipefail`), pass `shellcheck -S style`, and avoid pipelines ending in `| grep -q` (which trigger SIGPIPE failures under `pipefail`; write `cmd | grep PATTERN >/dev/null` instead).
+- **Dockerfiles**: Follow [Dockerfile Best Practices](https://docs.docker.com/build/building/best-practices/). Pin all base images by immutable SHA-256 digest (`FROM image@sha256:...`), run Linux scenarios as a non-root `USER`, and pass `hadolint`.
+- **GitHub Actions**: Pin every third-party action to a full 40-character commit SHA, declare minimal `permissions`, and pass `actionlint`.
+- **Commits**: Write commit messages with a short imperative subject (optional area prefix such as `fix(scenario): ...`) and a body explaining why.
+
+Automated enforcers run by `make lint` and CI:
+
+| Check | Make target | CI job | Scope |
+|---|---|---|---|
+| `gofmt -l .` | `make fmt` | `test` | Go formatting |
+| `go vet ./...` | `make vet` | `test` | Go static correctness |
+| `golangci-lint` (`.golangci.yml`: `govet`, `ineffassign`, `misspell`, `staticcheck`, `unused`) | `make golangci-lint` | `test` | Go coding style and static analysis |
+| `shellcheck -S style` | `make shellcheck` | `lint` | Bash scripts across `scenarios/`, `.github/scripts/`, `hack/` |
+| `pipes` check | `make pipes` | `lint` | Rejects `\| grep -q` under `pipefail` |
+| `hadolint` | `make hadolint` | `lint` | Scenario `Dockerfile` linting |
+| `actionlint` | `make actionlint` | `lint` | GitHub Actions workflow linting |
+| `check-jsonschema` | `make schema` | `lint` | `scenario.yaml` validation against `spec/scenario.schema.json` |
+
+## Testing policy
+
+Automated tests are required for all substantive changes to `sevzero`:
+
+- **Major new functionality**: Every new CLI command, runtime capability, exam/quiz feature, or scenario MUST include automated tests. Go changes require unit or integration tests (`go test -race ./...`); scenarios require passing `sev validate <id>` and, where applicable, offline grader tests under `hack/offline-checks/`. Security-sensitive changes in `internal/policy` must test every default and rejection.
+- **Regression tests for bug fixes**: Every bug fix MUST include an automated regression test (a Go unit test or an offline grader test under `hack/offline-checks/`) that reproduces the bug before the fix and verifies the fix afterward. At least 50% of bug fixes (targeting 100%) must add automated regression tests.
+- **Statement coverage threshold**: Go automated test statement coverage MUST remain at or above **80.0%** across the module. This threshold is enforced locally by `make coverage` (`MIN_COVERAGE=80.0`) and automatically on every push and pull request in the CI `test` job.
+- **Integration and hardening tests**: CI runs `make test-docker` (container hardening proof), `hack/offline-checks/run.sh`, and `sev validate` against all scenarios affected by a change.
 
 ## Adding a scenario
 
@@ -72,7 +99,9 @@ KCNA and KCSA banks live in `quizzes/<exam>.yaml` (see [spec/scenario-format.md]
 ## Pull request checklist
 
 - [ ] The scenario or question is original and uses fictional names.
-- [ ] `make lint test` passes.
+- [ ] Major new functionality includes automated tests.
+- [ ] Bug fix includes a regression test (Go unit test or `hack/offline-checks/`).
+- [ ] `make lint`, `make test`, and `make coverage` (>= 80% Go statement coverage) pass.
 - [ ] `sev validate <id>` passes locally and the output is included in the PR.
 - [ ] `check.sh` rejects at least two insecure or destructive shortcuts (listed in the PR).
 - [ ] Quiz questions: `reference` was read and supports the answer and explanation; no second option is defensible.

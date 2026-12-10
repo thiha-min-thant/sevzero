@@ -59,7 +59,10 @@ Build tasks
 - Delete and recreate an object, copying the nonce from an annotation on
   another object the trainee can read: the check must pair the nonce
   with a fact that is not copyable, such as the object's UID hash stored
-  at setup (`networking/guided-service-triage`, PR 87).
+  at setup (`networking/guided-service-triage`, PR 87). The trainee can
+  also recompute a stored hash and overwrite the namespace annotation, so
+  never store the raw nonce in any cluster object — store only one-way
+  hashes of `uid:nonce` using the host-only `$SEV_NONCE`.
 
 Capture the flag
 - Submit a flag from another session, a guess, or `sev{}`.

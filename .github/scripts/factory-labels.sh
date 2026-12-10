@@ -32,3 +32,4 @@ create_label "factory:stuck"    "D93F0B" "Factory agent hit a blocker and needs 
 create_label "factory:escape"   "B60205" "Bug or grading escape found after merge; feeds factory retro"
 create_label "escape:reported"  "FBCA04" "Community-reported grader shortcut pending maintainer triage"
 create_label "factory:learning" "5319E7" "Retrospective learning PR updating factory prompts or skills"
+create_label "scenario"         "0075CA" "New scenario proposal or scenario change"

@@ -24,7 +24,9 @@
 ## Checklist
 
 - [ ] The scenario or question is original and uses fictional names.
-- [ ] `make lint test` passes.
+- [ ] Major new functionality includes automated tests.
+- [ ] Bug fix includes a regression test (Go unit test or `hack/offline-checks/`).
+- [ ] `make lint`, `make test`, and `make coverage` (>= 80% Go statement coverage) pass.
 - [ ] `sev validate <id>` passes locally and the output is included above.
 - [ ] `check.sh` rejects at least two insecure or destructive shortcuts (listed above).
 - [ ] Quiz questions: `reference` was read and supports the answer and explanation; no second option is defensible.
