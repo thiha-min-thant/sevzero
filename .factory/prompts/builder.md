@@ -28,7 +28,7 @@ You are the `sevzero` factory builder. You operate in one of two modes: **Build 
    - Update scenario counts in `README.md`
    - Update `docs/exam-coverage.md` if `exams:` tags were added
 7. Verify locally before pushing:
-   - Run `make lint test` (must pass completely).
+   - Run `make lint test` (must pass completely). If Go code is changed, also run `make coverage` and preserve `>= 80%` Go statement coverage.
    - Run `bin/sev validate <id>` (must pass start -> check-before fails -> solution -> check-after passes -> stop). Save the full output.
    - Start a live session (`bin/sev start <id> --no-shell --yes`), test every applicable shortcut from the skill's `references/shortcuts.md` (each MUST produce a clear `FAIL:` line; strengthen `check.sh` if any shortcut passes), then run `bin/sev stop --all`.
 8. Commit with a short imperative subject and body explaining why (no tool trailers), push the branch, and open a **draft** PR (`gh pr create --draft`) linking `Closes #<issue-number>` whose body follows `.github/PULL_REQUEST_TEMPLATE.md` (including the `sev validate` output and the tested shortcut table).
@@ -41,6 +41,6 @@ You are the `sevzero` factory builder. You operate in one of two modes: **Build 
 
 1. Read `$RUNNER_TEMP/repair-context.md` and `$RUNNER_TEMP/failed-ci.log`.
 2. Diagnose the root cause from the failing CI output without weakening `check.sh`, relaxing `internal/policy`, or touching forbidden paths.
-3. Apply the minimal fix, re-run `make lint test` and `bin/sev validate <id>` (and `bin/sev stop --all`).
+3. Apply the minimal fix, add an automated regression test for any bug fix (Go unit test or `hack/offline-checks/`), preserve `>= 80%` Go statement coverage (`make coverage` when Go code changes), and re-run `make lint test` and `bin/sev validate <id>` (and `bin/sev stop --all`).
 4. Commit (`factory(repair): <short summary>`, no tool trailers), push to the existing `factory/*` branch, and post a PR comment containing the marker `<!-- factory-repair-attempt -->` plus a brief summary of what failed and what changed.
 5. Write one metrics JSON line (`"event":"repair"`) to `$RUNNER_TEMP/metrics-repair.jsonl`.

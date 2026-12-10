@@ -88,7 +88,6 @@ func New(ctx context.Context, opts Options) (*Runtime, error) {
 	if host != "" {
 		clientOpts = append(clientOpts, client.WithHost(host))
 	}
-	clientOpts = append(clientOpts, client.WithAPIVersionNegotiation())
 	cli, err := client.New(clientOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("configure Docker client: %w", err)
@@ -125,7 +124,7 @@ func New(ctx context.Context, opts Options) (*Runtime, error) {
 		if where == "" {
 			where = "the default socket"
 		}
-		return nil, fmt.Errorf("Docker is not reachable at %s: %w\nStart Docker (for example `colima start`, or open Docker Desktop) and try again", where, err)
+		return nil, fmt.Errorf("cannot reach Docker at %s: %w\nStart Docker (for example `colima start`, or open Docker Desktop) and try again", where, err)
 	}
 	return r, nil
 }
