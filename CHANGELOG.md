@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Linux `task` scenario `linux/io/slowest-endpoints-report` (`lfcs/essential-commands`) for building a top-5 slowest `phoenix-api` endpoints report (`endpoint`, `count`, `p50_ms`) across plain and `.gz` rotated logs while skipping malformed lines — bringing the catalog to 134 scenarios across 26 topics.
 - Two beginner `guided` walkthroughs: `linux/files/guided-disk-triage` (runaway spool file triage and service recovery) and `k8s/networking/guided-service-triage` (Service selector mismatch, endpoints inspection, and live traffic verification) — bringing the catalog to 133 scenarios across 26 topics.
 - Linux Foundation Certified System Administrator (`lfcs`) exam in `internal/exam` with all 5 weighted domains (`operations-deployment` 25%, `networking` 25%, `storage` 20%, `essential-commands` 20%, `users-and-groups` 10%), full CLI support (`sev exam lfcs`, `sev list --exam lfcs`, `sev mock lfcs`), and `lfcs/*` tags across 19 existing Docker-compatible Linux scenarios.
 - Two new non-root Linux `task` scenarios for LFCS: `linux/files/build-log-archive` and `linux/files/build-config-links`.

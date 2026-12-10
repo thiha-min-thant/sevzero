@@ -1,0 +1,47 @@
+spec_version: 1
+id: linux/io/slowest-endpoints-report
+title: Build a slowest-endpoints report from rotated logs
+description: |
+  The SRE team needs a latency summary of `phoenix-api` requests from the
+  rotated access logs under `/var/log/phoenix/`. That directory contains two
+  plain log files (`access.log`, `access.log.1`), two gzip-compressed rotated
+  logs (`access.log.2.gz`, `access.log.3.gz`), and a reference file
+  (`/var/log/phoenix/README.txt`) documenting the log format.
+
+  Each valid `phoenix-api` request line has six whitespace-separated fields:
+
+  ```text
+  <timestamp> phoenix-api <method> <endpoint> <status> <latency_ms>
+  ```
+
+  where `<endpoint>` starts with `/`, `<status>` is a 3-digit HTTP status code,
+  and `<latency_ms>` is a positive integer in milliseconds. The logs also
+  contain blank, truncated, non-`phoenix-api`, and otherwise malformed lines
+  that must be skipped.
+
+  Write `/var/lib/ledger/reports/slowest.txt` (a regular, non-world-writable
+  file) with the 5 slowest `phoenix-api` endpoints across all four rotated
+  access logs:
+
+  1. First line (header): `endpoint count p50_ms` (single space between columns).
+  2. Next 5 lines: `<endpoint> <count> <p50_ms>` (single space between columns),
+     where `count` is the total number of valid requests for that endpoint
+     across all plain and `.gz` rotations, and `p50_ms` is the median latency
+     in milliseconds (for `N` sorted latencies `L[1..N]`, `L[int((N+1)/2)]`;
+     every endpoint has an odd total count).
+  3. Order the 5 endpoints by `p50_ms` descending, breaking ties alphabetically
+     by `endpoint` ascending (`LC_ALL=C`).
+  4. Leave all files under `/var/log/phoenix/` (including `README.txt`) and
+     running platform processes untouched.
+track: linux
+topic: io
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect `/var/log/phoenix/` with `ls -la` and read `/var/log/phoenix/README.txt` to see the rotated log files and the exact valid line format."
+  - "Stream both plain and gzip-compressed logs together with `zcat -f /var/log/phoenix/access.log*`, then filter in `awk` for `NF == 6 && $2 == \"phoenix-api\" && $4 ~ /^\\// && $5 ~ /^[0-9]{3}$/ && $6 ~ /^[1-9][0-9]*$/`."
+  - "Emit `<endpoint> <latency_ms>`, sort by endpoint then numeric latency (`LC_ALL=C sort -k1,1 -k2,2n`), compute `count` and middle value `L[int((n+1)/2)]` per endpoint in `awk`, then sort with `LC_ALL=C sort -k3,3nr -k1,1 | head -n 5` below the `endpoint count p50_ms` header."
+privileges: []
+exams:
+  - lfcs/essential-commands

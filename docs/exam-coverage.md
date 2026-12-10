@@ -185,7 +185,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 | Manage and troubleshoot disk space and filesystem usage | `linux/disk/phantom-space`, `linux/process/gone-but-not-forgotten` | |
 | Partitions, filesystems, swap, LVM, boot mounts, remote mounts | | Disk partitioning, `mkfs`, swap, LVM (`pv`/`vg`/`lv`), `/etc/fstab`, NFS/autofs *(runtime: VM)* |
 | **Essential Commands (20%)** | | |
-| Search files, compare/manipulate content, archives, compression, I/O redirection, regex | `linux/config/invisible-character`, `linux/files/build-log-archive`, `linux/supply-chain/verify-binary-checksum` | |
+| Search files, compare/manipulate content, archives, compression, I/O redirection, regex | `linux/config/invisible-character`, `linux/files/build-log-archive`, `linux/io/slowest-endpoints-report`, `linux/supply-chain/verify-binary-checksum` | |
 | Create, delete, copy, move files, directories, and links | `linux/files/build-config-links` | |
 | Monitor and troubleshoot performance, constraints, and SSL/TLS certificates | `linux/limits/too-many-shards`, `linux/load/noisy-neighbour`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed`, `linux/tls/rotated-root`, `linux/tls/served-not-stored` | Basic Git workflow tasks |
 | **Users and Groups (10%)** | | |
@@ -193,7 +193,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 
 ## Runtime boundaries and open work
 
-- **Build tasks:** 72 scenarios use `type: task` and 4 use `type: guided`. Every kind-compatible Kubestronaut competency is covered (CKAD and CKNE have zero open items); the long-term target is two exercises per competency (one repair, one build).
+- **Build tasks:** 73 scenarios use `type: task` and 4 use `type: guided`. Every kind-compatible Kubestronaut competency is covered (CKAD and CKNE have zero open items); the long-term target is two exercises per competency (one repair, one build).
 - **Node shell and VM-only boundaries:** `sev shell --node <node>` (scoped to `kind get nodes --name $SEV_CLUSTER`, with transcript recording) unblocked `control-plane/broken-kubelet` and `control-plane/ha-control-plane`. Multi-node `cluster.yaml`, node-pinned pods, and `kubectl debug node` cover multi-node scheduling, static pod manifests, control-plane configs, and node `iptables`. Competencies that require a full Linux VM runtime (`v1.0.0`) stay outside Docker/kind scope:
   - **`kubeadm` installs and cluster version upgrades** (CKA, CKS): require stopping kubelet and replacing host node binaries outside `sev`'s pinned single-image kind design.
   - **`AppArmor`** (CKS): `kindest/node:v1.37.0` neither mounts `securityfs` nor ships `apparmor_parser`, kubelet rejects `securityContext.appArmorProfile` (`Cannot enforce AppArmor: AppArmor is not enabled on the host`), and macOS Docker Desktop's LinuxKit VM lacks the AppArmor LSM.
