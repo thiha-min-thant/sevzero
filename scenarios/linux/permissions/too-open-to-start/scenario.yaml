@@ -17,3 +17,5 @@ hints:
   - "Secrets files follow the same rule as SSH keys: readable by their owner and nobody else."
   - "chmod 600 the credentials file; the API retries on its own every few seconds."
 privileges: []
+exams:
+  - lfcs/users-and-groups

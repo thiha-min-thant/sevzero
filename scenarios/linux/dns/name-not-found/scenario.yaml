@@ -19,3 +19,5 @@ hints:
   - "/etc/hosts is only consulted if the name service switch says so. Read the hosts line in /etc/nsswitch.conf."
   - "The Debian default is hosts: files dns. Put files back and keep dns."
 privileges: [root]
+exams:
+  - lfcs/networking

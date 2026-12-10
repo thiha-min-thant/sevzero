@@ -20,3 +20,5 @@ hints:
   - "The listener's command line names the handler it runs per connection; the handler names the config file it reads the access header from."
   - "curl -H 'X-Ledger-Admin-Key: <key>' http://127.0.0.1:<port>/receipt"
 privileges: []
+exams:
+  - lfcs/networking

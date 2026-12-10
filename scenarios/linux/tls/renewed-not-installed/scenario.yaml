@@ -21,3 +21,6 @@ hints:
   - "The renewal did run. /var/log/wren-certd/wren-certd.log says what it issued and where it left it when the install step failed."
   - "Install the staged certificate (full chain) and key into /etc/phoenix-gateway/tls, key mode 0600, and restart the gateway through /usr/local/lib/phoenix-gateway/phoenix-gateway: it reads the files at start."
 privileges: []
+exams:
+  - lfcs/essential-commands
+  - lfcs/networking

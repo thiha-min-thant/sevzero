@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Linux Foundation Certified System Administrator (`lfcs`) exam in `internal/exam` with all 5 weighted domains (`operations-deployment` 25%, `networking` 25%, `storage` 20%, `essential-commands` 20%, `users-and-groups` 10%), full CLI support (`sev exam lfcs`, `sev list --exam lfcs`, `sev mock lfcs`), and `lfcs/*` tags across 19 existing Docker-compatible Linux scenarios.
+- Two new non-root Linux `task` scenarios for LFCS: `linux/files/build-log-archive` and `linux/files/build-config-links` — bringing the catalog to 131 scenarios across 26 topics.
 - Fresh-install smoke test (`hack/smoke/fresh-install.sh`) that resolves the latest release tag (or `SEV_VERSION`), verifies its SHA-256 checksum, and runs the `sev init`, `sev doctor`, `sev list`, Linux (`runaway-logger`), and Kubernetes (`k8s/config/missing-key`) loop in an isolated `SEV_HOME`.
 - Terminal demo GIF and `make demo` target for recording the `sev` workflow.
 - Issue template for community-reported grader escapes (`.github/ISSUE_TEMPLATE/shortcut_passed.yml`, labelled `scenario` and `escape:reported` for maintainer triage to `factory:escape`), GitHub Discussions contact link in `.github/ISSUE_TEMPLATE/config.yml`, and `escape-issues.json` snapshot in the `factory-retro` workflow.

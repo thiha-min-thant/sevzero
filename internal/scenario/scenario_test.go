@@ -180,7 +180,7 @@ func TestLoadRejects(t *testing.T) {
 		{"blank hint", replace("  - Look at the parent process.", `  - "   "`), "hint 2"},
 		{"unknown privilege", replace("privileges: []", "privileges: [sys-admin]"), "privileges"},
 		{"duplicate privilege", replace("privileges: []", "privileges: [network, network]"), "twice"},
-		{"unknown exam", goodYAML + "exams: [lfcs/storage]\n", "unknown exam"},
+		{"unknown exam", goodYAML + "exams: [rhcsa/storage]\n", "unknown exam"},
 		{"unknown exam domain", goodYAML + "exams: [cka/observability]\n", "has no domain"},
 		{"exam without domain", goodYAML + "exams: [cka]\n", "must look like"},
 		{"duplicate exam", goodYAML + "exams: [cka/storage, cka/storage]\n", "twice"},

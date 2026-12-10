@@ -20,3 +20,5 @@ hints:
   - Killed it and the log is still growing? Look at the process tree. Something may be bringing it back.
   - Stop the parent before the child, then confirm the file size stays put for a few seconds. Leave the file itself alone.
 privileges: []
+exams:
+  - lfcs/operations-deployment

@@ -33,3 +33,4 @@ hints:
 privileges: []
 exams:
   - cks/cluster-setup
+  - lfcs/essential-commands

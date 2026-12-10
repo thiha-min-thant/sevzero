@@ -22,3 +22,6 @@ hints:
   - "A file deleted while a process still has it open is not gone. The descriptor link in /proc says '(deleted)' and still reads."
   - "cat /proc/<pid>/fd/<n> for the deleted checkpoint; the token is on its first line. Leave the process alone."
 privileges: []
+exams:
+  - lfcs/operations-deployment
+  - lfcs/storage

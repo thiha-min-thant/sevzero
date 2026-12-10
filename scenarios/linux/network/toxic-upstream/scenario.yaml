@@ -31,3 +31,5 @@ hints:
   - "That listener is toxiproxy, and its API is on 127.0.0.1:8474. toxiproxy-cli list shows every proxy with how many toxics it carries; toxiproxy-cli inspect settle-core names them."
   - "toxiproxy-cli toxic remove -n <name> settle-core takes a toxic off: the toxic comes off the proxy, not the proxy off the server. Leave the server and audit-feed alone, and note that turning a toxic down is not the same as removing it."
 privileges: []
+exams:
+  - lfcs/networking

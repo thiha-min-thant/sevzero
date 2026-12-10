@@ -22,3 +22,6 @@ hints:
   - "A client that trusts only the root needs the server to send the issuing CA's certificate too. The PKI team delivered it beside the leaf; look in /etc/phoenix-gateway/tls."
   - "Serve leaf then issuing certificate in one file (server.pem), and restart the gateway through /usr/local/lib/phoenix-gateway/phoenix-gateway: it reads the file at start."
 privileges: []
+exams:
+  - lfcs/essential-commands
+  - lfcs/networking

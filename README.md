@@ -11,9 +11,9 @@ Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`
 
 ![sevzero demo](docs/assets/demo.gif)
 
-- **129 scenarios** across 25 topics (`52` `fix`, `70` `task`, `5` `ctf`, `2` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
+- **131 scenarios** across 26 topics (`52` `fix`, `72` `task`, `5` `ctf`, `2` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`180` KCNA, `180` KCSA)
-- **All 6 Kubestronaut exams** mapped with domain scorecards and timed mock sittings
+- **All 6 Kubestronaut exams + LFCS** mapped with domain scorecards and timed mock sittings
 
 `sevzero` is an independent project and is not affiliated with or endorsed by the CNCF or the Linux Foundation; Kubestronaut, KCNA, KCSA, CKA, CKAD, CKS, CKNE, and LFCS are trademarks of the Linux Foundation.
 
@@ -34,8 +34,8 @@ Start a scenario or exam workflow:
 ```bash
 ./bin/sev start runaway-logger   # Linux lab (~5s, Docker only)
 ./bin/sev start missing-key      # Kubernetes lab (~1 min kind cluster)
-./bin/sev exam                   # all 6 exams and readiness
-./bin/sev list --exam cka        # hands-on scenarios (cka, ckad, cks, ckne)
+./bin/sev exam                   # all 6 Kubestronaut exams + LFCS readiness
+./bin/sev list --exam cka        # hands-on scenarios (cka, ckad, cks, ckne, lfcs)
 ./bin/sev quiz kcna              # multiple-choice drill (kcna, kcsa)
 ./bin/sev mock cks               # timed exam sitting
 ```
@@ -56,9 +56,9 @@ $ ./bin/sev stop
 
 Use `./bin/sev hint` for progressive hints or `./bin/sev shell` to re-attach.
 
-## Kubestronaut exams
+## Kubestronaut and LFCS exams
 
-Scenarios and question banks map to all six CNCF Kubestronaut exams, including CKNE (required from 15 February 2027):
+Scenarios and question banks map to all six CNCF Kubestronaut exams, including CKNE (required from 15 February 2027), plus the Linux Foundation Certified System Administrator (LFCS) exam across Docker-compatible Linux domains:
 
 | Exam | Format | Time | Scenarios | Questions | Domains | Name |
 |---|---|---|---:|---:|---|---|
@@ -68,6 +68,7 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 | `ckad` | hands-on | 120m | 42 | 0 | 5/5 | Certified Kubernetes Application Developer |
 | `cks` | hands-on | 120m | 34 | 0 | 6/6 | Certified Kubernetes Security Specialist |
 | `ckne` | hands-on | 120m | 43 | 0 | 5/5 | Certified Kubernetes Network Engineer |
+| `lfcs` | hands-on | 120m | 21 | 0 | 5/5 | Linux Foundation Certified System Administrator |
 
 - `sev exam <exam>` shows domain weights and progress.
 - `sev mock <exam>` draws a domain-weighted sitting (60 questions for `kcna`/`kcsa`; a playlist filling 90% of the clock for hands-on exams). Pass `--short` to prefer `<= 15m` scenarios while preserving domain weights, `--warm` to reuse a single warm `kind` cluster across compatible scenarios, and use `sev mock next` to advance; cluster and scenario startup time is credited back to the mock clock.
@@ -83,7 +84,7 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 | `sev check [--flag sev{...}]` | Grade a fix, build task, or CTF flag. |
 | `sev hint [--all]` | Reveal the next hint (recorded in run history). |
 | `sev stop [--all]` | Tear down the container or kind cluster. |
-| `sev exam [<exam>]` | Show all six exams or one exam's domain scorecard. |
+| `sev exam [<exam>]` | Show all Kubestronaut and LFCS exams or one exam's domain scorecard. |
 | `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Practise multiple-choice questions with explanations and doc links. |
 | `sev mock [<exam>] [--minutes N] [--questions N] [--short] [--warm] [--end]` | Start or inspect a timed mock sitting. |
 | `sev mock next [--stop-previous] [--no-shell]` | Stop a passed mock session and start the next unpassed scenario. |
@@ -118,15 +119,15 @@ Linux scenario containers run as non-root with all capabilities dropped, `no-new
 
 Every pull request and push to `main` is verified in [GitHub Actions](https://github.com/thiha-min-thant/sevzero/actions/workflows/ci.yml):
 
-- **End-to-end scenarios:** `sev validate` runs affected scenarios (or all 129 when shared code changes) through `start -> check fails -> solution -> check passes -> stop` across Linux containers and live kind clusters.
+- **End-to-end scenarios:** `sev validate` runs affected scenarios (or all 131 when shared code changes) through `start -> check fails -> solution -> check passes -> stop` across Linux containers and live kind clusters.
 - **Offline grader suites:** 49 `check.sh` regression suites under `hack/offline-checks/` test edge cases and anti-cheat paths.
 - **Go tests and security:** `go vet`, `go test -race` (including live Docker daemon sandbox verification), and `govulncheck`.
 - **Static analysis and supply chain:** `shellcheck`, `hadolint`, JSON schema validation, reproducible Cilium add-on rendering, and weekly [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/thiha-min-thant/sevzero) checks.
 
 ## Documentation
 
-- [docs/scenarios.md](docs/scenarios.md) — full 129-scenario catalog and shared Kubernetes add-ons
-- [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut curriculum mapping and runtime boundaries
+- [docs/scenarios.md](docs/scenarios.md) — full 131-scenario catalog and shared Kubernetes add-ons
+- [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut and LFCS curriculum mapping and runtime boundaries
 - [docs/chaos-engineering.md](docs/chaos-engineering.md) — chaos injector architecture and sandbox compatibility
 - [spec/scenario-format.md](spec/scenario-format.md) — scenario directory contract, types, and scripts
 - [CONTRIBUTING.md](CONTRIBUTING.md) — originality rule, workflow, and `/new-linux-scenario` / `/new-k8s-scenario` skills

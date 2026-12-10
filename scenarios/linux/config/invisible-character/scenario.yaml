@@ -19,3 +19,5 @@ hints:
   - "^M at the end of a line is a carriage return, the Windows line ending. The shell makes it part of the value."
   - "Strip them in place with sed -i 's/\\r$//' /etc/ledger/worker.env. The worker re-reads the file on its next cycle."
 privileges: []
+exams:
+  - lfcs/essential-commands
