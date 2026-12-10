@@ -206,7 +206,6 @@ func (d *mockDaemon) newRuntime(t *testing.T, opts Options) *Runtime {
 	cli, err := client.New(
 		client.WithHost(d.host),
 		client.WithDialContext(d.ln.dial),
-		client.WithAPIVersionNegotiation(),
 	)
 	if err != nil {
 		t.Fatalf("client.New against mock daemon: %v", err)
@@ -529,7 +528,7 @@ func TestNewAndMetadata(t *testing.T) {
 
 	t.Run("unreachable host returns actionable error", func(t *testing.T) {
 		_, err := New(context.Background(), Options{Host: "unix:///nonexistent/sevzero-test.sock"})
-		if err == nil || !strings.Contains(err.Error(), "Docker is not reachable") {
+		if err == nil || !strings.Contains(err.Error(), "cannot reach Docker") {
 			t.Fatalf("New(unreachable) = %v, want unreachable error", err)
 		}
 	})
