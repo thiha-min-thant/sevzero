@@ -75,6 +75,12 @@ check_file_sha "$LOG_ROOT/access.log.2.gz" "$want_log2" 1
 check_file_sha "$LOG_ROOT/access.log.3.gz" "$want_log3" 1
 check_file_sha "$README" "$want_readme" 0
 
+got_entries=$(find "$LOG_ROOT" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+want_entries="README.txt access.log access.log.1 access.log.2.gz access.log.3.gz"
+if [ "$got_entries" != "$want_entries" ]; then
+  say_fail "$LOG_ROOT entries are '$got_entries', expected '$want_entries'; leave $LOG_ROOT untouched"
+fi
+
 # Helper to compute the expected top-5 report from a given list of log files.
 compute_report() {
   printf 'endpoint count p50_ms\n'
