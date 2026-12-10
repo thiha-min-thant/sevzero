@@ -243,3 +243,100 @@ func TestExecWithoutContainer(t *testing.T) {
 		t.Errorf("Inspect without container = %v, want ErrNotRunning", err)
 	}
 }
+
+func TestBuildContextSymlink(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"Dockerfile": "FROM scratch\n",
+		"target.txt": "hello\n",
+	})
+	if err := os.Symlink("target.txt", filepath.Join(dir, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	archive, _, err := BuildContext(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := tarEntries(t, archive)
+	hdr, ok := entries["link.txt"]
+	if !ok {
+		t.Fatalf("build context missing link.txt (has %v)", keys(entries))
+	}
+	if hdr.Typeflag != tar.TypeSymlink || hdr.Linkname != "target.txt" {
+		t.Errorf("link.txt header = (type=%c, link=%q), want symlink -> target.txt", hdr.Typeflag, hdr.Linkname)
+	}
+}
+
+func TestShortID(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"abc", "abc"},
+		{"123456789012", "123456789012"},
+		{"1234567890123456", "123456789012"},
+	}
+	for _, tc := range tests {
+		if got := shortID(tc.in); got != tc.want {
+			t.Errorf("shortID(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestLockedWriterConcurrent(t *testing.T) {
+	var buf bytes.Buffer
+	lw := &lockedWriter{w: &buf}
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			line := fmt.Sprintf("worker-%d\n", id)
+			for i := 0; i < 50; i++ {
+				n, err := lw.Write([]byte(line))
+				if err != nil || n != len(line) {
+					t.Errorf("Write = (%d, %v), want (%d, nil)", n, err, len(line))
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	if got := strings.Count(buf.String(), "\n"); got != 8*50 {
+		t.Errorf("wrote %d lines, want %d", got, 8*50)
+	}
+}
+
+func TestTerminalNonTTY(t *testing.T) {
+	// Non-*os.File reader.
+	t1 := newTerminal(strings.NewReader("input"))
+	if t1.isTTY {
+		t.Fatal("strings.Reader reported as TTY")
+	}
+	if sz := t1.size(); sz.Height != 0 || sz.Width != 0 {
+		t.Errorf("non-TTY size = %+v, want zero", sz)
+	}
+	restore, err := t1.makeRaw()
+	if err != nil {
+		t.Fatalf("non-TTY makeRaw: %v", err)
+	}
+	restore()
+	stop := t1.onResize(func(h, w uint) {
+		t.Errorf("onResize invoked for non-TTY (%d, %d)", h, w)
+	})
+	stop()
+
+	// Regular *os.File (not a TTY).
+	f, err := os.CreateTemp(t.TempDir(), "not-a-tty-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	t2 := newTerminal(f)
+	if t2.isTTY {
+		t.Fatal("regular file reported as TTY")
+	}
+	if sz := t2.size(); sz.Height != 0 || sz.Width != 0 {
+		t.Errorf("file size = %+v, want zero", sz)
+	}
+}
