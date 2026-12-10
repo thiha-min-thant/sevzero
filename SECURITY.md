@@ -5,8 +5,14 @@ What the `sevzero` sandbox enforces and what it does not protect.
 ## Reporting a vulnerability
 
 Use [GitHub private vulnerability reporting](https://github.com/thiha-min-thant/sevzero/security/advisories/new) ("Report a vulnerability" under the Security tab).
-Include the version or commit, runtime (Docker or kind), platform, and reproduction steps. Expect an
-acknowledgement within a few days, and allow a reasonable fix window before public disclosure.
+Include the version or commit, runtime (Docker or kind), platform, and reproduction steps.
+
+Vulnerability response process:
+
+1. **Acknowledgement:** Expect an acknowledgement within a few days (typically within 72 hours).
+2. **Triage and fix:** The maintainer reproduces the issue, develops and tests a fix in a private GitHub Security Advisory branch, and adds a regression test.
+3. **Coordinated disclosure:** Once the fix is merged and released, the advisory is published with upgrade guidance.
+4. **Reporter credit:** Reporters are credited in the GitHub Security Advisory and release notes unless they prefer to remain anonymous.
 
 ## Supported versions
 
@@ -57,7 +63,21 @@ Additional guarantees:
 
 Only run scenarios you trust, and review any third-party scenario directory before running `sev start`.
 
+## Assurance case
+
+`sevzero` is a local-first CLI that runs untrusted trainee commands inside throwaway Linux containers or `kind` clusters. Its security goals and supporting evidence are:
+
+- **Linux container isolation:** `internal/policy` enforces non-root execution, dropped capabilities, `no-new-privileges`, `--network none`, CPU/memory/PID caps, and no host mounts or Docker socket. Every default and rejection is unit-tested (99% statement coverage) and proved against a live Docker daemon (`TestContainerIsHardened`, `TestStartRefusesRootImage`) on every CI run.
+- **Input validation:** `internal/scenario` and `spec/scenario.schema.json` validate all `scenario.yaml` fields, privileges, and identifiers before execution; `internal/scenario` and `internal/quiz` include native Go fuzz tests (`FuzzLoad`).
+- **Host kubeconfig isolation:** Kubernetes sessions write a per-session kubeconfig under `~/.sevzero` and never read or modify `~/.kube/config`. `sev shell --node` validates targets against `kind get nodes --name <cluster>`.
+- **Supply chain and release integrity:** Release archives are built with `CGO_ENABLED=0 -trimpath`, signed with keyless Sigstore `cosign` (`*.sigstore.json`), attested with SLSA build provenance (`*.intoto.jsonl`), and published as immutable GitHub Releases. All GitHub Actions are pinned to 40-character commit SHAs, container images are pinned by `@sha256:` digest, and CI runs `govulncheck`, `golangci-lint`, `shellcheck`, `hadolint`, `actionlint`, CodeQL, Dependabot, and weekly OpenSSF Scorecard checks.
+- **Agent factory guardrails:** Automated GitHub workflows forbid `pull_request_target`, skip fork PRs, pass untrusted issue/PR text via files (never shell interpolation), enforce CODEOWNERS allowlists, and run `.github/scripts/factory-guard.sh` after every agent step (`docs/factory.md`).
+
+## Security review
+
+Security-critical components (`internal/policy`, `internal/runtime/docker`, `internal/runtime/kind`, `.github/workflows/*.yml`, and release signing) are reviewed against the threat model above and backed by automated regression and hardening tests in CI.
+
 ## Reporting a scenario that accepts an insecure fix
 
-A `check.sh` that accepts an insecure fix is a scenario bug. [Open a regular issue](https://github.com/thiha-min-thant/sevzero/issues/new?template=bug_report.yml) with the fix you
+A `check.sh` that accepts an insecure fix is a scenario bug. [Open a shortcut report](https://github.com/thiha-min-thant/sevzero/issues/new?template=shortcut_passed.yml) with the fix you
 applied and the `sev check` output; private reporting is only needed for sandbox weaknesses.
