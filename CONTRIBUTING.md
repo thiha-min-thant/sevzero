@@ -41,7 +41,7 @@ spec/                     scenario.yaml JSON Schema and format specification
 
 ## Coding standards
 
-`sevzero`'s primary languages are **Go** and **Bash** only. All new CLI code, scenarios, tests, and helper scripts must be written in Go or Bash (do not introduce new languages; existing `hack/offline-checks/` Python harnesses remain grandfathered). Automated enforcement runs locally via `make lint` and on every push and pull request in `.github/workflows/ci.yml`.
+`sevzero` uses **Go** and **Bash** only. All CLI code, scenarios, tests, and helper scripts must be written in Go or Bash (do not introduce other programming languages). Automated enforcement runs locally via `make lint` and on every push and pull request in `.github/workflows/ci.yml`.
 
 - **Go**: Follow [Effective Go](https://go.dev/doc/effective_go) and [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments). Keep code `gofmt`-clean, pass `go vet` and `golangci-lint` (`.golangci.yml`), and keep third-party dependencies minimal (`cobra`, Docker SDK, YAML, `x/term`; open an issue before adding one).
 - **Shell / Bash**: Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html). Scripts must enable strict mode (`set -euo pipefail`), pass `shellcheck -S style`, and avoid pipelines ending in `| grep -q` (which trigger SIGPIPE failures under `pipefail`; write `cmd | grep PATTERN >/dev/null` instead).
