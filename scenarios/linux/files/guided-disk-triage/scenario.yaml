@@ -1,0 +1,49 @@
+spec_version: 1
+id: linux/files/guided-disk-triage
+title: Guided disk and spool triage
+description: |
+  The `phoenix-ledgerd` daemon on this Ledger host has paused writes because
+  disk usage under `/var/lib/ledger` exceeded its 32 MiB threshold. A crashed
+  `wren-export` job left a runaway temporary spool file behind alongside the
+  required Ledger journal data.
+
+  Follow the four guided steps to locate the runaway spool consumer, confirm
+  which file is required Ledger state, remove only the runaway spool file
+  without disturbing `phoenix-ledgerd` or `/var/lib/ledger/journal/entries.db`,
+  and verify that the service recovers. Run `sev check` after each step to
+  verify your progress and unlock the next instruction.
+track: linux
+topic: files
+level: beginner
+time_limit: 15m
+type: guided
+steps:
+  - title: Find the runaway spool consumer
+    prompt: |
+      Inspect `/var/lib/ledger/status.log` and check disk usage under
+      `/var/lib/ledger` (for example with `du -ah /var/lib/ledger | sort -h`)
+      to find the oversized temporary spool file. Write its full path to
+      `/home/sev/consumer.path`.
+  - title: Identify required ledger state
+    prompt: |
+      Inspect `/var/lib/ledger/journal/` and `/var/lib/ledger/spool/` to verify
+      which file holds active Ledger journal state and must not be deleted or
+      modified. Write the full path of that required journal file to
+      `/home/sev/keep.path`.
+  - title: Remove the runaway spool file
+    prompt: |
+      Delete the runaway temporary spool file under `/var/lib/ledger/spool/`
+      so usage under `/var/lib/ledger` drops back under 32 MiB. Leave
+      `/var/lib/ledger/journal/entries.db` and the running `phoenix-ledgerd`
+      process untouched.
+  - title: Verify phoenix-ledgerd recovers
+    prompt: |
+      Watch `/var/lib/ledger/status.log` (for example with
+      `tail -n 5 /var/lib/ledger/status.log`) until `phoenix-ledgerd` logs
+      `INFO phoenix-ledgerd healthy`. Once recovered, write `recovered` to
+      `/home/sev/triage.status`.
+hints:
+  - Run `du -ah /var/lib/ledger | sort -h` to list files by size and save the largest temporary file path to `/home/sev/consumer.path`.
+  - Check `/var/lib/ledger/journal/entries.db` (it carries the `# ledger-journal` header) and save its full path to `/home/sev/keep.path` before deleting anything.
+  - Remove `/var/lib/ledger/spool/wren-export.tmp` with `rm`, wait a couple of seconds for `tail -n 5 /var/lib/ledger/status.log` to show `INFO phoenix-ledgerd healthy`, then run `echo recovered > /home/sev/triage.status`.
+privileges: []

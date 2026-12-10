@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Healthy Ledger daemon: checks journal presence and /var/lib/ledger disk budget.
+set -euo pipefail
+trap 'exit 0' TERM INT
+
+LOG=/var/lib/ledger/status.log
+JOURNAL=/var/lib/ledger/journal/entries.db
+LIMIT_MB=32
+
+while true; do
+  ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  if [ ! -f "$JOURNAL" ]; then
+    printf '%s ERROR phoenix-ledgerd missing required journal %s\n' "$ts" "$JOURNAL" >> "$LOG"
+  else
+    used_mb=$(du -sm /var/lib/ledger | awk '{print $1}')
+    if [ "$used_mb" -gt "$LIMIT_MB" ]; then
+      printf '%s WARN phoenix-ledgerd paused: /var/lib/ledger usage %sM exceeds %sM limit\n' "$ts" "$used_mb" "$LIMIT_MB" >> "$LOG"
+    else
+      printf '%s INFO phoenix-ledgerd healthy: /var/lib/ledger usage %sM within %sM limit\n' "$ts" "$used_mb" "$LIMIT_MB" >> "$LOG"
+    fi
+  fi
+  sleep 1
+done
