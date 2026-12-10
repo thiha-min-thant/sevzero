@@ -27,7 +27,7 @@ cd sevzero
 make build        # -> ./bin/sev
 ```
 
-Or download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases), or run `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`. After installing the binary, run `sev init` once to clone the scenarios and quiz banks into `~/.sevzero/repo` (auto-discovered from any directory), then run `sev doctor` to check local prerequisites.
+Or install via Homebrew (`brew install thiha-min-thant/tap/sev`), download a prebuilt binary from [GitHub Releases](https://github.com/thiha-min-thant/sevzero/releases), or run `go install github.com/thiha-min-thant/sevzero/cmd/sev@latest`. After installing the binary, run `sev init` once to clone the scenarios and quiz banks into `~/.sevzero/repo` (auto-discovered from any directory), then run `sev doctor` to check local prerequisites.
 
 Start a scenario or exam workflow:
 
