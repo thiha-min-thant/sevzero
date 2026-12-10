@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
 ### Added
 
 - Three new LFCS Linux scenarios: `linux/permissions/read-only-exports` (ACLs), `linux/process/batch-at-full-priority` (`nice`/`ulimit` wrapper with `stress-ng`), and `linux/io/slowest-endpoints-report` (plain and `.gz` rotated logs top-5 report) — bringing the catalog to 136 scenarios across 26 topics.
@@ -64,7 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).
 - Release workflow with cross-platform archives (`darwin`/`linux`, `amd64`/`arm64`), SHA-256 checksums, and SLSA build provenance attestation.
 
-[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.1.0...v0.2.0
