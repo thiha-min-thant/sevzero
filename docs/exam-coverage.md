@@ -83,7 +83,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Autoscaling | `resources/hpa-not-scaling` | |
 | Admission and scheduling | `resources/over-quota`, `resources/build-limit-range`, `workloads/agent-on-every-node`, `scheduling/nowhere-to-run`, `scheduling/drain-for-maintenance`, `scheduling/two-and-two`, `scheduling/first-in-line`, `scheduling/fast-disks-only` | |
 | **Servicing and Networking (20%)** | | |
-| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip`, `networking/expose-with-ip-pool` | |
+| Pod connectivity, Services and endpoints | `networking/no-endpoints`, `networking/guided-service-triage`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip`, `networking/expose-with-ip-pool` | |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/pod-cidr-split`, `security/block-node-metadata` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/expired-certificate`, `gateway/ingress-to-gateway` | |
@@ -120,7 +120,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Admission control | `security/restricted-namespace` | |
 | CRDs and operators | `extensions/schedule-a-report`, `extensions/install-the-operator` | |
 | **Services and Networking (20%)** | | |
-| Services, NetworkPolicies | `networking/no-endpoints`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress`, `networking/service-for-the-api`, `networking/node-port-for-the-partner` | |
+| Services, NetworkPolicies | `networking/no-endpoints`, `networking/guided-service-triage`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress`, `networking/service-for-the-api`, `networking/node-port-for-the-partner` | |
 | Ingress | `networking/ingress-tls` | |
 
 ### CKS
@@ -169,7 +169,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 
 ## Runtime boundaries and open work
 
-- **Build tasks:** 67 scenarios use `type: task`. Every kind-compatible competency is covered (CKAD and CKNE have zero open items); the long-term target is two exercises per competency (one repair, one build).
+- **Build tasks:** 70 scenarios use `type: task` and 4 use `type: guided`. Every kind-compatible competency is covered (CKAD and CKNE have zero open items); the long-term target is two exercises per competency (one repair, one build).
 - **Node shell and VM-only boundaries:** `sev shell --node <node>` (scoped to `kind get nodes --name $SEV_CLUSTER`, with transcript recording) unblocked `control-plane/broken-kubelet` and `control-plane/ha-control-plane`. Multi-node `cluster.yaml`, node-pinned pods, and `kubectl debug node` cover multi-node scheduling, static pod manifests, control-plane configs, and node `iptables`. Two competencies stay out of kind scope and require a full Linux VM runtime:
   - **`kubeadm` installs and cluster version upgrades** (CKA, CKS): require stopping kubelet and replacing host node binaries outside `sev`'s pinned single-image kind design.
   - **`AppArmor`** (CKS): `kindest/node:v1.37.0` neither mounts `securityfs` nor ships `apparmor_parser`, kubelet rejects `securityContext.appArmorProfile` (`Cannot enforce AppArmor: AppArmor is not enabled on the host`), and macOS Docker Desktop's LinuxKit VM lacks the AppArmor LSM.

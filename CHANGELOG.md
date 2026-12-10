@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Two beginner `guided` walkthroughs: `linux/files/guided-disk-triage` (runaway spool file triage and service recovery) and `k8s/networking/guided-service-triage` (Service selector mismatch, endpoints inspection, and live traffic verification), bringing the catalog to 131 scenarios.
 - Fresh-install smoke test (`hack/smoke/fresh-install.sh`) that resolves the latest release tag (or `SEV_VERSION`), verifies its SHA-256 checksum, and runs the `sev init`, `sev doctor`, `sev list`, Linux (`runaway-logger`), and Kubernetes (`k8s/config/missing-key`) loop in an isolated `SEV_HOME`.
 - Terminal demo GIF and `make demo` target for recording the `sev` workflow.
 - Issue template for community-reported grader escapes (`.github/ISSUE_TEMPLATE/shortcut_passed.yml`, labelled `scenario` and `escape:reported` for maintainer triage to `factory:escape`), GitHub Discussions contact link in `.github/ISSUE_TEMPLATE/config.yml`, and `escape-issues.json` snapshot in the `factory-retro` workflow.

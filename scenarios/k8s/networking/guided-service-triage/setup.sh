@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Sets up k8s/networking/guided-service-triage: deploys phoenix-reporter,
+# a phoenix-reporter Service with a mismatched tier selector (zero endpoints),
+# and caller phoenix-gateway. Waits for the unreachable symptom.
+# Runs on the host with kubectl only, written for bash 3.2.
+set -euo pipefail
+
+: "${KUBECONFIG:?KUBECONFIG must be set}"
+: "${SEV_SCENARIO_DIR:?SEV_SCENARIO_DIR must be set}"
+: "${SEV_NONCE:?SEV_NONCE must be set}"
+cd "$SEV_SCENARIO_DIR"
+
+NS=ledger
+DEADLINE=$(( $(date +%s) + 270 ))
+budget() {
+  local want=$1 left
+  left=$(( DEADLINE - $(date +%s) ))
+  if [ "$left" -lt 1 ]; then left=1; fi
+  if [ "$left" -lt "$want" ]; then echo "$left"; else echo "$want"; fi
+}
+k() { kubectl --request-timeout=60s "$@"; }
+mark() { echo "setup: +$SECONDS""s $*"; }
+die() {
+  echo "setup: $*" >&2
+  kubectl --request-timeout=10s -n "$NS" get all,endpoints >&2 || true
+  kubectl --request-timeout=10s -n "$NS" get events --sort-by=.lastTimestamp 2>/dev/null | tail -n 15 >&2 || true
+  exit 1
+}
+
+k apply -f manifests/00-namespace.yaml >/dev/null || die "could not create namespace"
+k apply -f manifests/10-phoenix-reporter.yaml >/dev/null || die "could not apply phoenix-reporter"
+k apply -f manifests/20-phoenix-reporter-svc.yaml >/dev/null || die "could not apply phoenix-reporter Service"
+k apply -f manifests/30-phoenix-gateway.yaml >/dev/null || die "could not apply phoenix-gateway"
+
+k -n "$NS" annotate deploy phoenix-reporter "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+  || die "could not tag phoenix-reporter"
+k -n "$NS" annotate svc phoenix-reporter "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+  || die "could not tag phoenix-reporter Service"
+k -n "$NS" annotate deploy phoenix-gateway "ledger.internal/instance=$SEV_NONCE" --overwrite >/dev/null \
+  || die "could not tag phoenix-gateway"
+
+kubectl -n "$NS" rollout status deploy/phoenix-reporter --timeout="$(budget 150)s" >/dev/null \
+  || die "phoenix-reporter did not roll out"
+kubectl -n "$NS" rollout status deploy/phoenix-gateway --timeout="$(budget 150)s" >/dev/null \
+  || die "phoenix-gateway did not roll out"
+
+# Wait for the symptom: zero endpoints and phoenix-gateway logging unreachable.
+while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+  ep_ips=$(k -n "$NS" get endpoints phoenix-reporter -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null || true)
+  if [ -z "$ep_ips" ] \
+    && k -n "$NS" logs deploy/phoenix-gateway --tail=5 2>/dev/null | grep 'phoenix-reporter unreachable' >/dev/null; then
+    mark "phoenix-reporter has zero endpoints and phoenix-gateway logs unreachable"
+    exit 0
+  fi
+  sleep 2
+done
+
+die "symptom never appeared (phoenix-gateway did not log unreachable)"

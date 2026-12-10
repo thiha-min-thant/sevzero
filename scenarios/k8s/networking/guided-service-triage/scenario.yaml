@@ -1,0 +1,49 @@
+spec_version: 1
+id: k8s/networking/guided-service-triage
+title: Guided service and endpoints triage
+description: |
+  In namespace `ledger`, `phoenix-gateway` polls
+  `http://phoenix-reporter.ledger.svc.cluster.local:8080/hostname` every few
+  seconds, but every request fails even though the `phoenix-reporter` pod is
+  Running and Ready.
+
+  Follow the three guided steps to inspect the `phoenix-reporter` Service
+  endpoints and pod labels, fix the Service selector in place without
+  modifying `phoenix-reporter` or `phoenix-gateway` Deployments, and verify
+  live traffic from `phoenix-gateway`. Run `sev check` after each step to
+  verify your progress and unlock the next instruction.
+track: k8s
+topic: networking
+level: beginner
+time_limit: 15m
+type: guided
+steps:
+  - title: Inspect endpoints and pod labels
+    prompt: |
+      Check `kubectl -n ledger get endpoints phoenix-reporter`, compare the
+      `phoenix-reporter` Service selector (`kubectl -n ledger get svc
+      phoenix-reporter -o yaml`) with the labels on the running
+      `phoenix-reporter` pod (`kubectl -n ledger get pods --show-labels`), and
+      record the pod's `tier` label value in a ConfigMap named `triage-notes`
+      (`kubectl -n ledger create configmap triage-notes --from-literal=tier=<value>`).
+  - title: Fix the Service selector
+    prompt: |
+      Update the existing `phoenix-reporter` Service in namespace `ledger` in
+      place (for example with `kubectl -n ledger patch svc phoenix-reporter` or
+      `kubectl -n ledger edit svc phoenix-reporter`) so its selector matches the
+      `phoenix-reporter` pod labels (`app` and `tier`). Do not edit the
+      `phoenix-reporter` Deployment or relabel its pod, and do not delete and
+      recreate the Service. Confirm `kubectl -n ledger get endpoints
+      phoenix-reporter` shows the pod IP.
+  - title: Verify live traffic from phoenix-gateway
+    prompt: |
+      Inspect `kubectl -n ledger logs deploy/phoenix-gateway --tail=10` and
+      confirm it logs `ok: phoenix-reporter answered`. Leave `phoenix-gateway`
+      and `phoenix-reporter` Deployments untouched.
+hints:
+  - 'Run `kubectl -n ledger get endpoints phoenix-reporter`, `kubectl -n ledger describe svc phoenix-reporter`, and `kubectl -n ledger get pods --show-labels` to see the mismatch on the `tier` label, then create `triage-notes` with `--from-literal=tier=backend`.'
+  - 'Patch the Service selector in place: `kubectl -n ledger patch svc phoenix-reporter --type=merge -p ''{"spec":{"selector":{"app":"phoenix-reporter","tier":"backend"}}}''`.'
+  - 'Verify endpoints with `kubectl -n ledger get endpoints phoenix-reporter` and check live responses with `kubectl -n ledger logs deploy/phoenix-gateway --tail=5`.'
+exams:
+  - cka/servicing-and-networking
+  - ckad/services-and-networking
