@@ -18,15 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fresh-install smoke test (`hack/smoke/fresh-install.sh`) that resolves the latest release tag (or `SEV_VERSION`), verifies its SHA-256 checksum, and runs the `sev init`, `sev doctor`, `sev list`, Linux (`runaway-logger`), and Kubernetes (`k8s/config/missing-key`) loop in an isolated `SEV_HOME`.
 - Terminal demo GIF and `make demo` target for recording the `sev` workflow.
 - Issue template for community-reported grader escapes (`.github/ISSUE_TEMPLATE/shortcut_passed.yml`, labelled `scenario` and `escape:reported` for maintainer triage to `factory:escape`), GitHub Discussions contact link in `.github/ISSUE_TEMPLATE/config.yml`, and `escape-issues.json` snapshot in the `factory-retro` workflow.
-- CI guard (`.github/scripts/check-homebrew-formula.sh`) that fails when `packaging/homebrew/sev.rb` contains all-zero placeholder checksums or lags behind the latest `v*` git tag.
+- Formal `## Coding standards` and `## Testing policy` sections in `CONTRIBUTING.md`, pinned `golangci-lint` v2.15.0 (`.golangci.yml`), `make coverage` (`>= 80.0%` statement coverage gate in CI), and Go unit test suites raising statement coverage to 88.3%.
 
 ### Changed
 
 - Added an independent-project disclaimer to `README.md` and `docs/exam-coverage.md` clarifying that `sevzero` is not affiliated with or endorsed by the CNCF or the Linux Foundation.
-
-### Fixed
-
-- Rendered `packaging/homebrew/sev.rb` with `v0.3.0` release checksums instead of placeholder zeroes.
+- Ported all 49 offline `check.sh` regression suites (`hack/offline-checks/`) and `hack/quiz/` from Python to parallel Go tests (`t.Parallel()`), making the repository pure Go and Bash.
+- Removed checked-in `packaging/homebrew/sev.rb` from the main repository (keeping `hack/render-homebrew-formula.sh` to render directly into a dedicated Homebrew tap).
 
 ## [0.3.0] - 2026-12-08
 
