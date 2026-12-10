@@ -31,6 +31,17 @@ func (a *app) completeExams(_ *cobra.Command, args []string, toComplete string) 
 	return matchExams(toComplete, false), cobra.ShellCompDirectiveNoFileComp
 }
 
+func (a *app) completeMockTargets(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	if len(args) > 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	out := matchExams(toComplete, false)
+	if strings.HasPrefix("interview", toComplete) {
+		out = append(out, "interview\tMixed Linux and Kubernetes timed interview drill")
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp
+}
+
 func (a *app) completeQuizExams(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	if len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp

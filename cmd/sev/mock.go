@@ -30,11 +30,11 @@ func newMockCmd(a *app) *cobra.Command {
 		warm      bool
 	)
 	cmd := &cobra.Command{
-		Use:               "mock [kcna|kcsa|cka|ckad|cks|ckne]",
-		Short:             "Sit a timed mock exam drawn in the proportions of the curriculum",
+		Use:               "mock [kcna|kcsa|cka|ckad|cks|ckne|interview]",
+		Short:             "Sit a timed mock exam or mixed interview drill",
 		GroupID:           groupExams,
-		ValidArgsFunction: a.completeExams,
-		Long: `mock rehearses the pace of an exam, not just its topics.
+		ValidArgsFunction: a.completeMockTargets,
+		Long: `mock rehearses the pace of an exam or timed interview drill, not just its topics.
 
 For a multiple-choice exam (kcna, kcsa) it asks a paper of questions drawn by
 domain weight, under one clock, and says nothing about any answer until the
@@ -43,9 +43,14 @@ answer with the reason and the page of the documentation that settles it.
 
 For a hands-on exam (cka, ckad, cks, ckne) it draws a playlist of scenarios by
 domain weight whose time limits fill nine tenths of the sitting (the rest is
-for clusters starting) and starts the clock. Pass --short to prefer shorter
-scenarios (<= 15m) so a sitting packs more exam-paced tasks while keeping
-domain-weight proportions. Pass --warm to reuse one shared single-node kind
+for clusters starting) and starts the clock.
+
+For a mixed interview drill (interview) it draws a balanced playlist of Linux
+and Kubernetes hands-on scenarios (fix and task, preferring incident-response
+scenarios across distinct failure domains) under a 60-minute default clock.
+
+Pass --short to prefer shorter scenarios (<= 15m) so a sitting packs more
+tasks while keeping balance. Pass --warm to reuse one shared single-node kind
 cluster across compatible Kubernetes scenarios (multi-node, custom-networking,
 control-plane and Linux scenarios still run isolated). Work through the
 playlist in any order with sev start, sev check and sev stop, or step through
@@ -55,18 +60,19 @@ before the clock ran out, in a session started during the sitting, with no
 hint taken. sev mock without an argument shows the clock and the state of each
 item; sev mock --end closes the sitting early and tears down any warm cluster.
 
-A sitting draws only from this repository's material, so it cannot contain
-what the repository does not cover (docs/exam-coverage.md lists that). Its
-score says how the sitting went. It is not a prediction of an exam result.`,
+A sitting or interview drill draws only from this repository's material, so it
+cannot contain what the repository does not cover (docs/exam-coverage.md lists
+exam coverage). Its score measures timed practice on this repository's material
+only and is not a prediction of an exam or interview result.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			now := a.now().UTC()
 			if len(args) == 0 {
 				if short {
-					return fmt.Errorf("--short starts a new hands-on sitting; pass an exam such as cka")
+					return fmt.Errorf("--short starts a new hands-on sitting; pass an exam such as cka or interview")
 				}
 				if warm {
-					return fmt.Errorf("--warm starts a new hands-on sitting; pass an exam such as cka")
+					return fmt.Errorf("--warm starts a new hands-on sitting; pass an exam such as cka or interview")
 				}
 				ctx, cancel := signalContext(cmd.Context())
 				defer cancel()
@@ -75,12 +81,27 @@ score says how the sitting went. It is not a prediction of an exam result.`,
 			if end {
 				return fmt.Errorf("--end closes the sitting on file; run it without an exam")
 			}
-			e, ok := exam.Lookup(args[0])
-			if !ok {
-				return fmt.Errorf("unknown exam %q (known: %s)", args[0], strings.Join(exam.IDs(), ", "))
-			}
 			if minutes < 0 || questions < 0 {
 				return fmt.Errorf("--minutes and --questions cannot be negative")
+			}
+			if strings.EqualFold(args[0], mock.InterviewID) {
+				if questions > 0 {
+					return fmt.Errorf("--questions applies to multiple-choice exams only (kcna, kcsa)")
+				}
+				if minutes == 0 {
+					minutes = mock.DefaultInterviewMinutes
+				}
+				if seed == 0 {
+					seed = now.UnixNano()
+				}
+				rng := rand.New(rand.NewSource(seed))
+				ctx, cancel := signalContext(cmd.Context())
+				defer cancel()
+				return a.mockInterviewStart(ctx, time.Duration(minutes)*time.Minute, seed, rng, now, mock.DrawOptions{Short: short}, warm)
+			}
+			e, ok := exam.Lookup(args[0])
+			if !ok {
+				return fmt.Errorf("unknown exam %q (known: %s, %s)", args[0], strings.Join(exam.IDs(), ", "), mock.InterviewID)
 			}
 			if minutes == 0 {
 				minutes = e.Minutes
@@ -162,7 +183,17 @@ func minutes(d time.Duration) string {
 	return fmt.Sprintf("%dh%dm", m/60, m%60)
 }
 
-const mockCaveat = "A sitting draws only from what this repository holds; the score says how this sitting went, not what the exam will."
+const (
+	mockCaveat      = "A sitting draws only from what this repository holds; the score says how this sitting went, not what the exam will."
+	interviewCaveat = "An interview drill draws only from this repository's material; the score measures timed practice on these scenarios only."
+)
+
+func sittingLabel(s *mock.Sitting) string {
+	if s.IsInterview() {
+		return "interview"
+	}
+	return strings.ToUpper(s.Exam)
+}
 
 func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand.Rand) error {
 	if err := a.requireQuizzesDir(); err != nil {
@@ -247,14 +278,14 @@ func (a *app) mockPaper(e *exam.Exam, count int, length time.Duration, rng *rand
 	return &exitError{code: exitCodeFail}
 }
 
-func (a *app) mockStart(ctx context.Context, e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time, opts mock.DrawOptions, warm bool) error {
+func (a *app) prepareNewSitting(ctx context.Context, now time.Time) ([]*scenario.Spec, error) {
 	current, err := mock.Load(a.opts.home)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if current != nil && current.Running(now) {
-		return fmt.Errorf("a %s sitting is running until %s; `sev mock` shows it, `sev mock --end` closes it",
-			strings.ToUpper(current.Exam), current.EndsAt().Local().Format("15:04"))
+		return nil, fmt.Errorf("a %s sitting is running until %s; `sev mock` shows it, `sev mock --end` closes it",
+			sittingLabel(current), current.EndsAt().Local().Format("15:04"))
 	}
 	if current != nil && current.HasWarmCluster() {
 		if err := a.teardownWarmCluster(ctx, current); err != nil {
@@ -262,11 +293,19 @@ func (a *app) mockStart(ctx context.Context, e *exam.Exam, length time.Duration,
 		}
 	}
 	if err := a.requireScenariosDir(); err != nil {
-		return err
+		return nil, err
 	}
 	specs, err := scenario.Discover(a.opts.scenariosDir)
 	if err != nil {
 		fmt.Fprintf(a.err, "warning: some scenarios failed to load:\n%v\n", err)
+	}
+	return specs, nil
+}
+
+func (a *app) mockStart(ctx context.Context, e *exam.Exam, length time.Duration, seed int64, rng *rand.Rand, now time.Time, opts mock.DrawOptions, warm bool) error {
+	specs, err := a.prepareNewSitting(ctx, now)
+	if err != nil {
+		return err
 	}
 	items, without := mock.DrawWithOptions(e, mock.Candidates(e, specs), length, rng, opts)
 	if len(items) == 0 {
@@ -289,17 +328,47 @@ func (a *app) mockStart(ctx context.Context, e *exam.Exam, length time.Duration,
 	return nil
 }
 
+func (a *app) mockInterviewStart(ctx context.Context, length time.Duration, seed int64, rng *rand.Rand, now time.Time, opts mock.DrawOptions, warm bool) error {
+	specs, err := a.prepareNewSitting(ctx, now)
+	if err != nil {
+		return err
+	}
+	items := mock.DrawInterview(mock.InterviewCandidates(specs), length, rng, opts)
+	if len(items) == 0 {
+		return fmt.Errorf("no Linux or Kubernetes hands-on scenario fits an interview drill of %s", length)
+	}
+	sitting := &mock.Sitting{
+		Exam: mock.InterviewID, Seed: seed, Started: now.Truncate(time.Second), Deadline: now.Add(length).Truncate(time.Second),
+		Items: items, Warm: warm,
+	}
+	if err := mock.Save(a.opts.home, sitting); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "Interview drill: %d scenarios, %d minutes. The clock is running.\n\n", len(items), int(length/time.Minute))
+	a.printSitting(nil, sitting, sitting.Grade(nil), now)
+	if warm {
+		fmt.Fprintln(a.out, "\nWarm cluster mode: compatible Kubernetes scenarios will share one kind cluster; multi-node, custom-networking, control-plane and Linux scenarios still run isolated.")
+	}
+	fmt.Fprintln(a.out, "\nAny order: `sev start <scenario>`, work, `sev check`, `sev stop` (or `sev mock next`). A hint voids its scenario.")
+	fmt.Fprintln(a.out, "`sev mock` shows the clock; `sev mock --end` closes the sitting early.")
+	return nil
+}
+
 func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell bool) error {
 	sitting, err := mock.Load(a.opts.home)
 	if err != nil {
 		return err
 	}
 	if sitting == nil {
-		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne) starts one, `sev mock kcna` asks a paper")
+		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne, interview) starts one, `sev mock kcna` asks a paper")
 	}
-	e, ok := exam.Lookup(sitting.Exam)
-	if !ok {
-		return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
+	var e *exam.Exam
+	if !sitting.IsInterview() {
+		var ok bool
+		e, ok = exam.Lookup(sitting.Exam)
+		if !ok {
+			return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
+		}
 	}
 	if !sitting.Running(now) {
 		return a.mockStatus(ctx, now, false)
@@ -312,10 +381,16 @@ func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell
 	result := sitting.Grade(records)
 	nextItem := result.NextUnpassed()
 	if nextItem == nil {
-		fmt.Fprintf(a.out, "All %d scenarios in the %s mock sitting have passed.\n\n", len(result.Outcomes), strings.ToUpper(e.ID))
-		a.printSitting(e, sitting, result, now)
-		fmt.Fprintln(a.out, passLine(e, result.Score))
-		fmt.Fprintln(a.out, mockCaveat)
+		if sitting.IsInterview() {
+			fmt.Fprintf(a.out, "All %d scenarios in the interview drill have passed.\n\n", len(result.Outcomes))
+			a.printSitting(nil, sitting, result, now)
+			fmt.Fprintln(a.out, interviewCaveat)
+		} else {
+			fmt.Fprintf(a.out, "All %d scenarios in the %s mock sitting have passed.\n\n", len(result.Outcomes), strings.ToUpper(e.ID))
+			a.printSitting(e, sitting, result, now)
+			fmt.Fprintln(a.out, passLine(e, result.Score))
+			fmt.Fprintln(a.out, mockCaveat)
+		}
 		return nil
 	}
 
@@ -345,8 +420,13 @@ func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell
 		}
 	}
 
-	fmt.Fprintf(a.out, "Next in %s mock sitting (%s left): %s (%s, %s)\n\n",
-		strings.ToUpper(e.ID), fmtDuration(sitting.Remaining(now)), nextItem.Scenario, nextItem.Domain, minutes(time.Duration(nextItem.Limit)))
+	if sitting.IsInterview() {
+		fmt.Fprintf(a.out, "Next in interview drill (%s left): %s (%s, %s)\n\n",
+			fmtDuration(sitting.Remaining(now)), nextItem.Scenario, nextItem.Domain, minutes(time.Duration(nextItem.Limit)))
+	} else {
+		fmt.Fprintf(a.out, "Next in %s mock sitting (%s left): %s (%s, %s)\n\n",
+			strings.ToUpper(e.ID), fmtDuration(sitting.Remaining(now)), nextItem.Scenario, nextItem.Domain, minutes(time.Duration(nextItem.Limit)))
+	}
 	return a.startScenario(ctx, nextItem.Scenario, true, noShell)
 }
 
@@ -410,10 +490,10 @@ func (a *app) creditMockStartup(scenarioID string, startBegin, readyAt time.Time
 			fmt.Fprintf(a.err, "warning: could not save mock sitting startup credit: %v\n", err)
 		}
 		fmt.Fprintf(a.out, "Mock sitting (%s): %s left (+%s cluster startup credited, %s total credited).\n",
-			strings.ToUpper(sitting.Exam), fmtDuration(sitting.Remaining(readyAt)), fmtDuration(elapsed), fmtDuration(time.Duration(sitting.StartupCredit)))
+			sittingLabel(sitting), fmtDuration(sitting.Remaining(readyAt)), fmtDuration(elapsed), fmtDuration(time.Duration(sitting.StartupCredit)))
 		return
 	}
-	fmt.Fprintf(a.out, "Mock sitting (%s): %s left.\n", strings.ToUpper(sitting.Exam), fmtDuration(sitting.Remaining(readyAt)))
+	fmt.Fprintf(a.out, "Mock sitting (%s): %s left.\n", sittingLabel(sitting), fmtDuration(sitting.Remaining(readyAt)))
 }
 
 func (a *app) mockStatus(ctx context.Context, now time.Time, end bool) error {
@@ -422,11 +502,15 @@ func (a *app) mockStatus(ctx context.Context, now time.Time, end bool) error {
 		return err
 	}
 	if sitting == nil {
-		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne) starts one, `sev mock kcna` asks a paper")
+		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne, interview) starts one, `sev mock kcna` asks a paper")
 	}
-	e, ok := exam.Lookup(sitting.Exam)
-	if !ok {
-		return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
+	var e *exam.Exam
+	if !sitting.IsInterview() {
+		var ok bool
+		e, ok = exam.Lookup(sitting.Exam)
+		if !ok {
+			return fmt.Errorf("the sitting on file is for an unknown exam %q", sitting.Exam)
+		}
 	}
 	if end {
 		if !sitting.Running(now) {
@@ -461,19 +545,30 @@ func (a *app) mockStatus(ctx context.Context, now time.Time, end bool) error {
 	if sitting.Running(now) {
 		return nil
 	}
-	fmt.Fprintln(a.out, passLine(e, result.Score))
-	fmt.Fprintln(a.out, mockCaveat)
+	var runID, scenarioID string
+	var passed bool
+	if sitting.IsInterview() {
+		fmt.Fprintln(a.out, interviewCaveat)
+		runID = fmt.Sprintf("mock-%s-%d", mock.InterviewID, sitting.Started.Unix())
+		scenarioID = "mock/" + mock.InterviewID
+		passed = len(result.Outcomes) > 0 && result.Passed() == len(result.Outcomes)
+	} else {
+		fmt.Fprintln(a.out, passLine(e, result.Score))
+		fmt.Fprintln(a.out, mockCaveat)
+		runID = fmt.Sprintf("mock-%s-%d", e.ID, sitting.Started.Unix())
+		scenarioID = "mock/" + e.ID
+		passed = e.PassMark > 0 && result.Score >= float64(e.PassMark)
+	}
 	// Record the result once: when the sitting is closed by hand, or the
 	// first time it is looked at after its deadline.
-	runID := fmt.Sprintf("mock-%s-%d", e.ID, sitting.Started.Unix())
 	for _, r := range records {
 		if r.Event == "mock" && r.SessionID == runID {
 			return nil
 		}
 	}
 	return a.store().Record(session.Record{
-		Event: "mock", SessionID: runID, ScenarioID: "mock/" + e.ID,
-		Passed:  boolPtr(e.PassMark > 0 && result.Score >= float64(e.PassMark)),
+		Event: "mock", SessionID: runID, ScenarioID: scenarioID,
+		Passed:  boolPtr(passed),
 		Elapsed: session.Duration(sitting.End().Sub(sitting.Started)),
 		Detail:  fmt.Sprintf("%d/%d scenarios, %.0f%%", result.Passed(), len(result.Outcomes), result.Score),
 	})
@@ -488,7 +583,11 @@ func (a *app) printSitting(e *exam.Exam, s *mock.Sitting, result mock.Result, no
 	if s.StartupCredit > 0 {
 		clock += fmt.Sprintf(" (+%s cluster startup credited)", fmtDuration(time.Duration(s.StartupCredit)))
 	}
-	fmt.Fprintf(w, "%s mock sitting, started %s: %s.\n", strings.ToUpper(e.ID), s.Started.Local().Format("15:04"), clock)
+	if s.IsInterview() {
+		fmt.Fprintf(w, "Interview drill, started %s: %s.\n", s.Started.Local().Format("15:04"), clock)
+	} else {
+		fmt.Fprintf(w, "%s mock sitting, started %s: %s.\n", strings.ToUpper(e.ID), s.Started.Local().Format("15:04"), clock)
+	}
 	if s.Warm {
 		if s.HasWarmCluster() {
 			fmt.Fprintf(w, "Warm cluster: %s (active)\n", s.WarmCluster)
@@ -512,7 +611,7 @@ func (a *app) printSitting(e *exam.Exam, s *mock.Sitting, result mock.Result, no
 	}
 	tw.Flush()
 	fmt.Fprintf(w, "Score: %.0f%% of the sitting by time limit (%d of %d scenarios passed).\n", result.Score, result.Passed(), len(result.Outcomes))
-	if len(s.Without) > 0 {
+	if e != nil && len(s.Without) > 0 {
 		missing := 0
 		sort.Strings(s.Without)
 		for _, slug := range s.Without {

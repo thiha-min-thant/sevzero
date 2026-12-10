@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Mixed Linux and Kubernetes timed interview drills (`sev mock interview [--minutes N] [--short] [--warm]`) with a 60-minute default clock, balanced track selection across distinct failure domains, and full `sev mock next`, `sev mock --end`, and `sev history` integration.
+- Post-mortem summary header in `sev review` showing session outcome (`PASSED`, `FAILED`, or `IN PROGRESS`), elapsed time vs limit, hints used, approximate command count, and top diagnostic/fix commands observed in the transcript (omitted when `--raw` is set).
 - Fresh-install smoke test (`hack/smoke/fresh-install.sh`) that resolves the latest release tag (or `SEV_VERSION`), verifies its SHA-256 checksum, and runs the `sev init`, `sev doctor`, `sev list`, Linux (`runaway-logger`), and Kubernetes (`k8s/config/missing-key`) loop in an isolated `SEV_HOME`.
 - Terminal demo GIF and `make demo` target for recording the `sev` workflow.
 - Issue template for community-reported grader escapes (`.github/ISSUE_TEMPLATE/shortcut_passed.yml`, labelled `scenario` and `escape:reported` for maintainer triage to `factory:escape`), GitHub Discussions contact link in `.github/ISSUE_TEMPLATE/config.yml`, and `escape-issues.json` snapshot in the `factory-retro` workflow.

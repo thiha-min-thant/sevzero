@@ -661,3 +661,118 @@ func TestStopAllTearsDownWarmCluster(t *testing.T) {
 		t.Fatalf("expected 'No active sessions.', got:\n%s", out.String())
 	}
 }
+
+func TestMockInterviewDrillLifecycleAndHistory(t *testing.T) {
+	a, rt, now, out, _ := newTestMockEnv(t)
+	// Add additional Linux scenarios so interview drills have a rich Linux + K8s mix.
+	writeTestScenario(t, a.opts.scenariosDir, "linux/process/runaway-proc", "15m", nil, false)
+	writeTestScenario(t, a.opts.scenariosDir, "linux/disk/full-var", "20m", nil, false)
+
+	// --questions is rejected on interview drills.
+	if err := runMockCmd(a, "interview", "--questions", "10"); err == nil || !strings.Contains(err.Error(), "--questions") {
+		t.Fatalf("expected --questions on interview to fail, got %v", err)
+	}
+
+	// Default 60m clock with --short and --warm.
+	out.Reset()
+	if err := runMockCmd(a, "interview", "--short", "--warm", "--seed", "5"); err != nil {
+		t.Fatalf("sev mock interview --short --warm: %v", err)
+	}
+	if !strings.Contains(out.String(), "Interview drill:") || !strings.Contains(out.String(), "60 minutes") {
+		t.Fatalf("unexpected interview start output:\n%s", out.String())
+	}
+	sitting, err := mock.Load(a.opts.home)
+	if err != nil || sitting == nil {
+		t.Fatalf("Load interview sitting: %v, %v", sitting, err)
+	}
+	if !sitting.IsInterview() || !sitting.Warm {
+		t.Fatalf("sitting = %+v, want interview + warm", sitting)
+	}
+	if gotLen := sitting.Deadline.Sub(sitting.Started); gotLen != 60*time.Minute {
+		t.Fatalf("default interview clock = %s, want 60m", gotLen)
+	}
+	var hasLinux, hasK8s bool
+	for _, it := range sitting.Items {
+		if time.Duration(it.Limit) > mock.ShortLimit {
+			t.Errorf("--short interview drew %s (%s > %s)", it.Scenario, time.Duration(it.Limit), mock.ShortLimit)
+		}
+		if strings.HasPrefix(it.Scenario, "linux/") {
+			hasLinux = true
+		} else if strings.HasPrefix(it.Scenario, "k8s/") {
+			hasK8s = true
+		}
+	}
+	if !hasLinux || !hasK8s {
+		t.Fatalf("expected balanced Linux + K8s playlist, got %+v", sitting.Items)
+	}
+
+	// Status shows the active interview drill.
+	out.Reset()
+	if err := runMockCmd(a); err != nil {
+		t.Fatalf("sev mock status: %v", err)
+	}
+	if !strings.Contains(out.String(), "Interview drill, started") {
+		t.Fatalf("unexpected status output:\n%s", out.String())
+	}
+
+	// Advance with `sev mock next --no-shell` and pass the first scenario.
+	out.Reset()
+	if err := runMockCmd(a, "next", "--no-shell"); err != nil {
+		t.Fatalf("sev mock next: %v", err)
+	}
+	if !strings.Contains(out.String(), "Next in interview drill") {
+		t.Fatalf("unexpected next output:\n%s", out.String())
+	}
+	if len(rt.started)+len(rt.warmStarted) == 0 {
+		t.Fatal("expected sev mock next to start a scenario")
+	}
+	active, _ := a.store().Active()
+	if len(active) != 1 {
+		t.Fatalf("expected 1 active session, got %d", len(active))
+	}
+	*now = now.Add(5 * time.Minute)
+	if err := a.store().Record(session.Record{
+		At: *now, Event: "check", SessionID: active[0].ID, ScenarioID: active[0].ScenarioID,
+		Passed: boolPtr(true), Elapsed: session.Duration(5 * time.Minute), WithinLimit: boolPtr(true),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Close early with `sev mock --end`: prints interview caveat, no exam pass mark, records mock/interview.
+	out.Reset()
+	if err := runMockCmd(a, "--end"); err != nil {
+		t.Fatalf("sev mock --end: %v", err)
+	}
+	endOut := out.String()
+	if !strings.Contains(endOut, interviewCaveat) {
+		t.Fatalf("expected interview caveat in --end output:\n%s", endOut)
+	}
+	if strings.Contains(endOut, "Linux Foundation") {
+		t.Fatalf("interview drill should not print exam pass mark line:\n%s", endOut)
+	}
+
+	// Verify `sev history` renders the recorded mock/interview drill cleanly.
+	out.Reset()
+	histCmd := newHistoryCmd(a)
+	histCmd.SilenceUsage = true
+	histCmd.SilenceErrors = true
+	if err := histCmd.Execute(); err != nil {
+		t.Fatalf("sev history after interview drill: %v", err)
+	}
+	if !strings.Contains(out.String(), "mock/interview") {
+		t.Fatalf("expected mock/interview in sev history output:\n%s", out.String())
+	}
+
+	// Custom --minutes override works after the previous drill ended.
+	out.Reset()
+	if err := runMockCmd(a, "interview", "--minutes", "45", "--seed", "9"); err != nil {
+		t.Fatalf("sev mock interview --minutes 45: %v", err)
+	}
+	sitting2, err := mock.Load(a.opts.home)
+	if err != nil || sitting2 == nil {
+		t.Fatalf("Load second interview sitting: %v, %v", sitting2, err)
+	}
+	if gotLen := sitting2.Deadline.Sub(sitting2.Started); gotLen != 45*time.Minute {
+		t.Fatalf("custom interview clock = %s, want 45m", gotLen)
+	}
+}
