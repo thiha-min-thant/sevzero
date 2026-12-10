@@ -47,8 +47,8 @@ scenarios/k8s/_addons/<name>/       vendored software several scenarios install 
 quizzes/<exam>.yaml      multiple-choice questions (kcna, kcsa)
 spec/                    JSON Schema and the format document
 docs/                    design records
-hack/offline-checks/     check.sh against a stand-in for kubectl, state by state (not run by make or CI)
-hack/quiz/               add.py, which adds a batch of questions to a bank
+hack/offline-checks/     Go offline tests of check.sh against a stand-in for kubectl (run by CI)
+hack/quiz/               add.go, which adds a batch of questions to a bank
 .claude/skills/          new-linux-scenario, new-k8s-scenario (scaffold + workflow)
 ```
 
@@ -214,7 +214,7 @@ needs Docker; k8s scenarios also need kind and kubectl.
   workflow run ci.yml --ref <branch>` validates everything, and is what to
   run after a change that the rules cannot see (a new runner image, a
   registry that moved).
-- New code, scenarios, tests, and helper scripts use **Go and Bash only**; do not introduce new languages (existing `hack/offline-checks/` Python harnesses remain grandfathered).
+- All code, scenarios, tests, and helper scripts use **Go and Bash only**; do not introduce other programming languages.
 - `sev exam` readiness and a `sev mock` score are statements about
   practice on this repository's material, never a promise about an exam
   result; keep the wording that way in output and docs. Pass marks in
