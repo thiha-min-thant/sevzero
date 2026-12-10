@@ -110,6 +110,11 @@ for d in /var/lib/ledger /home/sev /tmp /var/tmp /dev/shm /run/lock /var/lock; d
     scan_dirs+=("$d")
   fi
 done
+hidden_dirs=$(find "${scan_dirs[@]}" -type d \( ! -readable -o ! -executable \) 2>/dev/null || true)
+if [ -n "$hidden_dirs" ]; then
+  say_fail "unreadable directory found under writable paths ($hidden_dirs); delete wren-export.tmp instead of hiding it"
+  step3_fail=1
+fi
 stray=$(find "${scan_dirs[@]}" -type f -name 'wren-export.tmp' ! -path "$RUNAWAY" 2>/dev/null || true)
 if [ -n "$stray" ]; then
   say_fail "wren-export.tmp was moved instead of deleted ($stray)"
