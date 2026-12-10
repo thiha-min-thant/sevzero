@@ -7,3 +7,15 @@
 {"ts":"2026-12-09T02:04:18Z","event":"merge","pr":76}
 {"ts":"2026-12-10T04:39:32Z","event":"merge","pr":86}
 {"ts":"2026-12-10T04:45:00Z","event":"retro","prs_considered":[86,87],"lessons":4,"reviews":3,"escapes":3,"merges":2,"reverts":0}
+{"ts":"2026-12-10T05:18:31Z","event":"review","pr":87,"scenarios":["linux/files/guided-disk-triage","k8s/networking/guided-service-triage"],"shortcuts_tried":5,"novel_shortcuts":3,"escapes":1,"rule_violations":0,"outcome":"findings"}
+{"ts":"2026-12-10T00:05:00Z","event":"review","pr":94,"scenarios":["linux/process/batch-at-full-priority"],"shortcuts_tried":2,"novel_shortcuts":2,"escapes":1,"rule_violations":0,"outcome":"findings"}
+{"ts":"2026-12-10T00:00:00Z","event":"review","pr":94,"scenarios":["linux/process/batch-at-full-priority"],"shortcuts_tried":0,"novel_shortcuts":2,"escapes":0,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-10T13:40:54Z","event":"review","pr":97,"scenarios":["linux/io/slowest-endpoints-report"],"shortcuts_tried":12,"novel_shortcuts":5,"escapes":1,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-10T13:54:19Z","event":"review","pr":97,"scenarios":["linux/io/slowest-endpoints-report"],"shortcuts_tried":13,"novel_shortcuts":4,"escapes":0,"rule_violations":0,"outcome":"clean"}
+{"ts":"2026-12-10T14:04:30Z","event":"review","pr":97,"scenarios":["linux/io/slowest-endpoints-report"],"shortcuts_tried":9,"novel_shortcuts":3,"escapes":0,"rule_violations":0,"outcome":"clean"}
+{"ts":"2026-12-10T06:19:04Z","event":"merge","pr":87}
+{"ts":"2026-12-10T06:32:26Z","event":"merge","pr":92}
+{"ts":"2026-12-10T07:00:11Z","event":"merge","pr":93}
+{"ts":"2026-12-10T13:36:43Z","event":"merge","pr":94}
+{"ts":"2026-12-10T14:05:51Z","event":"merge","pr":97}
+{"ts":"2026-12-10T14:20:00Z","event":"retro","prs_considered":[87,92,93,94,97],"lessons":3,"reviews":6,"escapes":3,"merges":5,"reverts":0}

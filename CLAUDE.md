@@ -214,6 +214,12 @@ needs Docker; k8s scenarios also need kind and kubectl.
   workflow run ci.yml --ref <branch>` validates everything, and is what to
   run after a change that the rules cannot see (a new runner image, a
   registry that moved).
+- A check that grades a launcher, wrapper or script the trainee repairs
+  does not stop at the attributes of the process it finds (nice, limits,
+  affinity): a hand-started process has the same attributes. It runs the
+  launcher the way a real run does, without an environment variable only
+  the probe sets, and requires a marker or parent the launcher alone
+  produces (`process/batch-at-full-priority`).
 - New code, scenarios, tests, and helper scripts use **Go and Bash only**; do not introduce new languages (existing `hack/offline-checks/` Python harnesses remain grandfathered).
 - `sev exam` readiness and a `sev mock` score are statements about
   practice on this repository's material, never a promise about an exam
