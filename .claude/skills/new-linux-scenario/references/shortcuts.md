@@ -29,6 +29,20 @@ Injection level
   same listen/upstream, the config file from scratch).
 - Restart the tool's server so its state is lost (other proxies, logs).
 
+Files and collateral
+- Do the whole fix and also delete or edit a file the brief said to leave
+  intact (a previous release's `routing.table`): the check must compare
+  every protected file against the setup's hash or inode, not only the
+  files it builds on (`files/build-config-links`, PR 86).
+- Make the archive members differ only in spelling (`./api/access.log`
+  for `api/access.log`): decide in the check whether this is a fix, and
+  normalise the member names before comparing so the answer is the same
+  every time (`files/build-log-archive`, PR 86).
+- Move a runaway file out of the scanned directories (`mv` to
+  `/dev/shm`, another mount) instead of deleting it: the check must look
+  for the consumer and the space, not for the one path the brief names
+  (`files/guided-disk-triage`, PR 87).
+
 Capture the flag
 - Submit a flag from another session, a guess, or `sev{}`.
 - `grep -r 'sev{' /` and `strings` over every file: the flag must not be

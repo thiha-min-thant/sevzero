@@ -97,3 +97,12 @@ deleted file is a FAIL with a sentence that says why the review needs it.
 A poll that exits on the first good sample passes an intermittent fault
 by luck. Record the state, wait a fixed window (10 to 15 s), and judge
 what happened during it; end the window early only on a failure.
+
+## Protect every file the brief says to leave, not only the one built
+
+A check that verifies the new artefact and the service state but not the
+neighbouring files passes a fix that also deletes one of them. Record a
+hash (or inode and mtime) of each protected file at setup and compare
+all of them in `check.sh` (PR 86, `files/build-config-links`). A runaway
+file the trainee may remove is graded by the consumer and the free
+space, never by one path (PR 87, `files/guided-disk-triage`).
