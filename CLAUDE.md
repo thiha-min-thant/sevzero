@@ -214,6 +214,7 @@ needs Docker; k8s scenarios also need kind and kubectl.
   workflow run ci.yml --ref <branch>` validates everything, and is what to
   run after a change that the rules cannot see (a new runner image, a
   registry that moved).
+- New code, scenarios, tests, and helper scripts use **Go and Bash only**; do not introduce new languages (existing `hack/offline-checks/` Python harnesses remain grandfathered).
 - `sev exam` readiness and a `sev mock` score are statements about
   practice on this repository's material, never a promise about an exam
   result; keep the wording that way in output and docs. Pass marks in

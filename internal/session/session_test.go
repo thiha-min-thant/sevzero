@@ -220,3 +220,165 @@ func TestScriptCommand(t *testing.T) {
 		t.Error("empty argv should be unsupported")
 	}
 }
+
+func TestSessionHelpersAndDurationErrors(t *testing.T) {
+	s := &Session{ScenarioID: "plain-scenario", Dir: "/tmp/s1"}
+	if got := s.Name(); got != "plain-scenario" {
+		t.Errorf("Name() = %q, want plain-scenario", got)
+	}
+	if got := s.TranscriptPath(); got != filepath.Join("/tmp/s1", "transcript.log") {
+		t.Errorf("TranscriptPath() = %q", got)
+	}
+
+	var v struct{ D Duration }
+	if err := json.Unmarshal([]byte(`{"D":123}`), &v); err == nil {
+		t.Error("Unmarshal accepted non-string duration")
+	}
+}
+
+func TestStoreEdgeCases(t *testing.T) {
+	t.Run("List and Records on empty store", func(t *testing.T) {
+		st := NewStore(t.TempDir())
+		list, err := st.List()
+		if err != nil || len(list) != 0 {
+			t.Errorf("List() = %v, %v; want empty, nil", list, err)
+		}
+		recs, err := st.Records()
+		if err != nil || len(recs) != 0 {
+			t.Errorf("Records() = %v, %v; want empty, nil", recs, err)
+		}
+	})
+
+	t.Run("Save without Dir set and Load errors", func(t *testing.T) {
+		st := NewStore(t.TempDir())
+		s := &Session{
+			ID:         "manual-0001",
+			ScenarioID: "linux/net/dns",
+			Track:      "linux",
+			StartedAt:  time.Now().UTC().Truncate(time.Second),
+			State:      StateActive,
+		}
+		if err := st.Save(s); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+		if s.Dir == "" {
+			t.Fatal("Save() did not populate s.Dir")
+		}
+
+		// Corrupt JSON in session.json.
+		corruptDir := filepath.Join(st.sessionsDir(), "corrupt-0001")
+		if err := os.MkdirAll(corruptDir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(corruptDir, "session.json"), []byte("{bad"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.Load("corrupt-0001"); err == nil || !strings.Contains(err.Error(), "corrupt-0001") {
+			t.Errorf("Load(corrupt) = %v, want parse error", err)
+		}
+
+		// session.json is a directory (non-ErrNotExist read error).
+		dirSession := filepath.Join(st.sessionsDir(), "dir-0001", "session.json")
+		if err := os.MkdirAll(dirSession, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.Load("dir-0001"); err == nil || strings.Contains(err.Error(), "not found") {
+			t.Errorf("Load(dir) = %v, want non-not-found error", err)
+		}
+
+		// Save fails when session.json is an existing directory (rename error).
+		if err := st.Save(&Session{ID: "dir-0001"}); err == nil {
+			t.Error("Save() succeeded when session.json is a directory")
+		}
+
+		// Stray file and corrupt/foreign dirs are ignored by List().
+		if err := os.WriteFile(filepath.Join(st.sessionsDir(), "stray.txt"), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		all, err := st.List()
+		if err != nil {
+			t.Fatalf("List() error = %v", err)
+		}
+		if len(all) != 1 || all[0].ID != "manual-0001" {
+			t.Errorf("List() = %v, want only manual-0001", all)
+		}
+	})
+
+	t.Run("Create, Save, List, Active, Resolve errors on blocked paths", func(t *testing.T) {
+		rootFile := filepath.Join(t.TempDir(), "not-a-dir")
+		if err := os.WriteFile(rootFile, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		st := NewStore(rootFile)
+		if _, err := st.Create("plain", "linux", time.Minute); err == nil {
+			t.Error("Create() succeeded when root is a file")
+		}
+		if err := st.Save(&Session{ID: "x"}); err == nil {
+			t.Error("Save() succeeded when root is a file")
+		}
+		if _, err := st.List(); err == nil {
+			t.Error("List() succeeded when sessions path is under a file")
+		}
+		if _, err := st.Active(); err == nil {
+			t.Error("Active() succeeded when List() fails")
+		}
+		if _, err := st.Resolve("", ""); err == nil {
+			t.Error("Resolve() succeeded when Active() fails")
+		}
+		if _, err := st.Resolve("missing-1234", ""); err == nil {
+			t.Error("Resolve(missing) succeeded")
+		}
+		if err := st.Record(Record{Event: "start"}); err == nil {
+			t.Error("Record() succeeded when root is a file")
+		}
+	})
+
+	t.Run("Records blank lines, corrupt JSON, and unreadable runs.jsonl", func(t *testing.T) {
+		st := NewStore(t.TempDir())
+		fixedAt := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+		if err := st.Record(Record{At: fixedAt, Event: "start", SessionID: "s1", ScenarioID: "linux/a/b"}); err != nil {
+			t.Fatal(err)
+		}
+		// Append a blank line between records and verify Records skips it.
+		f, err := os.OpenFile(st.runsPath(), os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.WriteString("\n")
+		_ = f.Close()
+		if err := st.Record(Record{At: fixedAt.Add(time.Second), Event: "stop", SessionID: "s1", ScenarioID: "linux/a/b"}); err != nil {
+			t.Fatal(err)
+		}
+		recs, err := st.Records()
+		if err != nil || len(recs) != 2 || !recs[0].At.Equal(fixedAt) {
+			t.Fatalf("Records() = %v, %v", recs, err)
+		}
+
+		// Corrupt JSON line.
+		if err := os.WriteFile(st.runsPath(), []byte("{not-json}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.Records(); err == nil || !strings.Contains(err.Error(), "runs.jsonl") {
+			t.Errorf("Records(corrupt) = %v, want runs.jsonl error", err)
+		}
+
+		// runs.jsonl is a directory: both Record and Records fail.
+		st2 := NewStore(t.TempDir())
+		if err := os.MkdirAll(st2.runsPath(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := st2.Record(Record{Event: "start"}); err == nil {
+			t.Error("Record() succeeded when runs.jsonl is a directory")
+		}
+		if _, err := st2.Records(); err == nil {
+			t.Error("Records() succeeded when runs.jsonl is a directory")
+		}
+	})
+
+	t.Run("OpenTranscript error on missing parent", func(t *testing.T) {
+		badPath := filepath.Join(t.TempDir(), "no-such-dir", "transcript.log")
+		if _, err := OpenTranscript(badPath); err == nil || !strings.Contains(err.Error(), "open transcript") {
+			t.Errorf("OpenTranscript(badPath) = %v", err)
+		}
+	})
+}

@@ -1,12 +1,64 @@
 package runtime
 
 import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
+
+type fakeRuntime struct {
+	execFn   func(ctx context.Context, sess *session.Session, script []byte, opts ExecOptions) (ExecResult, error)
+	lastOpts ExecOptions
+	lastBody []byte
+}
+
+func (f *fakeRuntime) Name() string { return "fake" }
+func (f *fakeRuntime) Start(context.Context, *scenario.Spec, *session.Session) error {
+	return nil
+}
+func (f *fakeRuntime) Exec(ctx context.Context, sess *session.Session, script []byte, opts ExecOptions) (ExecResult, error) {
+	f.lastBody = append([]byte(nil), script...)
+	f.lastOpts = opts
+	if f.execFn != nil {
+		return f.execFn(ctx, sess, script, opts)
+	}
+	return ExecResult{}, nil
+}
+func (f *fakeRuntime) Shell(context.Context, *session.Session, io.Writer) error { return nil }
+func (f *fakeRuntime) Check(context.Context, *scenario.Spec, *session.Session, CheckOptions) (CheckResult, error) {
+	return CheckResult{}, nil
+}
+func (f *fakeRuntime) Stop(context.Context, *session.Session) error { return nil }
+
+func TestExecResultOutput(t *testing.T) {
+	tests := []struct {
+		name   string
+		res    ExecResult
+		expect string
+	}{
+		{"empty", ExecResult{}, ""},
+		{"stdout only", ExecResult{Stdout: "  ok\n"}, "ok"},
+		{"stderr only", ExecResult{Stderr: "\nFAIL: bad\n"}, "FAIL: bad"},
+		{"both combined", ExecResult{Stdout: "out\n", Stderr: "err\n"}, "out\nerr"},
+		{"whitespace only", ExecResult{Stdout: " \t ", Stderr: "\n"}, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.res.Output(); got != tc.expect {
+				t.Errorf("Output() = %q, want %q", got, tc.expect)
+			}
+		})
+	}
+}
 
 func TestCheckEnv(t *testing.T) {
 	sess := &session.Session{ID: "s-1", Nonce: "abc"}
@@ -58,4 +110,194 @@ func TestCheckEnv(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunCheck(t *testing.T) {
+	dir := t.TempDir()
+	checkBody := "#!/usr/bin/env bash\necho ok\n"
+	if err := os.WriteFile(filepath.Join(dir, scenario.FileCheck), []byte(checkBody), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now()
+	activeSess := &session.Session{
+		ID:        "sess-1",
+		Nonce:     "nonce-1",
+		StartedAt: now.Add(-10 * time.Second),
+		TimeLimit: session.Duration(5 * time.Minute),
+	}
+	expiredSess := &session.Session{
+		ID:        "sess-2",
+		Nonce:     "nonce-2",
+		StartedAt: now.Add(-10 * time.Minute),
+		TimeLimit: session.Duration(5 * time.Minute),
+	}
+
+	tests := []struct {
+		name        string
+		spec        *scenario.Spec
+		sess        *session.Session
+		opts        CheckOptions
+		execRes     ExecResult
+		execErr     error
+		wantPassed  bool
+		wantExpired bool
+		wantOutput  string
+		wantErr     string
+	}{
+		{
+			name:    "missing check script",
+			spec:    &scenario.Spec{ID: "linux/t/missing", Type: scenario.TypeFix, Dir: t.TempDir()},
+			sess:    activeSess,
+			wantErr: "check.sh",
+		},
+		{
+			name:    "invalid check env",
+			spec:    &scenario.Spec{ID: "linux/t/fix", Type: scenario.TypeFix, Dir: dir},
+			sess:    activeSess,
+			opts:    CheckOptions{Flag: "sev{0123456789abcdef}"},
+			wantErr: "has no flag to submit",
+		},
+		{
+			name:    "exec returns error",
+			spec:    &scenario.Spec{ID: "linux/t/fix", Type: scenario.TypeFix, Dir: dir},
+			sess:    activeSess,
+			execErr: errors.New("boom"),
+			wantErr: "run check.sh: boom",
+		},
+		{
+			name:       "exit 0 passes",
+			spec:       &scenario.Spec{ID: "linux/t/fix", Type: scenario.TypeFix, Dir: dir},
+			sess:       activeSess,
+			execRes:    ExecResult{ExitCode: 0, Stdout: "  all good\n"},
+			wantPassed: true,
+			wantOutput: "all good",
+		},
+		{
+			name:        "exit 1 fails and reports expired",
+			spec:        &scenario.Spec{ID: "linux/t/fix", Type: scenario.TypeFix, Dir: dir},
+			sess:        expiredSess,
+			execRes:     ExecResult{ExitCode: 1, Stderr: "FAIL: still broken\n"},
+			wantPassed:  false,
+			wantExpired: true,
+			wantOutput:  "FAIL: still broken",
+		},
+		{
+			name:       "unexpected exit code errors",
+			spec:       &scenario.Spec{ID: "linux/t/fix", Type: scenario.TypeFix, Dir: dir},
+			sess:       activeSess,
+			execRes:    ExecResult{ExitCode: 2, Stderr: "syntax error"},
+			wantOutput: "syntax error",
+			wantErr:    "check.sh exited 2 instead of 0 (pass) or 1 (fail)",
+		},
+		{
+			name:       "ctf passes flag in env",
+			spec:       &scenario.Spec{ID: "linux/t/ctf", Type: scenario.TypeCTF, Dir: dir},
+			sess:       activeSess,
+			opts:       CheckOptions{Flag: "sev{0123456789abcdef}"},
+			execRes:    ExecResult{ExitCode: 0, Stdout: "captured"},
+			wantPassed: true,
+			wantOutput: "captured",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rt := &fakeRuntime{
+				execFn: func(context.Context, *session.Session, []byte, ExecOptions) (ExecResult, error) {
+					return tc.execRes, tc.execErr
+				},
+			}
+			got, err := RunCheck(context.Background(), rt, tc.spec, tc.sess, tc.opts)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want substring %q", err, tc.wantErr)
+				}
+				if tc.wantOutput != "" && got.Output != tc.wantOutput {
+					t.Errorf("Output = %q, want %q", got.Output, tc.wantOutput)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got.Passed != tc.wantPassed {
+				t.Errorf("Passed = %v, want %v", got.Passed, tc.wantPassed)
+			}
+			if got.Expired != tc.wantExpired {
+				t.Errorf("Expired = %v, want %v", got.Expired, tc.wantExpired)
+			}
+			if got.Output != tc.wantOutput {
+				t.Errorf("Output = %q, want %q", got.Output, tc.wantOutput)
+			}
+			if got.Elapsed <= 0 {
+				t.Errorf("Elapsed = %s, want > 0", got.Elapsed)
+			}
+			if string(rt.lastBody) != checkBody {
+				t.Errorf("script body = %q, want %q", string(rt.lastBody), checkBody)
+			}
+			if rt.lastOpts.Label != "check" || rt.lastOpts.Timeout != CheckTimeout {
+				t.Errorf("ExecOptions = %+v, want label=check timeout=%s", rt.lastOpts, CheckTimeout)
+			}
+			if tc.spec.Type == scenario.TypeCTF {
+				wantFlag := "SEV_FLAG=" + strings.TrimSpace(tc.opts.Flag)
+				if !slices.Contains(rt.lastOpts.Env, wantFlag) {
+					t.Errorf("Env %v lacks %s", rt.lastOpts.Env, wantFlag)
+				}
+			}
+		})
+	}
+}
+
+func TestRunScript(t *testing.T) {
+	dir := t.TempDir()
+	setupBody := "#!/usr/bin/env bash\necho setup\n"
+	if err := os.WriteFile(filepath.Join(dir, scenario.FileSetup), []byte(setupBody), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	spec := &scenario.Spec{ID: "linux/t/fix", Type: scenario.TypeFix, Dir: dir}
+	sess := &session.Session{ID: "s-1", Nonce: "n-1"}
+
+	t.Run("missing script", func(t *testing.T) {
+		rt := &fakeRuntime{}
+		if _, err := RunScript(context.Background(), rt, spec, sess, "missing.sh", "missing", time.Second); err == nil {
+			t.Fatal("expected error for missing script")
+		}
+	})
+
+	t.Run("exec error wrapped", func(t *testing.T) {
+		rt := &fakeRuntime{
+			execFn: func(context.Context, *session.Session, []byte, ExecOptions) (ExecResult, error) {
+				return ExecResult{}, errors.New("daemon down")
+			},
+		}
+		_, err := RunScript(context.Background(), rt, spec, sess, scenario.FileSetup, "setup", 5*time.Second)
+		if err == nil || !strings.Contains(err.Error(), "run setup.sh: daemon down") {
+			t.Fatalf("err = %v, want wrapped exec error", err)
+		}
+	})
+
+	t.Run("non-zero exit returned without error", func(t *testing.T) {
+		rt := &fakeRuntime{
+			execFn: func(context.Context, *session.Session, []byte, ExecOptions) (ExecResult, error) {
+				return ExecResult{ExitCode: 7, Stdout: "out", Stderr: "err"}, nil
+			},
+		}
+		res, err := RunScript(context.Background(), rt, spec, sess, scenario.FileSetup, "setup", 5*time.Second)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if res.ExitCode != 7 || res.Stdout != "out" || res.Stderr != "err" {
+			t.Errorf("res = %+v", res)
+		}
+		if string(rt.lastBody) != setupBody {
+			t.Errorf("script body = %q, want %q", string(rt.lastBody), setupBody)
+		}
+		if rt.lastOpts.Label != "setup" || rt.lastOpts.Timeout != 5*time.Second {
+			t.Errorf("ExecOptions = %+v", rt.lastOpts)
+		}
+		if !slices.Equal(rt.lastOpts.Env, BaseEnv(spec, sess)) {
+			t.Errorf("Env = %v, want %v", rt.lastOpts.Env, BaseEnv(spec, sess))
+		}
+	})
 }
