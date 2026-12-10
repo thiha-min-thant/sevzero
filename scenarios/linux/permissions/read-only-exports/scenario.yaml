@@ -1,0 +1,36 @@
+spec_version: 1
+id: linux/permissions/read-only-exports
+title: Give an auditor read-only access to nightly exports
+description: |
+  `phoenix-reporter` leaves its nightly exports in `/var/lib/ledger/exports/`,
+  owned by `sev` and closed to everyone else. Ledger's auditors work through
+  the `auditor` account and now have to read every export: the three that
+  are there today (`ledger-2026-12-07.csv` to `ledger-2026-12-09.csv`) and
+  every one `wren-soak` writes later, under umask `027`. Nobody else may
+  gain access, and the auditor must be able to read the exports but not
+  change or delete them.
+
+  Set up the permissions so that:
+
+  1. `auditor` can list and enter `/var/lib/ledger/exports` and read each
+     existing export, but cannot write to the directory or to any export.
+  2. Exports written from now on are readable by `auditor` the same way,
+     without anyone touching them afterwards.
+  3. `other` keeps no access to the directory or any export; the account
+     `intern` must still be locked out.
+  4. The original directory and its exports stay in place, unchanged and
+     owned by `sev`, and `sev` keeps full control.
+
+  Leave `phoenix-reporter` running.
+track: linux
+topic: permissions
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "`getfacl /var/lib/ledger/exports` shows who has what today; the mode bits alone cannot name one extra account."
+  - "`setfacl -m u:auditor:r-x <dir>` names an account; add `-R` to reach the files already there, and `-d` to set the default ACL that new files in a directory inherit."
+  - "Run `setfacl -R -m u:auditor:rX /var/lib/ledger/exports` for what exists and `setfacl -d -m u:auditor:rX /var/lib/ledger/exports` for what comes later, then confirm both with `getfacl`."
+privileges: []
+exams:
+  - lfcs/users-and-groups

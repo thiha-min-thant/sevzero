@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# wren-soak <exports-dir> <name>: writes one export the way the nightly
+# job does, under the job's umask (027).
+set -eu
+umask 027
+printf 'id,account,amount\n1,%s,100.00\n2,%s,250.50\n' "$2" "$2" > "$1/$2"
