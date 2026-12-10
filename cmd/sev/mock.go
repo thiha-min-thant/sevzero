@@ -30,7 +30,7 @@ func newMockCmd(a *app) *cobra.Command {
 		warm      bool
 	)
 	cmd := &cobra.Command{
-		Use:               "mock [kcna|kcsa|cka|ckad|cks|ckne|interview]",
+		Use:               "mock [kcna|kcsa|cka|ckad|cks|ckne|lfcs|interview]",
 		Short:             "Sit a timed mock exam or mixed interview drill",
 		GroupID:           groupExams,
 		ValidArgsFunction: a.completeMockTargets,
@@ -41,7 +41,7 @@ domain weight, under one clock, and says nothing about any answer until the
 paper is handed in. Then it prints the score, the domains, and every wrong
 answer with the reason and the page of the documentation that settles it.
 
-For a hands-on exam (cka, ckad, cks, ckne) it draws a playlist of scenarios by
+For a hands-on exam (cka, ckad, cks, ckne, lfcs) it draws a playlist of scenarios by
 domain weight whose time limits fill nine tenths of the sitting (the rest is
 for clusters starting) and starts the clock.
 
@@ -112,10 +112,10 @@ only and is not a prediction of an exam or interview result.`,
 			rng := rand.New(rand.NewSource(seed))
 			if e.Format == exam.FormatMultipleChoice {
 				if short {
-					return fmt.Errorf("--short applies to hands-on exams only (cka, ckad, cks, ckne)")
+					return fmt.Errorf("--short applies to hands-on exams only (cka, ckad, cks, ckne, lfcs)")
 				}
 				if warm {
-					return fmt.Errorf("--warm applies to hands-on exams only (cka, ckad, cks, ckne)")
+					return fmt.Errorf("--warm applies to hands-on exams only (cka, ckad, cks, ckne, lfcs)")
 				}
 				return a.mockPaper(e, questions, time.Duration(minutes)*time.Minute, rng)
 			}
@@ -360,7 +360,7 @@ func (a *app) mockNext(ctx context.Context, now time.Time, stopPrevious, noShell
 		return err
 	}
 	if sitting == nil {
-		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne, interview) starts one, `sev mock kcna` asks a paper")
+		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne, lfcs, interview) starts one, `sev mock kcna` asks a paper")
 	}
 	var e *exam.Exam
 	if !sitting.IsInterview() {
@@ -502,7 +502,7 @@ func (a *app) mockStatus(ctx context.Context, now time.Time, end bool) error {
 		return err
 	}
 	if sitting == nil {
-		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne, interview) starts one, `sev mock kcna` asks a paper")
+		return fmt.Errorf("there is no sitting on file; `sev mock cka` (or ckad, cks, ckne, lfcs, interview) starts one, `sev mock kcna` asks a paper")
 	}
 	var e *exam.Exam
 	if !sitting.IsInterview() {

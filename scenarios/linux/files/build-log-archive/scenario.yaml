@@ -1,0 +1,34 @@
+spec_version: 1
+id: linux/files/build-log-archive
+title: Build a filtered log archive with safe permissions
+description: |
+  The compliance team requested an incident bundle from the Phoenix service
+  logs under `/var/log/phoenix/`. That directory contains live `.log` files
+  in service subdirectories alongside temporary `.tmp` scratch files, an
+  older `.log.gz` archive, and a symbolic link pointing outside the log tree.
+
+  Build the incident bundle under `/var/lib/ledger/bundles/`:
+
+  1. Create a gzip-compressed tar archive at
+     `/var/lib/ledger/bundles/phoenix-logs.tar.gz` with mode `0640` containing
+     only the regular `.log` files under `/var/log/phoenix/`, stored with
+     relative paths under `/var/log/phoenix` (for example `api/access.log`).
+     Do not follow or include symlinks, `.tmp` files, or `.gz` files.
+  2. Extract every line containing `ERROR` from those regular `.log` files
+     into `/var/lib/ledger/bundles/errors.txt` with mode `0640`, sorted in
+     byte order (`LC_ALL=C sort`), with no filename prefixes.
+  3. Leave all files and symlinks under `/var/log/phoenix/`,
+     `/etc/ledger/audit.key`, and running platform processes untouched.
+track: linux
+topic: files
+level: beginner
+time_limit: 15m
+type: task
+hints:
+  - "Inspect `/var/log/phoenix/` with `find /var/log/phoenix -ls` to see which entries are regular `.log` files versus symlinks, `.tmp`, or `.gz` files."
+  - "Use `find` with `-type f -name '*.log'` from `/var/log/phoenix` (using `-printf '%P\\n'` or relative paths) piped into `tar -czf /var/lib/ledger/bundles/phoenix-logs.tar.gz -C /var/log/phoenix -T -`, and set mode `0640` with `chmod`."
+  - "For `errors.txt`, run `find /var/log/phoenix -type f -name '*.log' -exec grep -h 'ERROR' {} + | LC_ALL=C sort > /var/lib/ledger/bundles/errors.txt` and `chmod 0640 /var/lib/ledger/bundles/errors.txt`."
+privileges: []
+exams:
+  - lfcs/essential-commands
+  - lfcs/users-and-groups

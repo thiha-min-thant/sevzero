@@ -266,7 +266,7 @@ func TestShellCompletions(t *testing.T) {
 
 	t.Run("exam completion", func(t *testing.T) {
 		got := runComplete("exam", "")
-		for _, id := range []string{"kcna", "kcsa", "cka", "ckad", "cks", "ckne"} {
+		for _, id := range []string{"kcna", "kcsa", "cka", "ckad", "cks", "ckne", "lfcs"} {
 			if !strings.Contains(got, id+"\t") {
 				t.Errorf("exam completion missing %s: %q", id, got)
 			}

@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestSixExamsWithWeightsThatSumTo100(t *testing.T) {
-	want := []string{"kcna", "kcsa", "cka", "ckad", "cks", "ckne"}
+func TestExamsWithWeightsThatSumTo100(t *testing.T) {
+	want := []string{"kcna", "kcsa", "cka", "ckad", "cks", "ckne", "lfcs"}
 	if got := strings.Join(IDs(), " "); got != strings.Join(want, " ") {
 		t.Fatalf("exams = %s, want %s", got, strings.Join(want, " "))
 	}
@@ -78,10 +78,18 @@ func TestSplitRef(t *testing.T) {
 	if e.ID != "ckne" || d.Weight != 25 {
 		t.Fatalf("got %s %d", e.ID, d.Weight)
 	}
+	e, d, err = SplitRef("lfcs/operations-deployment")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.ID != "lfcs" || d.Weight != 25 {
+		t.Fatalf("got %s %d", e.ID, d.Weight)
+	}
 	for ref, want := range map[string]string{
 		"CKNE/observability": "must look like",
-		"lfcs/storage":       "unknown exam",
+		"rhcsa/storage":      "unknown exam",
 		"cka/observability":  "has no domain",
+		"lfcs/observability": "has no domain",
 		"cka":                "must look like",
 	} {
 		if _, _, err := SplitRef(ref); err == nil || !strings.Contains(err.Error(), want) {

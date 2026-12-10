@@ -74,7 +74,7 @@ func newListCmd(a *app) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print scenarios as JSON")
-	cmd.Flags().StringVar(&examID, "exam", "", "only scenarios tagged as practice for this exam (kcna, kcsa, cka, ckad, cks, ckne)")
+	cmd.Flags().StringVar(&examID, "exam", "", "only scenarios tagged as practice for this exam (kcna, kcsa, cka, ckad, cks, ckne, lfcs)")
 	_ = cmd.RegisterFlagCompletionFunc("exam", a.completeExamFlag)
 	return cmd
 }

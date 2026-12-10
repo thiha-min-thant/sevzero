@@ -16,14 +16,15 @@ import (
 
 func newExamCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:               "exam [kcna|kcsa|cka|ckad|cks|ckne]",
-		Short:             "Show the practice material and your scorecard for a Kubestronaut exam",
+		Use:               "exam [kcna|kcsa|cka|ckad|cks|ckne|lfcs]",
+		Short:             "Show the practice material and your scorecard for a Kubestronaut or LFCS exam",
 		GroupID:           groupExams,
 		ValidArgsFunction: a.completeExams,
-		Long: `exam without an argument lists the six Kubestronaut exams with how much of
-each curriculum this repository can rehearse. With an exam it prints the
-scorecard: every curriculum domain with its weight, the scenarios and
-questions filed under it, and whether you have done each one cleanly.
+		Long: `exam without an argument lists the six CNCF Kubestronaut exams and the
+Linux Foundation LFCS exam with how much of each curriculum this repository
+can rehearse. With an exam it prints the scorecard: every curriculum domain
+with its weight, the scenarios and questions filed under it, and whether you
+have done each one cleanly.
 
 A scenario is clean once a check passed inside the time limit in a session
 where no hint was taken. A question is clean while your latest answer to it

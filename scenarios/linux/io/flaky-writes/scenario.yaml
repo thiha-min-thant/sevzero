@@ -28,3 +28,5 @@ hints:
   - "tr '\\0' '\\n' </proc/<pid>/environ and grep fiu /proc/<pid>/maps: LD_PRELOAD and FIU_ENABLE name a preloaded library and the rule it applies to write(). That is libfiu, loaded by fiu-run; its control pipes sit in /tmp/fiu-ctrl-<pid>.* while that pid is alive (they are left behind when it is killed)."
   - "fiu-ctrl can switch the rule off in the running process, but the library stays loaded and every helper the exporter spawns re-arms the rule from its environment. Stop the exporter the drill started and start a fresh one with /usr/local/lib/ledger/start-export."
 privileges: []
+exams:
+  - lfcs/operations-deployment

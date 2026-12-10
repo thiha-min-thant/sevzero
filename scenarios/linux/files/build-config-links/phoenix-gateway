@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Simulated phoenix-gateway daemon: loads config from /etc/ledger/current
+# on startup and reloads on SIGHUP without restarting.
+set -uo pipefail
+
+CURRENT=/etc/ledger/current
+STATUS=/var/lib/ledger/status/gateway.status
+
+release="unknown"
+routing_sha="missing"
+reloads=0
+reload_requested=0
+
+load_config() {
+  local conf="$CURRENT/gateway.conf"
+  local rt="$CURRENT/routing.table"
+  if [ -r "$conf" ]; then
+    release=$(sed -n 's/^RELEASE=//p' "$conf" | head -n 1)
+    [ -n "$release" ] || release="unknown"
+  else
+    release="missing"
+  fi
+  if [ -r "$rt" ]; then
+    routing_sha=$(sha256sum "$rt" 2>/dev/null | awk '{print $1}')
+    [ -n "$routing_sha" ] || routing_sha="missing"
+  else
+    routing_sha="missing"
+  fi
+}
+
+write_status() {
+  local tmp="${STATUS}.tmp.$$"
+  cat > "$tmp" <<EOF
+pid=$$
+release=${release}
+routing_sha=${routing_sha}
+reloads=${reloads}
+ts=$(date +%s)
+EOF
+  mv -f "$tmp" "$STATUS"
+}
+
+on_hup() {
+  reload_requested=1
+}
+
+trap on_hup HUP
+trap 'exit 0' TERM INT
+
+load_config
+write_status
+
+while true; do
+  if [ "$reload_requested" -eq 1 ]; then
+    reload_requested=0
+    reloads=$((reloads + 1))
+    load_config
+  fi
+  write_status
+  sleep 1 &
+  wait $! 2>/dev/null || true
+done

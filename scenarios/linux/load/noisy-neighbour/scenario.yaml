@@ -30,3 +30,6 @@ hints:
   - "stress-ng renames its workers (stress-ng-cpu, stress-ng-vm) and keeps them under one stress-ng parent. ps -ef --forest shows that parent, and what sits above it ready to start it again."
   - "Stop whatever restarts the load before the load itself, leave phoenix-api alone, then watch ratio= in /var/lib/ledger/status/api.status fall over the next few samples."
 privileges: []
+exams:
+  - lfcs/operations-deployment
+  - lfcs/essential-commands
