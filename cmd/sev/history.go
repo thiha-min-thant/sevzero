@@ -69,7 +69,7 @@ machine-readable output.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&examID, "exam", "", "filter to one exam (kcna, kcsa, cka, ckad, cks, ckne)")
+	cmd.Flags().StringVar(&examID, "exam", "", "filter to one exam (kcna, kcsa, cka, ckad, cks, ckne, lfcs)")
 	_ = cmd.RegisterFlagCompletionFunc("exam", a.completeExamFlag)
 	cmd.Flags().BoolVar(&failedOnly, "failed", false, "only show failed runs")
 	cmd.Flags().IntVar(&limit, "limit", defaultHistoryLimit, "maximum number of recent runs to show (0 for all)")

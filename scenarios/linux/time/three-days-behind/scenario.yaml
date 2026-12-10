@@ -32,3 +32,5 @@ hints:
   - "A process wears its environment: ps eww -p <pid> of phoenix-signer, or /proc/<pid>/environ and /proc/<pid>/maps. A preloaded library and a FAKETIME variable are QA's kit at work (try faketime -f -3d date), inherited from whatever signer-run sources."
   - "Take QA's lines out of the file signer-run sources, then end the signer itself, not its supervisor: kill the phoenix-signer pid shown under signer-supervise in ps -ef --forest (or pkill -f '/phoenix-signer$'); the supervisor starts a clean one from the fixed file. Leave the issuer and the kit alone."
 privileges: []
+exams:
+  - lfcs/operations-deployment

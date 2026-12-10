@@ -19,3 +19,5 @@ hints:
   - "Scheduled jobs do not get your shell's environment. Compare your PATH with what tickd gives a job: tickd --help explains it."
   - "Use the command's full path in the job file, or give the job its own path= line."
 privileges: []
+exams:
+  - lfcs/operations-deployment

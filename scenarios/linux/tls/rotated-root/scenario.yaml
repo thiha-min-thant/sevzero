@@ -22,3 +22,5 @@ hints:
   - "The reporter trusts the roots in /etc/phoenix-reporter/ca-bundle.pem and reads it on every pull. The PKI team's rollout dropped the new root under /etc/phoenix-reporter/incoming/."
   - "Append the new root to the bundle; keep the old one until Friday, the archive still chains to it."
 privileges: []
+exams:
+  - lfcs/essential-commands

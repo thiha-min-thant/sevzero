@@ -64,7 +64,7 @@ func TestLoadRejects(t *testing.T) {
 	}{
 		{"unknown field", "kcna.yaml", goodBank + "author: me\n", "field author not found"},
 		{"spec_version", "kcna.yaml", replace("spec_version: 1", "spec_version: 2"), "spec_version"},
-		{"unknown exam", "kcna.yaml", replace("exam: kcna", "exam: lfcs"), "is not one of"},
+		{"unknown exam", "kcna.yaml", replace("exam: kcna", "exam: rhcsa"), "is not one of"},
 		{"file name", "other.yaml", goodBank, "must be named kcna.yaml"},
 		{"id prefix", "kcna.yaml", replace("id: kcna-fundamentals-one", "id: fundamentals-one"), "start with"},
 		{"duplicate id", "kcna.yaml", replace("id: kcna-orchestration-one", "id: kcna-fundamentals-one"), "used twice"},

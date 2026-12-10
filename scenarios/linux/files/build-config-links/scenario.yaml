@@ -1,0 +1,34 @@
+spec_version: 1
+id: linux/files/build-config-links
+title: Wire a release symlink and hard-linked routing table with live reload
+description: |
+  `phoenix-gateway` is cutting over from release `v1.4` to `v1.5` under
+  `/etc/ledger/releases/`. The daemon reads its configuration through the
+  `/etc/ledger/current` symbolic link (currently pointing to `v1.4`) and
+  reloads on `SIGHUP` without dropping connections.
+
+  Complete the cutover without restarting `phoenix-gateway`:
+
+  1. Create a hard link at `/etc/ledger/releases/v1.5/routing.table` pointing
+     to `/var/lib/ledger/shared/routing.table` so both paths share the same
+     inode (do not copy the file or use a symbolic link).
+  2. Update `/etc/ledger/current` so it is a symbolic link resolving to
+     `/etc/ledger/releases/v1.5`.
+  3. Send `SIGHUP` to the running `phoenix-gateway` process so it reloads
+     `v1.5` and reports `release=v1.5` with the routing table digest in
+     `/var/lib/ledger/status/gateway.status`.
+  4. Leave `/etc/ledger/releases/v1.4/`, `/var/lib/ledger/shared/routing.table`,
+     and the original `phoenix-gateway` PID intact.
+track: linux
+topic: files
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Check the current symlink and inode layout with `ls -ld /etc/ledger/current` and `stat /var/lib/ledger/shared/routing.table`."
+  - "Create the hard link with `ln /var/lib/ledger/shared/routing.table /etc/ledger/releases/v1.5/routing.table` and replace the symlink atomically with `ln -sfn /etc/ledger/releases/v1.5 /etc/ledger/current`."
+  - "Find the running daemon PID with `pgrep -af phoenix-gateway`, send `kill -HUP <pid>`, and verify `/var/lib/ledger/status/gateway.status` shows `release=v1.5` and `reloads=1`."
+privileges: []
+exams:
+  - lfcs/essential-commands
+  - lfcs/operations-deployment

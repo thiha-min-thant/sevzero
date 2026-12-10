@@ -1,9 +1,9 @@
 # Scenario catalog
 
-131 scenarios across 26 topics:
+133 scenarios across 26 topics:
 
 - **52 `fix`** — diagnose and repair a broken environment.
-- **70 `task`** — build or configure a target state from a healthy baseline.
+- **72 `task`** — build or configure a target state from a healthy baseline.
 - **5 `ctf`** — recover a flag and submit it with `sev check --flag` without breaking the environment.
 - **4 `guided`** — step-by-step beginner walkthroughs with live progress checkpoints.
 
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 131 scenarios
+## All 133 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -141,6 +141,8 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/config/invisible-character` | fix | beginner | 15m | Remove invisible characters from a settings file preventing a worker from resolving `localhost`. |
 | `linux/disk/phantom-space` | fix | intermediate | 20m | Reclaim disk space held by an open, deleted log file without restarting the writer process. |
 | `linux/dns/name-not-found` | fix | intermediate | 20m | Repair `/etc/nsswitch.conf` so pinned hostnames in `/etc/hosts` resolve again (requires `root` privilege). |
+| `linux/files/build-config-links` | task | intermediate | 15m | Create a hard-linked routing table in `v1.5`, point `/etc/ledger/current` at `v1.5`, and reload `phoenix-gateway` via `SIGHUP` without restarting it. |
+| `linux/files/build-log-archive` | task | beginner | 15m | Archive only regular `.log` files under `/var/log/phoenix/` into a `0640` gzip tar bundle and extract sorted `ERROR` lines without following symlinks. |
 | `linux/files/guided-disk-triage` | guided | beginner | 15m | Follow four guided steps to locate a runaway temporary spool file, verify required Ledger journal state, remove only the spool file, and confirm `phoenix-ledgerd` recovers. |
 | `linux/io/flaky-writes` | fix | intermediate | 20m | Restart an exporter without `libfiu`'s `fiu-run` wrapper that is injecting I/O errors into a third of export batches. |
 | `linux/limits/too-many-shards` | fix | intermediate | 20m | Raise the open-file descriptor limit for a daemon hitting "Too many open files" after shard growth. |

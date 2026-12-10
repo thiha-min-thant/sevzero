@@ -36,3 +36,5 @@ hints:
   - Use `kill "$(cat /home/sev/runaway.pid)"` and confirm `pgrep -af wren-burn` prints nothing.
   - Check `tail -f /var/lib/ledger/heartbeat.log` (Ctrl-C to stop) to confirm `phoenix-worker` is still ticking, then run `echo healthy > /home/sev/triage.status`.
 privileges: []
+exams:
+  - lfcs/operations-deployment

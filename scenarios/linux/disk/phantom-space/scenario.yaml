@@ -20,3 +20,6 @@ hints:
   - "The writer documents how it handles a rotated or removed log: /usr/local/lib/ledger/phoenix-audit --help."
   - "Signal it to reopen instead of restarting it, then confirm /var/log/ledger/audit.log exists and keeps growing."
 privileges: []
+exams:
+  - lfcs/storage
+  - lfcs/operations-deployment

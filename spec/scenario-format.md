@@ -44,7 +44,7 @@ exams:                                # optional, see Exam tags
 
 ### Exam tags
 
-`exams` lists `exam/domain` curriculum references where `exam` is one of `kcna`, `kcsa`, `cka`, `ckad`, `cks`, `ckne` and `domain` is the lowercase-dashed curriculum heading (e.g. `ckne/service-networking-and-dns`). Valid values live in `internal/exam`; `sev` rejects unknown tags, duplicates, and more than six entries. `sev list --exam` filters on tags and `sev exam` weights results by them. Tag only domains whose competencies the scenario exercises (name the competency in the PR); tags are an index, not a filing rule. Update [docs/exam-coverage.md](../docs/exam-coverage.md) alongside the scenario.
+`exams` lists `exam/domain` curriculum references where `exam` is one of `kcna`, `kcsa`, `cka`, `ckad`, `cks`, `ckne`, `lfcs` and `domain` is the lowercase-dashed curriculum heading (e.g. `ckne/service-networking-and-dns`, `lfcs/essential-commands`). Valid values live in `internal/exam`; `sev` rejects unknown tags, duplicates, and more than six entries. `sev list --exam` filters on tags and `sev exam` weights results by them. Tag only domains whose competencies the scenario exercises (name the competency in the PR); tags are an index, not a filing rule. Update [docs/exam-coverage.md](../docs/exam-coverage.md) alongside the scenario.
 
 ## Lifecycle
 

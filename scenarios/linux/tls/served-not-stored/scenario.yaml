@@ -23,3 +23,5 @@ hints:
   - "Read the certificate it sends, not the one on disk: pipe s_client's output to openssl x509 -noout -subject and compare with the file."
   - "The ticket is in the subject's OU of the served certificate. Leave the gateway running."
 privileges: []
+exams:
+  - lfcs/essential-commands

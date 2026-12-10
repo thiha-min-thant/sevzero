@@ -17,3 +17,6 @@ hints:
   - "prlimit can raise the soft limit of a running process. If you prefer a restart, first find where the low limit comes from."
   - "Look at how the daemon is started: /usr/local/lib/ledger/start-shardd."
 privileges: []
+exams:
+  - lfcs/users-and-groups
+  - lfcs/essential-commands

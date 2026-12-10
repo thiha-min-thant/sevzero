@@ -1,12 +1,16 @@
 // Package exam is the registry of the certification exams sevzero has
-// practice material for: the six Kubestronaut exams, their domains and the
-// weight each domain carries. Scenarios and quiz questions point at a domain
-// with a reference such as ckne/service-networking-and-dns; the scorecard
-// (sev exam) weighs results by the same table.
+// practice material for: the six CNCF Kubestronaut exams and the Linux
+// Foundation Certified System Administrator (LFCS) exam, their domains, and
+// the weight each domain carries. Scenarios and quiz questions point at a
+// domain with a reference such as ckne/service-networking-and-dns or
+// lfcs/operations-deployment; the scorecard (sev exam) weighs results by the
+// same table.
 //
-// The domains, weights and competencies are transcribed from the curricula
-// CNCF publishes at https://github.com/cncf/curriculum. When a curriculum
-// changes, this file changes with it and Revision says which one it follows.
+// Kubestronaut domains, weights and competencies are transcribed from the
+// curricula CNCF publishes at https://github.com/cncf/curriculum. LFCS
+// domains and competencies follow the Linux Foundation LFCS exam blueprint.
+// When a curriculum changes, this file changes with it and Revision says
+// which one it follows.
 package exam
 
 import (
@@ -99,8 +103,9 @@ func Lookup(id string) (*Exam, bool) {
 	return nil, false
 }
 
-// All returns every exam in the order the Kubestronaut path is usually
-// walked: the two associate exams, then the four hands-on ones.
+// All returns every exam in order: the six Kubestronaut exams (two
+// multiple-choice associate exams, then four hands-on exams) followed by
+// the Linux Foundation LFCS exam.
 func All() []*Exam {
 	out := make([]*Exam, len(exams))
 	for i := range exams {
@@ -328,6 +333,54 @@ var exams = []Exam{
 				"Analyzing Network Health Using Metrics",
 				"Troubleshooting End-to-End Network Performance with Tracing",
 				"Auditing Traffic with Logs",
+			}},
+		},
+	},
+	{
+		ID: "lfcs", Name: "Linux Foundation Certified System Administrator", Format: FormatHandsOn, Minutes: 120, PassMark: 67,
+		Revision: "LFCS Domains & Competencies",
+		Domains: []Domain{
+			{Slug: "operations-deployment", Name: "Operations Deployment", Weight: 25, Competencies: []string{
+				"Configure kernel parameters, persistent and non-persistent",
+				"Diagnose, identify, manage, and troubleshoot processes and services",
+				"Manage or schedule jobs for executing commands",
+				"Search for, install, validate, and maintain software packages or repositories",
+				"Recover from hardware, operating system, or filesystem failures",
+				"Manage Virtual Machines (libvirt)",
+				"Configure container engines, create and manage containers",
+				"Create and enforce Mandatory Access Control using SELinux",
+			}},
+			{Slug: "networking", Name: "Networking", Weight: 25, Competencies: []string{
+				"Configure networking and hostname resolution statically or dynamically",
+				"Configure IPv4 and IPv6 networking and routing",
+				"Configure network services, load balancers, and reverse proxies",
+				"Configure packet filtering, port redirection, and network address translation",
+				"Configure SSH servers and clients",
+				"Synchronize time using other network peers",
+				"Configure bridges and bonding interfaces",
+			}},
+			{Slug: "storage", Name: "Storage", Weight: 20, Competencies: []string{
+				"List, create, delete, modify, and mount storage partitions and filesystems",
+				"Configure and manage swap space",
+				"Configure and manage Logical Volume Manager (LVM) storage",
+				"Configure systems to mount filesystems at or during boot",
+				"Configure and manage remote filesystems and automounters",
+				"Manage and troubleshoot disk space and filesystem usage",
+			}},
+			{Slug: "essential-commands", Name: "Essential Commands", Weight: 20, Competencies: []string{
+				"Log into local and remote graphical and text mode consoles",
+				"Search for files, compare and manipulate file content, and manage archives and compression",
+				"Create, delete, copy, and move files, directories, and links",
+				"Use input-output redirection and regular expressions to analyze text",
+				"Perform basic Git operations",
+				"Monitor and troubleshoot system performance, resource constraints, and SSL/TLS certificates",
+			}},
+			{Slug: "users-and-groups", Name: "Users and Groups", Weight: 10, Competencies: []string{
+				"Create, delete, and modify local user accounts and groups",
+				"Manage personal and system-wide environment profiles",
+				"Configure user resource limits and privilege delegation (sudo)",
+				"Manage file permissions, ownership, and Access Control Lists (ACLs)",
+				"Configure the system to use LDAP user and group information",
 			}},
 		},
 	},
