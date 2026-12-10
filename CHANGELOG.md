@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Two beginner `guided` walkthroughs: `linux/files/guided-disk-triage` (runaway spool file triage and service recovery) and `k8s/networking/guided-service-triage` (Service selector mismatch, endpoints inspection, and live traffic verification) — bringing the catalog to 133 scenarios across 26 topics.
 - Linux Foundation Certified System Administrator (`lfcs`) exam in `internal/exam` with all 5 weighted domains (`operations-deployment` 25%, `networking` 25%, `storage` 20%, `essential-commands` 20%, `users-and-groups` 10%), full CLI support (`sev exam lfcs`, `sev list --exam lfcs`, `sev mock lfcs`), and `lfcs/*` tags across 19 existing Docker-compatible Linux scenarios.
-- Two new non-root Linux `task` scenarios for LFCS: `linux/files/build-log-archive` and `linux/files/build-config-links` — bringing the catalog to 131 scenarios across 26 topics.
+- Two new non-root Linux `task` scenarios for LFCS: `linux/files/build-log-archive` and `linux/files/build-config-links`.
 - Mixed Linux and Kubernetes timed interview drills (`sev mock interview [--minutes N] [--short] [--warm]`) with a 60-minute default clock, balanced track selection across distinct failure domains, and full `sev mock next`, `sev mock --end`, and `sev history` integration.
 - Post-mortem summary header in `sev review` showing session outcome (`PASSED`, `FAILED`, or `IN PROGRESS`), elapsed time vs limit, hints used, approximate command count, and top diagnostic/fix commands observed in the transcript (omitted when `--raw` is set).
 - Fresh-install smoke test (`hack/smoke/fresh-install.sh`) that resolves the latest release tag (or `SEV_VERSION`), verifies its SHA-256 checksum, and runs the `sev init`, `sev doctor`, `sev list`, Linux (`runaway-logger`), and Kubernetes (`k8s/config/missing-key`) loop in an isolated `SEV_HOME`.
