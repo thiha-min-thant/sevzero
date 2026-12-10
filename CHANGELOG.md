@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Two beginner `guided` walkthroughs: `linux/files/guided-disk-triage` (runaway spool file triage and service recovery) and `k8s/networking/guided-service-triage` (Service selector mismatch, endpoints inspection, and live traffic verification) — bringing the catalog to 133 scenarios across 26 topics.
+- Three new LFCS Linux scenarios: `linux/permissions/read-only-exports` (ACLs), `linux/process/batch-at-full-priority` (`nice`/`ulimit` wrapper with `stress-ng`), and `linux/io/slowest-endpoints-report` (plain and `.gz` rotated logs top-5 report) — bringing the catalog to 136 scenarios across 26 topics.
+- Two beginner `guided` walkthroughs: `linux/files/guided-disk-triage` (runaway spool file triage and service recovery) and `k8s/networking/guided-service-triage` (Service selector mismatch, endpoints inspection, and live traffic verification).
 - Linux Foundation Certified System Administrator (`lfcs`) exam in `internal/exam` with all 5 weighted domains (`operations-deployment` 25%, `networking` 25%, `storage` 20%, `essential-commands` 20%, `users-and-groups` 10%), full CLI support (`sev exam lfcs`, `sev list --exam lfcs`, `sev mock lfcs`), and `lfcs/*` tags across 19 existing Docker-compatible Linux scenarios.
 - Two new non-root Linux `task` scenarios for LFCS: `linux/files/build-log-archive` and `linux/files/build-config-links`.
 - Mixed Linux and Kubernetes timed interview drills (`sev mock interview [--minutes N] [--short] [--warm]`) with a 60-minute default clock, balanced track selection across distinct failure domains, and full `sev mock next`, `sev mock --end`, and `sev history` integration.

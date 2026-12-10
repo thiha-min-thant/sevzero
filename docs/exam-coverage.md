@@ -185,7 +185,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 | Manage and troubleshoot disk space and filesystem usage | `linux/disk/phantom-space`, `linux/process/gone-but-not-forgotten` | |
 | Partitions, filesystems, swap, LVM, boot mounts, remote mounts | | Disk partitioning, `mkfs`, swap, LVM (`pv`/`vg`/`lv`), `/etc/fstab`, NFS/autofs *(runtime: VM)* |
 | **Essential Commands (20%)** | | |
-| Search files, compare/manipulate content, archives, compression, I/O redirection, regex | `linux/config/invisible-character`, `linux/files/build-log-archive`, `linux/supply-chain/verify-binary-checksum` | |
+| Search files, compare/manipulate content, archives, compression, I/O redirection, regex | `linux/config/invisible-character`, `linux/files/build-log-archive`, `linux/io/slowest-endpoints-report`, `linux/supply-chain/verify-binary-checksum` | |
 | Create, delete, copy, move files, directories, and links | `linux/files/build-config-links` | |
 | Monitor and troubleshoot performance, constraints, and SSL/TLS certificates | `linux/limits/too-many-shards`, `linux/load/noisy-neighbour`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed`, `linux/tls/rotated-root`, `linux/tls/served-not-stored` | Basic Git workflow tasks |
 | **Users and Groups (10%)** | | |
