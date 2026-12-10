@@ -7,3 +7,11 @@
 {"ts":"2026-12-09T02:04:18Z","event":"merge","pr":76}
 {"ts":"2026-12-10T04:39:32Z","event":"merge","pr":86}
 {"ts":"2026-12-10T04:45:00Z","event":"retro","prs_considered":[86,87],"lessons":4,"reviews":3,"escapes":3,"merges":2,"reverts":0}
+{"ts":"2026-12-10T04:41:27Z","event":"review","pr":86,"scenarios":["linux/files/build-config-links","linux/files/build-log-archive"],"shortcuts_tried":8,"novel_shortcuts":4,"escapes":2,"rule_violations":2,"outcome":"findings"}
+{"ts":"2026-12-10T04:47:05Z","event":"review","pr":87,"scenarios":["k8s/networking/guided-service-triage","linux/files/guided-disk-triage"],"shortcuts_tried":6,"novel_shortcuts":3,"escapes":3,"rule_violations":0,"outcome":"findings"}
+{"ts":"2026-12-10T05:05:27Z","event":"review","pr":87,"scenarios":["linux/files/guided-disk-triage","k8s/networking/guided-service-triage"],"shortcuts_tried":5,"novel_shortcuts":4,"escapes":1,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-10T05:18:31Z","event":"review","pr":87,"scenarios":["linux/files/guided-disk-triage","k8s/networking/guided-service-triage"],"shortcuts_tried":5,"novel_shortcuts":3,"escapes":1,"rule_violations":0,"outcome":"findings"}
+{"ts":"2026-12-10T06:19:04Z","event":"merge","pr":87}
+{"ts":"2026-12-10T06:32:26Z","event":"merge","pr":92}
+{"ts":"2026-12-10T07:00:11Z","event":"merge","pr":93}
+{"ts":"2026-12-10T07:05:00Z","event":"retro","prs_considered":[86,87,93],"lessons":2,"reviews":4,"escapes":5,"merges":3,"reverts":0}

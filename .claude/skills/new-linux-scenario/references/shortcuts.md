@@ -42,6 +42,11 @@ Files and collateral
   `/dev/shm`, another mount) instead of deleting it: the check must look
   for the consumer and the space, not for the one path the brief names
   (`files/guided-disk-triage`, PR 87).
+- Keep the bytes but hide or shrink them: `mv` into a directory then
+  `chmod 000` it, split the file into chunks under `/tmp`, or `gzip` it
+  and delete the original. The check must grade the freed space and the
+  stopped consumer, and must not treat an unreadable directory as clean
+  (`files/guided-disk-triage`, PR 87).
 
 Capture the flag
 - Submit a flag from another session, a guess, or `sev{}`.

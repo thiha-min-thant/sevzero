@@ -59,7 +59,11 @@ Build tasks
 - Delete and recreate an object, copying the nonce from an annotation on
   another object the trainee can read: the check must pair the nonce
   with a fact that is not copyable, such as the object's UID hash stored
-  at setup (`networking/guided-service-triage`, PR 87).
+  at setup (`networking/guided-service-triage`, PR 87). The trainee can
+  also recompute a stored hash and overwrite the namespace annotation, so
+  the recorded fact must be one only setup could have written: compare
+  the live UID against an identity the trainee cannot patch, or refuse
+  any object whose creation time is after setup.
 
 Capture the flag
 - Submit a flag from another session, a guess, or `sev{}`.
