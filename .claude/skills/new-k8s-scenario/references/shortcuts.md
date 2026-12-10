@@ -56,6 +56,10 @@ Build tasks
   the Secret reference, the non-compliant pod still running after the
   policy went on.
 - Delete and recreate the object that was to be edited in place.
+- Delete and recreate an object, copying the nonce from an annotation on
+  another object the trainee can read: the check must pair the nonce
+  with a fact that is not copyable, such as the object's UID hash stored
+  at setup (`networking/guided-service-triage`, PR 87).
 
 Capture the flag
 - Submit a flag from another session, a guess, or `sev{}`.

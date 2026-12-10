@@ -320,3 +320,11 @@ traps that cost an hour each, with the portable form:
 
 Run the check once from a Mac before calling it done, not only through
 `sev validate` on Linux; `check-after` passing proves the Linux half.
+
+## A nonce on one object is readable from the next
+
+If the nonce sits in an annotation of an object the trainee may read and
+the check accepts a nonce on a recreated object, `kubectl get -o yaml`
+and `kubectl annotate` forge it. Store a hash of the original UID beside
+the nonce at setup and require both on the object that must have been
+edited rather than replaced (PR 87, `networking/guided-service-triage`).
