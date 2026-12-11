@@ -1,6 +1,8 @@
 # Contributing
 
-This guide covers working on `sev`, adding scenarios, and authoring quiz questions.
+This guide covers working on `sev`, adding scenarios, and authoring quiz questions. All participants agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md); project roles and decision-making are described in [GOVERNANCE.md](GOVERNANCE.md), and the system design is outlined in [docs/architecture.md](docs/architecture.md).
+
+New contributors looking for small, self-contained starter tasks can browse issues labelled [`good first issue`](https://github.com/thiha-min-thant/sevzero/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`factory:proposed`](https://github.com/thiha-min-thant/sevzero/issues?q=is%3Aissue+is%3Aopen+label%3A%22factory%3Aproposed%22), or add an offline check test under `hack/offline-checks/` or a quiz question under `quizzes/`.
 
 ## Originality rule
 

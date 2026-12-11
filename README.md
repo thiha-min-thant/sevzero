@@ -5,7 +5,7 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17684/badge)](https://www.bestpractices.dev/projects/17684)
 [![Release](https://img.shields.io/github/v/release/thiha-min-thant/sevzero?include_prereleases)](https://github.com/thiha-min-thant/sevzero/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Go 1.27.4+](https://img.shields.io/badge/Go-1.27.4+-00ADD8.svg)](go.mod)
+[![Go 1.27.5+](https://img.shields.io/badge/Go-1.27.5+-00ADD8.svg)](go.mod)
 
 Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`stress-ng`, `toxiproxy`, `libfaketime`, `libfiu`, Chaos Mesh, chaoskube) and build tasks in hardened Docker containers or throwaway [kind](https://kind.sigs.k8s.io/) clusters. Each session provides a shell, a timer, and a behavior-based grader, and never touches `~/.kube/config`.
 
@@ -19,7 +19,7 @@ Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`
 
 ## Quick start
 
-Requires **Docker** (with BuildKit); **Go 1.27.4+** is only needed when building from source or using `go install`. Kubernetes scenarios also need **[kind](https://kind.sigs.k8s.io/) 0.33+** and **`kubectl` 1.36+** ([Prerequisites](#prerequisites)).
+Requires **Docker** (with BuildKit); **Go 1.27.5+** is only needed when building from source or using `go install`. Kubernetes scenarios also need **[kind](https://kind.sigs.k8s.io/) 0.33+** and **`kubectl` 1.36+** ([Prerequisites](#prerequisites)).
 
 ```bash
 git clone https://github.com/thiha-min-thant/sevzero.git
@@ -107,7 +107,7 @@ Scenarios accept a full ID (`k8s/config/missing-key`), `topic/name`, or an unamb
 | Arch | `amd64` or `arm64` | `amd64` or `arm64` |
 
 - **OS:** macOS or Linux (Windows via WSL 2); `script(1)` records shell transcripts. On macOS, allocate Docker Desktop VM resources or run `colima start --cpu 4 --memory 8`.
-- **Core tools:** Go 1.27.4+ and Docker with BuildKit (Docker Desktop, Colima with `docker-buildx`, or Docker Engine 23+); respects your active `docker context`. Images are multi-arch and digest-pinned.
+- **Core tools:** Go 1.27.5+ and Docker with BuildKit (Docker Desktop, Colima with `docker-buildx`, or Docker Engine 23+); respects your active `docker context`. Images are multi-arch and digest-pinned.
 - **Kubernetes tools:** `kind` 0.33+, `kubectl` 1.36+, and `bash` 3.2+ (`jq` is not needed). Seven TLS scenarios also use host `openssl`, and `k8s/workloads/install-with-helm` uses `helm` on `PATH` (see [docs/scenarios.md#extra-host-tools](docs/scenarios.md#extra-host-tools)).
 - **Linting:** `make lint` falls back to pinned Docker images for `shellcheck`, `hadolint`, and schema validation.
 
@@ -126,16 +126,18 @@ Every pull request and push to `main` is verified in [GitHub Actions](https://gi
 
 ## Documentation
 
+- [docs/architecture.md](docs/architecture.md) — system architecture, execution flow, and release milestones
 - [docs/scenarios.md](docs/scenarios.md) — full 136-scenario catalog and shared Kubernetes add-ons
 - [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut and LFCS curriculum mapping and runtime boundaries
 - [docs/chaos-engineering.md](docs/chaos-engineering.md) — chaos injector architecture and sandbox compatibility
 - [spec/scenario-format.md](spec/scenario-format.md) — scenario directory contract, types, and scripts
-- [CONTRIBUTING.md](CONTRIBUTING.md) — originality rule, workflow, and `/new-linux-scenario` / `/new-k8s-scenario` skills
+- [CONTRIBUTING.md](CONTRIBUTING.md) — originality rule, coding standards, testing policy, and scenario skills
+- [GOVERNANCE.md](GOVERNANCE.md) & [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — project governance, roles, and community standards
 
 ## Roadmap
 
-- Deeper two-direction (repair + build) coverage across remaining competencies.
-- Full Linux VM runtime for VM-only topics (AppArmor and `kubeadm` cluster upgrades).
+- Deeper two-direction (repair + build) coverage across Kubestronaut and LFCS competencies.
+- Full Linux VM runtime (`v1.0.0`) for VM-only topics (AppArmor, `kubeadm` cluster upgrades, `systemd`, LVM, and kernel/sysctl).
 
 ## Feedback
 
