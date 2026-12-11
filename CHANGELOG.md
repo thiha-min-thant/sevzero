@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-11
+
+### Security
+
+- Bump Go minimum and toolchain version from `1.27.4` to `1.27.5` (`go.mod`, `hack/*/go.mod`, `README.md`) to address stdlib vulnerabilities `GO-2026-7052`, `GO-2026-7051`, `GO-2026-7049`, and `GO-2026-7038`.
+- Sign release tags (`git tag -s`) with SSH signing keys in addition to keyless Sigstore `cosign` and SLSA build provenance.
+
+### Added
+
+- `SECURITY.md` assurance case (`#assurance-case`), vulnerability response process, reporter credit policy, and security review scope.
+- `GOVERNANCE.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1), `docs/architecture.md`, and standard `GOFLAGS`, `LDFLAGS`, `PREFIX`, and `DESTDIR` support in `Makefile`.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added
@@ -66,7 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offline `check.sh` test harness (`hack/offline-checks/run.sh`) and affected-only CI validation (`sev validate --since`).
 - Release workflow with cross-platform archives (`darwin`/`linux`, `amd64`/`arm64`), SHA-256 checksums, and SLSA build provenance attestation.
 
-[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/thiha-min-thant/sevzero/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/thiha-min-thant/sevzero/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/thiha-min-thant/sevzero/compare/v0.2.0...v0.2.1
