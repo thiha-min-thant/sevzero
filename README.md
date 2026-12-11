@@ -126,16 +126,18 @@ Every pull request and push to `main` is verified in [GitHub Actions](https://gi
 
 ## Documentation
 
+- [docs/architecture.md](docs/architecture.md) — system architecture, execution flow, and release milestones
 - [docs/scenarios.md](docs/scenarios.md) — full 136-scenario catalog and shared Kubernetes add-ons
 - [docs/exam-coverage.md](docs/exam-coverage.md) — Kubestronaut and LFCS curriculum mapping and runtime boundaries
 - [docs/chaos-engineering.md](docs/chaos-engineering.md) — chaos injector architecture and sandbox compatibility
 - [spec/scenario-format.md](spec/scenario-format.md) — scenario directory contract, types, and scripts
-- [CONTRIBUTING.md](CONTRIBUTING.md) — originality rule, workflow, and `/new-linux-scenario` / `/new-k8s-scenario` skills
+- [CONTRIBUTING.md](CONTRIBUTING.md) — originality rule, coding standards, testing policy, and scenario skills
+- [GOVERNANCE.md](GOVERNANCE.md) & [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — project governance, roles, and community standards
 
 ## Roadmap
 
-- Deeper two-direction (repair + build) coverage across remaining competencies.
-- Full Linux VM runtime for VM-only topics (AppArmor and `kubeadm` cluster upgrades).
+- Deeper two-direction (repair + build) coverage across Kubestronaut and LFCS competencies.
+- Full Linux VM runtime (`v1.0.0`) for VM-only topics (AppArmor, `kubeadm` cluster upgrades, `systemd`, LVM, and kernel/sysctl).
 
 ## Feedback
 

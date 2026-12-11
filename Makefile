@@ -1,5 +1,9 @@
 # Developer entry points. CI runs the same steps; see .github/workflows/ci.yml.
 GO ?= go
+GOFLAGS ?=
+LDFLAGS ?=
+PREFIX ?= /usr/local
+DESTDIR ?=
 BIN := bin/sev
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -15,17 +19,22 @@ SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 
-.PHONY: all build install test coverage test-docker fmt vet golangci-lint lint shellcheck pipes hadolint actionlint schema vuln validate changed demo clean help
+.PHONY: all build install install-go test coverage test-docker fmt vet golangci-lint lint shellcheck pipes hadolint actionlint schema vuln validate changed demo clean help
 
 all: build
 
-## build: compile ./bin/sev
+## build: compile ./bin/sev (honors GOFLAGS and LDFLAGS)
 build:
-	$(GO) build -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/sev
+	$(GO) build $(GOFLAGS) -ldflags "-X main.version=$(VERSION) $(LDFLAGS)" -o $(BIN) ./cmd/sev
 
-## install: install sev to GOPATH/bin
-install:
-	$(GO) install -ldflags "-X main.version=$(VERSION)" ./cmd/sev
+## install: install sev to DESTDIR/PREFIX/bin (or GOPATH/bin with make install-go)
+install: build
+	install -d "$(DESTDIR)$(PREFIX)/bin"
+	install -m 0755 "$(BIN)" "$(DESTDIR)$(PREFIX)/bin/sev"
+
+## install-go: install sev via go install to GOPATH/bin
+install-go:
+	$(GO) install $(GOFLAGS) -ldflags "-X main.version=$(VERSION) $(LDFLAGS)" ./cmd/sev
 
 ## test: run unit tests with -race
 test:
