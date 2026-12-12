@@ -85,6 +85,7 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 | `sev hint [--all]` | Reveal the next hint (recorded in run history). |
 | `sev stop [--all]` | Tear down the container or kind cluster. |
 | `sev exam [<exam>]` | Show all Kubestronaut and LFCS exams or one exam's domain scorecard. |
+| `sev next <exam> [--start] [--short] [--level <lvl>] [--json]` | Recommend (and optionally start) the highest-impact next scenario or quiz domain based on your progress. |
 | `sev quiz <exam> [--count N] [--all] [--domain <slug>]` | Practise multiple-choice questions with explanations and doc links. |
 | `sev mock [<exam>\|interview] [--minutes N] [--questions N] [--short] [--warm] [--end]` | Start or inspect a timed exam sitting or mixed Linux + Kubernetes interview drill (`interview` defaults to 60 minutes). |
 | `sev mock next [--stop-previous] [--no-shell]` | Stop a passed mock session and start the next unpassed scenario. |
