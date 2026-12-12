@@ -187,7 +187,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 | **Essential Commands (20%)** | | |
 | Search files, compare/manipulate content, archives, compression, I/O redirection, regex | `linux/config/invisible-character`, `linux/files/build-log-archive`, `linux/io/slowest-endpoints-report`, `linux/supply-chain/verify-binary-checksum` | |
 | Create, delete, copy, move files, directories, and links | `linux/files/build-config-links` | |
-| Monitor and troubleshoot performance, constraints, and SSL/TLS certificates | `linux/files/git-hotfix-release`, `linux/limits/too-many-shards`, `linux/load/noisy-neighbour`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed`, `linux/tls/rotated-root`, `linux/tls/served-not-stored` | |
+| Monitor and troubleshoot performance, constraints, SSL/TLS certificates, and basic Git workflows | `linux/files/git-hotfix-release`, `linux/limits/too-many-shards`, `linux/load/noisy-neighbour`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed`, `linux/tls/rotated-root`, `linux/tls/served-not-stored` | |
 | **Users and Groups (10%)** | | |
 | File permissions, ownership, and resource limits | `linux/files/build-log-archive`, `linux/limits/too-many-shards`, `linux/permissions/read-only-exports`, `linux/permissions/too-open-to-start` | Local user/group lifecycle, `/etc/sudoers`, LDAP *(runtime: VM)* |
 

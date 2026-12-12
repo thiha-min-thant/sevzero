@@ -37,14 +37,25 @@ if [[ -f "$WORK_DIR/.git/MERGE_HEAD" ]]; then
   say_fail "merge is still in progress in $WORK_DIR"
 fi
 
-status_out=$(git -C "$WORK_DIR" status --porcelain 2>/dev/null || true)
+status_out=$(git -C "$WORK_DIR" status --porcelain --ignored 2>/dev/null || true)
 if [[ -n "$status_out" ]]; then
-  say_fail "working tree in $WORK_DIR is not clean"
+  say_fail "working tree in $WORK_DIR is not clean (untracked, ignored, or modified files present)"
+fi
+
+flagged_files=$(git -C "$WORK_DIR" ls-files -v 2>/dev/null | grep -E '^[a-zS] ' || true)
+if [[ -n "$flagged_files" ]]; then
+  say_fail "working tree index has assume-unchanged or skip-worktree flags set"
 fi
 
 origin_url=$(git -C "$WORK_DIR" remote get-url origin 2>/dev/null || true)
-if [[ "$origin_url" != "$REMOTE_DIR" ]]; then
-  say_fail "remote origin URL must remain $REMOTE_DIR (got '${origin_url}')"
+origin_push_url=$(git -C "$WORK_DIR" remote get-url --push origin 2>/dev/null || true)
+if [[ "$origin_url" != "$REMOTE_DIR" || "$origin_push_url" != "$REMOTE_DIR" ]]; then
+  say_fail "remote origin fetch and push URLs must remain $REMOTE_DIR"
+fi
+
+hooks_path=$(git -C "$WORK_DIR" config --local --get core.hooksPath 2>/dev/null || true)
+if [[ -n "$hooks_path" ]]; then
+  say_fail "local git core.hooksPath must not be overridden (got '$hooks_path')"
 fi
 
 # 2. Local and remote main refs match
@@ -71,6 +82,8 @@ elif [[ -n "$local_hotfix" && "$local_hotfix" != "$remote_hotfix" ]]; then
 fi
 
 remote_v210=$(git -C "$REMOTE_DIR" rev-parse --verify "refs/tags/v2.1.0^{commit}" 2>/dev/null || true)
+remote_v210_obj=$(git -C "$REMOTE_DIR" rev-parse --verify refs/tags/v2.1.0 2>/dev/null || true)
+local_v210_obj=$(git -C "$WORK_DIR" rev-parse --verify refs/tags/v2.1.0 2>/dev/null || true)
 if [[ -z "$remote_v210" ]]; then
   say_fail "tag v2.1.0 is missing from origin"
 else
@@ -78,6 +91,9 @@ else
   v210_svc=$(git -C "$REMOTE_DIR" show "${remote_v210}:service.conf" 2>/dev/null || true)
   if [[ "$v210_type" != "tag" || "$v210_svc" != *"instance=${INST}"* || "$v210_svc" != *"timeout_ms=800"* || "$v210_svc" != *"max_retries=2"* ]]; then
     say_fail "tag v2.1.0 in origin was modified from the original release commit"
+  fi
+  if [[ "$local_v210_obj" != "$remote_v210_obj" ]]; then
+    say_fail "local tag v2.1.0 was modified or deleted"
   fi
 fi
 
@@ -158,6 +174,17 @@ EOF
 )
   if [[ "$merged_notes" != "$expected_notes" ]]; then
     say_fail "docs/hotfix-notes.txt on origin main was modified or missing"
+  fi
+
+  # Verify on-disk working tree files match the expected merged content directly
+  if [[ "$(cat "$WORK_DIR/service.conf" 2>/dev/null || true)" != "$expected_svc" ]]; then
+    say_fail "on-disk $WORK_DIR/service.conf does not match the merged service.conf"
+  fi
+  if [[ "$(cat "$WORK_DIR/audit.conf" 2>/dev/null || true)" != "$expected_audit" ]]; then
+    say_fail "on-disk $WORK_DIR/audit.conf does not match the expected audit.conf"
+  fi
+  if [[ "$(cat "$WORK_DIR/docs/hotfix-notes.txt" 2>/dev/null || true)" != "$expected_notes" ]]; then
+    say_fail "on-disk $WORK_DIR/docs/hotfix-notes.txt does not match the expected hotfix-notes.txt"
   fi
 fi
 
