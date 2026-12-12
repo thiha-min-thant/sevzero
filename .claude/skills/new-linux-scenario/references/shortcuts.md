@@ -94,3 +94,12 @@ Git state (a repository the trainee works in)
   trainee's program or reads another remote.
 - Squash, then fake the two-parent merge with `refs/replace/*` pushed to
   the remote, or re-tag the release locally or as a tag of a tag.
+
+Services and units
+- Run a hand-started loop whose argv contains the service's binary path
+  and which writes the status line itself, in place of the repaired unit;
+  or use inline `Environment=` where the brief required an
+  `EnvironmentFile=`. A check that matches `ps` arguments only is not
+  grading the unit: read the unit's effective properties
+  (`systemctl show`) and require the main PID to belong to it
+  (`linux/systemd/failed-service-unit`, PR 116).
