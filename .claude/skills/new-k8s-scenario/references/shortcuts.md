@@ -89,3 +89,14 @@ Capture the flag
   brief said to leave alone (a Service selector that matches nothing):
   grade the neighbour's selector and endpoints as collateral
   (`dns/build-custom-dns-pod`, PR 116).
+- Put the `hosts` block with the partner name in its own server block or
+  zone, so the baseline `kubernetes` block's `fallthrough` satisfies a
+  grep for the word while the name is not served where callers ask: grade
+  by resolving the name from the caller, and never count `fallthrough`
+  anywhere in the Corefile (`dns/partner-host-in-coredns`, PR 117).
+- Build the HorizontalPodAutoscaler with the right target and bounds but
+  `behavior.scaleUp.selectPolicy: Disabled` (or a scale-up limit of zero),
+  so `ScalingActive` is True and it never scales: read `spec.behavior`
+  and require that load actually raises the replica count, or that
+  `desiredReplicas` follows the metric (`resources/build-an-autoscaler`,
+  PR 117).
