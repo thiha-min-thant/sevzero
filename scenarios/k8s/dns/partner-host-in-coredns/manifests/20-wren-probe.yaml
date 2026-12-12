@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wren-probe
+  namespace: ledger
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wren-probe
+  template:
+    metadata:
+      labels:
+        app: wren-probe
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: probe
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                p=$(curl -fsS --max-time 2 http://ledger-partner.internal:8080/hostname 2>/dev/null || true)
+                r=$(curl -fsS --max-time 2 http://app.ledger.test:8080/hostname 2>/dev/null || true)
+                c=$(curl -fsS --max-time 2 http://phoenix-api.ledger.svc.cluster.local:8080/hostname 2>/dev/null || true)
+                ps=fail; case "$p" in phoenix-partner-*) ps=ok ;; esac
+                rs=fail; case "$r" in phoenix-api-*) rs=ok ;; esac
+                cs=fail; case "$c" in phoenix-api-*) cs=ok ;; esac
+                echo "partner=${ps} rewrite=${rs} cluster=${cs}"
+                sleep 2
+              done
