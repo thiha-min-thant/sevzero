@@ -48,6 +48,11 @@ jobs:
           fetch-depth: 50
           persist-credentials: false
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
       - name: Gather retrospective evidence
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -132,4 +137,4 @@ jobs:
             --disallowedTools "Bash(gh pr merge:*),Bash(gh pr ready:*),Bash(gh pr review:*),Bash(gh issue edit:*),Bash(git push --force:*)"
 
       - name: Enforce retro guardrails
-        run: .github/scripts/factory-guard.sh retro origin/main
+        run: go run ./hack/tools/factoryguard retro origin/main

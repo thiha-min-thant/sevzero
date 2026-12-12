@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Declarative Go scenario grader (`internal/grader`, optional `checks.yaml`) supporting `command`, `json_path`, `file`, and `http` assertions with `${SEV_*}` variable expansion and guided step reporting across `docker`, `kind`, and `vm` runtimes.
+
+### Changed
+
+- Ported CI matrix planner (`.github/scripts/plan.sh`), agent factory file-boundary guard (`.github/scripts/factory-guard.sh` and `hack/offline-checks/test-factory-guard.sh`), factory label sync (`.github/scripts/factory-labels.sh`), Homebrew formula renderer (`hack/render-homebrew-formula.sh`), and Linux/Kubernetes scenario scaffolders (`.claude/skills/*/scripts/scaffold.sh`) from Bash to unit-tested Go tools under `hack/tools/` (`ciplan`, `factoryguard`, `factorylabels`, `renderformula`, `scaffold`).
+- Documented the Go-first language policy in `AGENTS.md` and `CLAUDE.md` (Go primary for CLI, runtimes, CI, tooling, and tests; Bash reserved for guest-side `setup.sh`, `solution.sh`, and OS/CLI checks).
+
 ## [1.0.0] - 2026-12-12
 
 ### Added

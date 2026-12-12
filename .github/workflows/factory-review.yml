@@ -135,7 +135,7 @@ jobs:
             --disallowedTools "Edit,Write,Bash(git push:*),Bash(gh pr merge:*),Bash(gh pr ready:*)"
 
       - name: Enforce reviewer guardrails
-        run: .github/scripts/factory-guard.sh reviewer
+        run: go run ./hack/tools/factoryguard reviewer
 
       - name: Clean up containers and kind clusters
         if: always()

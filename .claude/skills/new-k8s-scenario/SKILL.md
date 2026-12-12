@@ -59,7 +59,7 @@ the kind runtime discards a timed-out setup's output.
 ## 2. Scaffold
 
 ```bash
-.claude/skills/new-k8s-scenario/scripts/scaffold.sh <topic> <name> <app> <namespace> "Title" [--chaos-mesh] [--ctf] [--task]
+go run ./hack/tools/scaffold k8s <topic> <name> <app> <namespace> "Title" [--chaos-mesh] [--ctf] [--task]
 ```
 
 It creates the directory from the templates in `assets/`: `cluster.yaml`

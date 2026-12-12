@@ -36,7 +36,8 @@ Read these before touching scenarios:
 ```
 cmd/sev/                 one file per command
 internal/policy/         the security baseline; every default has a test
-internal/runtime/        docker (linux) and kind (k8s) runtimes
+internal/grader/         declarative Go scenario grader (optional checks.yaml)
+internal/runtime/        docker (linux), kind (k8s), and vm (Lima) runtimes
 internal/scenario/       scenario.yaml loader; validate/ runs the loop
 internal/exam/           the six exams: domains, weights, competencies
 internal/quiz/           question bank loader and the ask loop
@@ -49,6 +50,7 @@ spec/                    JSON Schema and the format document
 docs/                    design records
 hack/offline-checks/     Go offline tests of check.sh against a stand-in for kubectl (run by CI)
 hack/quiz/               add.go, which adds a batch of questions to a bank
+hack/tools/              Go CI, release, and scaffolding tools (ciplan, factoryguard, factorylabels, renderformula, scaffold)
 .claude/skills/          new-linux-scenario, new-k8s-scenario (scaffold + workflow)
 ```
 
@@ -68,6 +70,10 @@ needs Docker; k8s scenarios also need kind and kubectl.
 
 ## Rules that are not obvious from the code
 
+- Go is the primary programming language in this repository (CLI, runtimes,
+  CI planners, guardrails, release tools, and tests). Use Bash only where
+  shell is the best fit: guest-side `setup.sh`, exam-ready `solution.sh`,
+  thin shell wrappers, and OS/CLI-heavy scenario checks.
 - Scenarios are filed by failure domain (`networking`, `workloads`,
   `rbac`, `load`, `time`, `io`...), never by tool. Wherever the fault is a
   runtime one, the scenario uses the real chaos tool that injects it
@@ -203,7 +209,7 @@ needs Docker; k8s scenarios also need kind and kubectl.
   starts a release waits until the controller has copied the marks to the
   current ReplicaSet (`k8s/workloads/stuck-rollout`).
 - CI validates what a change can affect, not everything
-  (`internal/scenario/affected`, applied by `.github/scripts/plan.sh`): a
+  (`internal/scenario/affected`, applied by `hack/tools/ciplan`): a
   scenario whose own files changed, the scenarios whose scripts name a
   changed add-on as `_addons/<name>`, and every scenario when Go code,
   `go.mod`, anything under `.github/` or a path the rules do not know

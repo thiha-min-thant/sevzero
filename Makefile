@@ -15,7 +15,7 @@ GOVULNCHECK      := golang.org/x/vuln/cmd/govulncheck@v1.8.0
 CHECK_JSONSCHEMA := check-jsonschema==0.38.2
 MIN_COVERAGE     ?= 80.0
 
-SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios .github/scripts hack/offline-checks hack/smoke | sort)
+SCRIPTS     := $(shell grep -rlE '^\#!(/usr/bin/env bash|/bin/bash)' scenarios hack/offline-checks hack/smoke | sort)
 DOCKERFILES := $(shell find scenarios -name Dockerfile | sort)
 SPECS       := $(wildcard scenarios/*/*/*/scenario.yaml)
 

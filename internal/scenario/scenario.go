@@ -60,6 +60,7 @@ const (
 	FileSpec     = "scenario.yaml"
 	FileSetup    = "setup.sh"
 	FileCheck    = "check.sh"
+	FileChecks   = "checks.yaml"
 	FileSolution = "solution.sh"
 	FileDocker   = "Dockerfile"
 	FileCluster  = "cluster.yaml"
@@ -191,6 +192,11 @@ func (s *Spec) PracticeFor(examID string) []string {
 
 // Path returns the absolute path of a file inside the scenario directory.
 func (s *Spec) Path(name string) string { return filepath.Join(s.Dir, name) }
+
+// HasFile reports whether a non-empty regular file exists inside the scenario directory.
+func (s *Spec) HasFile(name string) bool {
+	return requireFile(s.Dir, name) == nil
+}
 
 // Script reads one of the scenario's scripts.
 func (s *Spec) Script(name string) ([]byte, error) {
@@ -372,9 +378,14 @@ func (s *Spec) validate() error {
 		seenRef[ref] = true
 	}
 
-	for _, name := range []string{FileSetup, FileCheck, FileSolution} {
+	for _, name := range []string{FileSetup, FileSolution} {
 		if err := requireFile(s.Dir, name); err != nil {
 			add("%v", err)
+		}
+	}
+	if errCheck := requireFile(s.Dir, FileCheck); errCheck != nil {
+		if errChecks := requireFile(s.Dir, FileChecks); errChecks != nil {
+			add("%v (or provide %s)", errCheck, FileChecks)
 		}
 	}
 	switch effRuntime {

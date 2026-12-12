@@ -71,7 +71,7 @@ Only run scenarios you trust, and review any third-party scenario directory befo
 - **Input validation:** `internal/scenario` and `spec/scenario.schema.json` validate all `scenario.yaml` fields, privileges, and identifiers before execution; `internal/scenario` and `internal/quiz` include native Go fuzz tests (`FuzzLoad`).
 - **Host kubeconfig isolation:** Kubernetes sessions write a per-session kubeconfig under `~/.sevzero` and never read or modify `~/.kube/config`. `sev shell --node` validates targets against `kind get nodes --name <cluster>`.
 - **Supply chain and release integrity:** Release archives are built with `CGO_ENABLED=0 -trimpath`, signed with keyless Sigstore `cosign` (`*.sigstore.json`), attested with SLSA build provenance (`*.intoto.jsonl`), and published as immutable GitHub Releases. All GitHub Actions are pinned to 40-character commit SHAs, container images are pinned by `@sha256:` digest, and CI runs `govulncheck`, `golangci-lint`, `shellcheck`, `hadolint`, `actionlint`, CodeQL, Dependabot, and weekly OpenSSF Scorecard checks.
-- **Agent factory guardrails:** Automated GitHub workflows forbid `pull_request_target`, skip fork PRs, pass untrusted issue/PR text via files (never shell interpolation), enforce CODEOWNERS allowlists, and run `.github/scripts/factory-guard.sh` after every agent step (`docs/factory.md`).
+- **Agent factory guardrails:** Automated GitHub workflows forbid `pull_request_target`, skip fork PRs, pass untrusted issue/PR text via files (never shell interpolation), enforce CODEOWNERS allowlists, and run `go run ./hack/tools/factoryguard` after every agent step (`docs/factory.md`).
 
 ## Security review
 

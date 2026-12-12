@@ -301,3 +301,78 @@ func TestRunScript(t *testing.T) {
 		}
 	})
 }
+
+func TestRunCheckDeclarative(t *testing.T) {
+	now := time.Now()
+	sess := &session.Session{
+		ID:        "sess-decl",
+		Nonce:     "nonce-decl",
+		StartedAt: now.Add(-5 * time.Second),
+		TimeLimit: session.Duration(5 * time.Minute),
+	}
+
+	t.Run("checks.yaml only passes", func(t *testing.T) {
+		dir := t.TempDir()
+		checksYAML := `version: 1
+checks:
+  - name: ready
+    kind: command
+    command: "echo ok"
+    contains: "ok"
+    message: "not ready"
+`
+		if err := os.WriteFile(filepath.Join(dir, scenario.FileChecks), []byte(checksYAML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rt := &fakeRuntime{
+			execFn: func(context.Context, *session.Session, []byte, ExecOptions) (ExecResult, error) {
+				return ExecResult{ExitCode: 0, Stdout: "ok\n"}, nil
+			},
+		}
+		spec := &scenario.Spec{ID: "linux/t/decl", Type: scenario.TypeFix, Dir: dir}
+		res, err := RunCheck(context.Background(), rt, spec, sess, CheckOptions{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !res.Passed {
+			t.Fatalf("expected pass, got output %q", res.Output)
+		}
+	})
+
+	t.Run("checks.yaml and check.sh both run and combine failures", func(t *testing.T) {
+		dir := t.TempDir()
+		checksYAML := `version: 1
+checks:
+  - name: probe
+    kind: command
+    command: "echo bad"
+    contains: "good"
+    message: "declarative check failed"
+`
+		if err := os.WriteFile(filepath.Join(dir, scenario.FileChecks), []byte(checksYAML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, scenario.FileCheck), []byte("#!/usr/bin/env bash\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rt := &fakeRuntime{
+			execFn: func(_ context.Context, _ *session.Session, script []byte, _ ExecOptions) (ExecResult, error) {
+				if strings.Contains(string(script), "echo bad") {
+					return ExecResult{ExitCode: 0, Stdout: "bad\n"}, nil
+				}
+				return ExecResult{ExitCode: 1, Stderr: "FAIL: script check failed\n"}, nil
+			},
+		}
+		spec := &scenario.Spec{ID: "linux/t/both", Type: scenario.TypeFix, Dir: dir}
+		res, err := RunCheck(context.Background(), rt, spec, sess, CheckOptions{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if res.Passed {
+			t.Fatal("expected failure")
+		}
+		if !strings.Contains(res.Output, "FAIL: declarative check failed") || !strings.Contains(res.Output, "FAIL: script check failed") {
+			t.Fatalf("expected both FAIL lines in output, got %q", res.Output)
+		}
+	})
+}

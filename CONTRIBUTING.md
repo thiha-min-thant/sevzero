@@ -58,7 +58,7 @@ Automated enforcers run by `make lint` and CI:
 | `gofmt -l .` | `make fmt` | `test` | Go formatting |
 | `go vet ./...` | `make vet` | `test` | Go static correctness |
 | `golangci-lint` (`.golangci.yml`: `govet`, `ineffassign`, `misspell`, `staticcheck`, `unused`) | `make golangci-lint` | `test` | Go coding style and static analysis |
-| `shellcheck -S style` | `make shellcheck` | `lint` | Bash scripts across `scenarios/`, `.github/scripts/`, `hack/` |
+| `shellcheck -S style` | `make shellcheck` | `lint` | Bash scripts across `scenarios/` and `hack/` |
 | `pipes` check | `make pipes` | `lint` | Rejects `\| grep -q` under `pipefail` |
 | `hadolint` | `make hadolint` | `lint` | Scenario `Dockerfile` linting |
 | `actionlint` | `make actionlint` | `lint` | GitHub Actions workflow linting |
@@ -75,7 +75,7 @@ Automated tests are required for all substantive changes to `sevzero`:
 
 ## Adding a scenario
 
-Claude Code skills `/new-linux-scenario` and `/new-k8s-scenario` in `.claude/skills/` walk through these steps and include standalone `scripts/scaffold.sh` generators.
+Claude Code skills `/new-linux-scenario` and `/new-k8s-scenario` in `.claude/skills/` walk through these steps using the Go scaffolder (`go run ./hack/tools/scaffold`).
 
 1. Create `scenarios/<track>/<topic>/<name>/` (`track` is `linux` or `k8s`).
 2. Write `scenario.yaml`: brief describing the symptom, constraints, and target state without revealing the fix, plus 1–10 progressive hints. Tag exam competencies under `exams:` and move them from Open to Covered in [docs/exam-coverage.md](docs/exam-coverage.md). Declare any `network` or `root` privilege and justify it in the PR.

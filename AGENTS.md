@@ -12,5 +12,6 @@ Project-level guidance for AI agents working in `sevzero`. See `CLAUDE.md` for f
 ## Key boundaries
 
 - Never push directly to `main`; always use draft PRs and wait for green CI before merging.
+- Go is the primary language for all CLI, runtime, CI, tooling, and test code; use Bash only where shell is the best fit (guest-side `setup.sh`, `solution.sh`, thin CLI wrappers, and OS/CLI-heavy scenario checks).
 - Keep public repository docs (`README.md`, `CHANGELOG.md`, `docs/*.md`) in plain, direct engineering prose with no emoji or AI filler.
 - Readiness and mock scores measure practice on this repository's material only — never exam score predictions.
