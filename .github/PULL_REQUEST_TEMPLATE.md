@@ -23,6 +23,7 @@
 
 ## Checklist
 
+- [ ] Commits are signed off with `git commit -s` (`Signed-off-by:` DCO trailer).
 - [ ] The scenario or question is original and uses fictional names.
 - [ ] Major new functionality includes automated tests.
 - [ ] Bug fix includes a regression test (Go unit test or `hack/offline-checks/`).

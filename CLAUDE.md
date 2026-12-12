@@ -251,8 +251,8 @@ in the pull request.
 
 - Branch from `main`; never commit to `main` directly.
 - Commit messages: short imperative subject, optionally prefixed with the
-  area, and a body that says why. No tool attribution trailers. Write the
-  message to a file and read it before `git commit -F`: a message that
-  has been pushed stays as it is.
+  area, a body that says why, and a DCO `Signed-off-by:` trailer (`git commit -s`).
+  No AI/tool attribution trailers. Write the message to a file and read it before
+  `git commit -s -F`: a message that has been pushed stays as it is.
 - Do not open a pull request unless asked. Squash-merge on GitHub gives
   `main` a signed merge commit.

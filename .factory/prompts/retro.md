@@ -53,7 +53,7 @@ Never edit `.github/**`, Go code (`cmd/`, `internal/`), `scenarios/**`, `Makefil
 
 6. **Commit and open one PR.**
    - Stage only the allowed modified files and run `git diff --stat origin/main...HEAD` before writing the commit message or PR body. Every claim in a commit message or PR title/body must be backed by the actual diff.
-   - Commit on the current `factory/retro-<YYYY-MM-DD>` branch with a short imperative subject (for example `factory: retro 2026-04-12`) and a body explaining why. Include **zero** AI or tool attribution trailers.
+   - Commit on the current `factory/retro-<YYYY-MM-DD>` branch with `git commit -s` (DCO `Signed-off-by:` trailer), a short imperative subject (for example `factory: retro 2026-04-12`), and a body explaining why. Include **zero** AI or tool attribution trailers.
    - Push the branch (`git push -u origin HEAD`) and open ONE pull request labelled `factory:learning`:
      ```bash
      gh pr create --label factory:learning --title "factory: retro <YYYY-MM-DD>" --body-file "$RUNNER_TEMP/retro-pr.md"
