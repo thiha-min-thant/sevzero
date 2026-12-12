@@ -30,10 +30,12 @@
 {"ts":"2026-12-12T08:46:15Z","event":"review","pr":114,"scenarios":["k8s/networking/expose-with-ip-pool"],"shortcuts_tried":0,"novel_shortcuts":4,"escapes":0,"rule_violations":1,"outcome":"findings"}
 {"ts":"2026-12-12T08:55:56Z","event":"review","pr":114,"scenarios":["k8s/networking/expose-with-ip-pool"],"shortcuts_tried":2,"novel_shortcuts":2,"escapes":0,"rule_violations":1,"outcome":"findings"}
 {"ts":"2026-12-12T10:03:40Z","event":"review","pr":116,"scenarios":["linux/systemd/failed-service-unit"],"shortcuts_tried":3,"novel_shortcuts":2,"escapes":2,"rule_violations":3,"outcome":"findings"}
+{"ts":"2026-12-12T10:42:22Z","event":"review","pr":116,"scenarios":["k8s/security/apparmor-profile","k8s/upgrades/kubeadm-control-plane-upgrade","linux/storage/extend-lvm-volume","linux/systemd/failed-service-unit"],"shortcuts_tried":0,"novel_shortcuts":0,"escapes":0,"rule_violations":6,"outcome":"findings"}
+{"ts":"2026-12-12T11:07:41Z","event":"review","pr":117,"scenarios":["k8s/dns/partner-host-in-coredns","k8s/resources/build-an-autoscaler"],"shortcuts_tried":7,"novel_shortcuts":5,"escapes":2,"rule_violations":3,"outcome":"findings"}
 {"ts":"2026-12-12T12:49:16Z","event":"review","pr":116,"scenarios":["k8s/dns/build-custom-dns-pod"],"shortcuts_tried":4,"novel_shortcuts":1,"escapes":1,"rule_violations":2,"outcome":"findings"}
 {"ts":"2026-12-12T13:04:36Z","event":"review","pr":116,"scenarios":["linux/files/fix-broken-symlinks"],"shortcuts_tried":4,"novel_shortcuts":3,"escapes":0,"rule_violations":0,"outcome":"clean"}
-{"ts":"2026-12-12T11:07:41Z","event":"review","pr":117,"scenarios":["k8s/dns/partner-host-in-coredns","k8s/resources/build-an-autoscaler"],"shortcuts_tried":7,"novel_shortcuts":5,"escapes":2,"rule_violations":3,"outcome":"findings"}
-{"ts":"2026-12-12T13:16:32Z","event":"review","pr":117,"scenarios":["k8s/dns/partner-host-in-coredns","k8s/resources/build-an-autoscaler"],"shortcuts_tried":3,"novel_shortcuts":2,"escapes":2,"rule_violations":1,"outcome":"findings"}
 {"ts":"2026-12-12T13:05:26Z","event":"merge","pr":116}
+{"ts":"2026-12-12T13:06:00Z","event":"retro","prs_considered":[114,116,117],"lessons":3,"reviews":7,"escapes":5,"merges":1,"reverts":0}
+{"ts":"2026-12-12T13:16:32Z","event":"review","pr":117,"scenarios":["k8s/dns/partner-host-in-coredns","k8s/resources/build-an-autoscaler"],"shortcuts_tried":3,"novel_shortcuts":2,"escapes":2,"rule_violations":1,"outcome":"findings"}
 {"ts":"2026-12-12T13:25:03Z","event":"merge","pr":117}
 {"ts":"2026-12-12T13:30:00Z","event":"retro","prs_considered":[114,116,117],"lessons":2,"reviews":7,"escapes":7,"merges":2,"reverts":0}

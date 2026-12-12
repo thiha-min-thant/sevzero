@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Progress-based scenario recommender (`sev next <exam> [--start] [--short] [--level <lvl>] [--json]`) that picks the highest-impact next scenario or quiz domain from your weakest weighted exam domain.
 - Full Linux VM runtime (`internal/runtime/vm`, [docs/vm-runtime.md](docs/vm-runtime.md)) powered by Lima (`limactl`, Apple `vz` on macOS / `qemu` on Linux) with SHA-512 pinned Debian 13 cloud images, `mounts: []`, disabled SSH agent and host port forwarding, raw extra block disks, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` / `--exclude-runtime` filtering.
 - Ten VM-runtime scenarios covering host-kernel, init-system, and storage competencies (closing all remaining open items across all six Kubestronaut exams and achieving 2+ scenarios per competency across CKA, CKAD, CKS, CKNE, and LFCS):
   - `linux/systemd/failed-service-unit`, `linux/scheduling/build-systemd-timer`
