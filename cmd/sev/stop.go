@@ -75,7 +75,7 @@ func newStopCmd(a *app) *cobra.Command {
 }
 
 func (a *app) stopSession(ctx context.Context, store *session.Store, sess *session.Session) error {
-	rt, release, err := a.runtimeFor(ctx, sess.Track)
+	rt, release, err := a.runtimeFor(ctx, runtimeKeyForSession(sess))
 	if err != nil {
 		return err
 	}

@@ -12,10 +12,11 @@ import (
 
 func newValidateCmd(a *app) *cobra.Command {
 	var (
-		all   bool
-		keep  bool
-		since string
-		list  bool
+		all           bool
+		keep          bool
+		since         string
+		list          bool
+		runtimeFilter string
 	)
 	cmd := &cobra.Command{
 		Use:               "validate <scenario> | --all | --since <revision>",
@@ -81,6 +82,16 @@ one id per line, and stops; CI deals that list over its runners.`,
 				return errors.New("pass exactly one of: a scenario, --all, --since <revision>")
 			}
 
+			if runtimeFilter != "" {
+				var filtered []*scenario.Spec
+				for _, spec := range specs {
+					if spec.EffectiveRuntime() == runtimeFilter {
+						filtered = append(filtered, spec)
+					}
+				}
+				specs = filtered
+			}
+
 			if list {
 				for _, spec := range specs {
 					fmt.Fprintln(a.out, spec.ID)
@@ -93,7 +104,7 @@ one id per line, and stops; CI deals that list over its runners.`,
 
 			store := a.store()
 			for _, spec := range specs {
-				rt, release, err := a.runtimeFor(ctx, spec.Track)
+				rt, release, err := a.runtimeFor(ctx, runtimeKeyForSpec(spec))
 				if err != nil {
 					return fmt.Errorf("%s: %w", spec.ID, err)
 				}
@@ -124,5 +135,6 @@ one id per line, and stops; CI deals that list over its runners.`,
 	cmd.Flags().BoolVar(&keep, "keep", false, "leave a failing environment running for inspection")
 	cmd.Flags().StringVar(&since, "since", "", "validate what the changes since this git revision can affect")
 	cmd.Flags().BoolVar(&list, "list", false, "print the scenarios that would be validated, one id per line, and stop")
+	cmd.Flags().StringVar(&runtimeFilter, "runtime", "", "limit validation to one runtime backend (docker, kind, vm)")
 	return cmd
 }

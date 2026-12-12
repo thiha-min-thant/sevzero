@@ -74,6 +74,7 @@ func TestDoctorAllChecksPass(t *testing.T) {
 				"script":  "/usr/bin/script",
 				"openssl": "/usr/bin/openssl",
 				"helm":    "/usr/local/bin/helm",
+				"limactl": "/usr/local/bin/limactl",
 			},
 			map[string]struct {
 				out string
@@ -96,6 +97,7 @@ func TestDoctorAllChecksPass(t *testing.T) {
 		"[OK  ] buildx     github.com/docker/buildx v0.17.1",
 		"[OK  ] kind       /usr/local/bin/kind",
 		"[OK  ] kubectl    /usr/local/bin/kubectl",
+		"[OK  ] limactl    /usr/local/bin/limactl",
 		"All checks passed.",
 	} {
 		if !strings.Contains(got, want) {

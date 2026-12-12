@@ -43,7 +43,7 @@ to keep is intact.`,
 			if err != nil {
 				return err
 			}
-			rt, release, err := a.runtimeFor(ctx, sess.Track)
+			rt, release, err := a.runtimeFor(ctx, runtimeKeyForSession(sess))
 			if err != nil {
 				return err
 			}

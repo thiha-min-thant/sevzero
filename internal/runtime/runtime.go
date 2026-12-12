@@ -20,6 +20,7 @@ import (
 const (
 	SetupTimeoutLinux = 2 * time.Minute
 	SetupTimeoutK8s   = 5 * time.Minute
+	SetupTimeoutVM    = 5 * time.Minute
 	CheckTimeout      = 2 * time.Minute
 	SolutionTimeout   = 3 * time.Minute
 )

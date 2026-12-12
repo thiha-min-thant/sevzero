@@ -110,6 +110,51 @@
         "pattern": "^(kcna|kcsa|cka|ckad|cks|ckne|lfcs)/[a-z0-9]+(-[a-z0-9]+)*$"
       },
       "description": "Curriculum domains this scenario is practice for, as exam/domain, e.g. ckne/service-networking-and-dns. sev checks the domain against its exam registry (internal/exam); sev list --exam filters on it and sev exam weighs results by it."
+    },
+    "runtime": {
+      "enum": ["docker", "kind", "vm"],
+      "description": "Execution backend. Optional; defaults to docker for linux scenarios and kind for k8s scenarios. Set to vm for full Linux VM scenarios (systemd, LVM, AppArmor, kubeadm)."
+    },
+    "vm": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional VM sizing and extra disks when runtime is vm.",
+      "properties": {
+        "cpus": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "memory": {
+          "type": "string",
+          "pattern": "^[1-4]GiB$"
+        },
+        "disk": {
+          "type": "string",
+          "pattern": "^([6-9]|1[0-9]|20)GiB$"
+        },
+        "extra_disks": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "size"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "minLength": 2,
+                "maxLength": 32
+              },
+              "size": {
+                "type": "string",
+                "pattern": "^([1-9]|10)GiB$"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "if": {
