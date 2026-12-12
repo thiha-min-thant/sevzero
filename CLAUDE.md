@@ -226,6 +226,13 @@ needs Docker; k8s scenarios also need kind and kubectl.
   result; keep the wording that way in output and docs. Pass marks in
   `internal/exam` follow the Linux Foundation's FAQ pages, are printed for
   orientation only, and stay 0 where the FAQ states none (CKNE).
+- A check that runs `git` in a repository the trainee works in treats
+  the repository's config, index and refs as trainee-written: it clears
+  the global and system config, ignores replace refs, forces
+  `core.fsmonitor=false` and `status.showUntrackedFiles=all`, fails on
+  assume-unchanged flags, `core.hooksPath` and a moved push URL, and
+  grades history on the bare remote by parents recorded at setup
+  (`files/git-hotfix-release`, PR 110).
 
 ## Adding a scenario
 

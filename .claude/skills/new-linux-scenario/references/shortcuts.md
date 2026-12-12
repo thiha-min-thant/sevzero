@@ -82,3 +82,15 @@ Evidence and collateral
 - Fix the config file without restarting, or restart without fixing it.
 - Point the application at the upstream directly (edit its config or env)
   instead of fixing the platform in between.
+
+Git state (a repository the trainee works in)
+- Do the full solution, then hide a stray file: `status.showUntrackedFiles=no`
+  in the repository's config, a line in `.git/info/exclude`, or a global
+  `excludesFile`.
+- Do the full solution, then `git update-index --assume-unchanged` (or
+  `--skip-worktree`) on a file left dirty.
+- Rewrite the remote's `pushurl`, set `core.hooksPath`, or set
+  `core.fsmonitor` to a command: the check's own `git` call then runs the
+  trainee's program or reads another remote.
+- Squash, then fake the two-parent merge with `refs/replace/*` pushed to
+  the remote, or re-tag the release locally or as a tag of a tag.
