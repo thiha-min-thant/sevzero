@@ -50,7 +50,7 @@ spec/                    JSON Schema and the format document
 docs/                    design records
 hack/offline-checks/     Go offline tests of check.sh against a stand-in for kubectl (run by CI)
 hack/quiz/               add.go, which adds a batch of questions to a bank
-hack/tools/              Go CI and release tools (ciplan, factoryguard, renderformula)
+hack/tools/              Go CI, release, and scaffolding tools (ciplan, factoryguard, factorylabels, renderformula, scaffold)
 .claude/skills/          new-linux-scenario, new-k8s-scenario (scaffold + workflow)
 ```
 

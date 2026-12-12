@@ -12,7 +12,7 @@ Operational reference for running, maintaining, and disabling the GitHub Actions
    ```
 3. **Create the factory labels** (idempotent):
    ```bash
-   .github/scripts/factory-labels.sh
+   go run ./hack/tools/factorylabels
    ```
    This creates `factory:proposed`, `factory:go`, `factory:stuck`, `factory:escape`, and `factory:learning`.
 

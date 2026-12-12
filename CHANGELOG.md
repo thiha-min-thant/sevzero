@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Ported CI matrix planner (`.github/scripts/plan.sh`), agent factory file-boundary guard (`.github/scripts/factory-guard.sh` and `hack/offline-checks/test-factory-guard.sh`), and Homebrew formula renderer (`hack/render-homebrew-formula.sh`) from Bash to unit-tested Go tools under `hack/tools/` (`ciplan`, `factoryguard`, `renderformula`).
+- Ported CI matrix planner (`.github/scripts/plan.sh`), agent factory file-boundary guard (`.github/scripts/factory-guard.sh` and `hack/offline-checks/test-factory-guard.sh`), factory label sync (`.github/scripts/factory-labels.sh`), Homebrew formula renderer (`hack/render-homebrew-formula.sh`), and Linux/Kubernetes scenario scaffolders (`.claude/skills/*/scripts/scaffold.sh`) from Bash to unit-tested Go tools under `hack/tools/` (`ciplan`, `factoryguard`, `factorylabels`, `renderformula`, `scaffold`).
 - Documented the Go-first language policy in `AGENTS.md` and `CLAUDE.md` (Go primary for CLI, runtimes, CI, tooling, and tests; Bash reserved for guest-side `setup.sh`, `solution.sh`, and OS/CLI checks).
 
 ## [1.0.0] - 2026-12-12

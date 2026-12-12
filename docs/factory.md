@@ -73,6 +73,6 @@ Full field types and example lines are documented in [.factory/README.md](../.fa
 
 ## Rollout phases
 
-- **Phase 1 — Review, learning, and guardrails (current):** Ship Agent B (`factory-review.yml`), Agent C learning mode (`factory-retro.yml`), `hack/tools/factoryguard` with unit tests, `.github/scripts/factory-labels.sh`, `actionlint` in CI, `CODEOWNERS`, `.factory/metrics.jsonl`, and documentation. Collect real escape and review data on human-authored PRs before enabling autonomous authoring.
+- **Phase 1 — Review, learning, and guardrails (current):** Ship Agent B (`factory-review.yml`), Agent C learning mode (`factory-retro.yml`), `hack/tools/factoryguard` with unit tests, `hack/tools/factorylabels`, `actionlint` in CI, `CODEOWNERS`, `.factory/metrics.jsonl`, and documentation. Collect real escape and review data on human-authored PRs before enabling autonomous authoring.
 - **Phase 2 — Guided scenario builder:** Add Agent A (`factory-build.yml` + `.factory/prompts/builder.md`), triggered exclusively by the `factory:go` label on an issue. Agent A builds on a `factory/<issue>-<slug>` branch, validates locally in CI, opens a draft PR, and hands off to Agent B for red-team review. If stuck after bounded retries, it applies `factory:stuck` and stops.
 - **Phase 3 — Weekly gap planning:** Extend Agent C's weekly schedule to inspect `docs/exam-coverage.md` and `docs/chaos-engineering.md` open gaps and file bounded `factory:proposed` issues for human triage. Issues never enter Phase 2 until a maintainer reviews and applies `factory:go`.

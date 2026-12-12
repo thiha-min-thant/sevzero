@@ -54,7 +54,7 @@ variables, the privileges).
 ## 2. Scaffold
 
 ```bash
-.claude/skills/new-linux-scenario/scripts/scaffold.sh <topic> <name> <service> "Title" [--ctf]
+go run ./hack/tools/scaffold linux <topic> <name> <service> "Title" [--ctf]
 ```
 
 It creates the directory from the templates in `assets/` with every

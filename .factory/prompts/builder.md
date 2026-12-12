@@ -22,7 +22,7 @@ You are the `sevzero` factory builder. You operate in one of two modes: **Build 
    - or `.claude/skills/new-k8s-scenario/SKILL.md` + `references/shortcuts.md` + `references/check-patterns.md`
 3. Choose a plain, original scenario ID `scenarios/<track>/<topic>/<name>/` filed by failure domain (not tool name), using only Ledger / `phoenix-*` / `wren-*` naming.
 4. Create branch `factory/<issue-number>-<track>-<topic>-<name>` (replace `/` with `-` so the branch name is valid and concise) from `main`.
-5. Scaffold with the skill's `scripts/scaffold.sh` and implement `scenario.yaml`, `setup.sh`, `check.sh`, `solution.sh`, and `Dockerfile` (digest-pinned `FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` for Linux) or `cluster.yaml` + `manifests/` (digest-pinned images for k8s).
+5. Scaffold with `go run ./hack/tools/scaffold <linux|k8s> ...` and implement `scenario.yaml`, `setup.sh`, `check.sh` (or `checks.yaml`), `solution.sh`, and `Dockerfile` (digest-pinned `FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` for Linux) or `cluster.yaml` + `manifests/` (digest-pinned images for k8s).
 6. Update documentation as `CLAUDE.md` requires:
    - Add the row and update counts in `docs/scenarios.md`
    - Update scenario counts in `README.md`
