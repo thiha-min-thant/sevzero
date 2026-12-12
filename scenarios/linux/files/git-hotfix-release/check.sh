@@ -2,6 +2,8 @@
 set -uo pipefail
 
 export GIT_TERMINAL_PROMPT=0
+export GIT_NO_REPLACE_OBJECTS=1
+export GIT_OPTIONAL_LOCKS=0
 
 REMOTE_DIR=/var/lib/ledger/remotes/phoenix-config.git
 WORK_DIR=/var/lib/ledger/work/phoenix-config
@@ -56,6 +58,12 @@ fi
 hooks_path=$(git -C "$WORK_DIR" config --local --get core.hooksPath 2>/dev/null || true)
 if [[ -n "$hooks_path" ]]; then
   say_fail "local git core.hooksPath must not be overridden (got '$hooks_path')"
+fi
+
+local_replace=$(git -C "$WORK_DIR" for-each-ref refs/replace 2>/dev/null || true)
+remote_replace=$(git -C "$REMOTE_DIR" for-each-ref refs/replace 2>/dev/null || true)
+if [[ -n "$local_replace" || -n "$remote_replace" ]]; then
+  say_fail "git replace refs (refs/replace/*) must not be used to spoof commit history"
 fi
 
 # 2. Local and remote main refs match
