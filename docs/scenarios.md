@@ -1,9 +1,9 @@
 # Scenario catalog
 
-156 scenarios across 28 topics:
+158 scenarios across 28 topics:
 
 - **62 `fix`** — diagnose and repair a broken environment.
-- **85 `task`** — build or configure a target state from a healthy baseline.
+- **87 `task`** — build or configure a target state from a healthy baseline.
 - **5 `ctf`** — recover a flag and submit it with `sev check --flag` without breaking the environment.
 - **4 `guided`** — step-by-step beginner walkthroughs with live progress checkpoints.
 
@@ -13,7 +13,7 @@ Scenarios are grouped by failure domain, not by tool. Runtime faults (latency, p
 
 - **Gateway API & NGINX Gateway Fabric** ([`scenarios/k8s/_addons/gateway-api`](../scenarios/k8s/_addons/gateway-api/README.md)): Gateway API v1.7.0 + NGINX Gateway Fabric v2.9.1 (`GatewayClass` `nginx`), used by all 13 `k8s/gateway/*` scenarios and `k8s/observability/trace-through-the-edge`.
 - **Cilium & Hubble** ([`scenarios/k8s/_addons/cilium`](../scenarios/k8s/_addons/cilium/README.md)): Cilium 1.20 with Hubble replacing kind's default CNI (~400 MiB initial pull, ~2 min startup), used by 13 scenarios: `k8s/observability/export-hubble-flows`, `k8s/observability/http-flows`, `k8s/observability/hubble-metrics`, `k8s/observability/one-of-five`, `k8s/networking/clusterwide-policy-tier`, `k8s/networking/egress-by-domain`, `k8s/networking/egress-gateway`, `k8s/networking/expose-with-ip-pool`, `k8s/networking/get-hostname-only`, `k8s/networking/pod-cidr-split`, `k8s/networking/spire-mutual-auth`, `k8s/networking/wireguard-between-nodes`, and `k8s/security/block-node-metadata`.
-- **Metrics Server** ([`scenarios/k8s/_addons/metrics-server`](../scenarios/k8s/_addons/metrics-server/README.md)): Metrics Server v0.9.1 (`v1beta1.metrics.k8s.io`), used by `k8s/observability/top-memory-consumer` and `k8s/resources/hpa-not-scaling`.
+- **Metrics Server** ([`scenarios/k8s/_addons/metrics-server`](../scenarios/k8s/_addons/metrics-server/README.md)): Metrics Server v0.9.1 (`v1beta1.metrics.k8s.io`), used by `k8s/observability/top-memory-consumer`, `k8s/resources/build-an-autoscaler`, and `k8s/resources/hpa-not-scaling`.
 - **Chaos Mesh** ([`scenarios/k8s/_addons/chaos-mesh`](../scenarios/k8s/_addons/chaos-mesh/README.md)): Chaos Mesh v2.8.4 + `kube-webhook-certgen` v1.6.9, used by `k8s/networking/latency-left-behind`, `k8s/resources/oom-every-minute`, and `k8s/workloads/scheduled-pod-kill`.
 
 ## Extra host tools
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 156 scenarios
+## All 158 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -40,6 +40,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a verified etcd snapshot from inside the etcd pod using its configured endpoint and TLS certificates. |
 | `k8s/dns/build-custom-dns-pod` | task | beginner | 15m | Custom DNS configuration on a pod (`dnsPolicy: None`, custom `dnsConfig` nameservers, search domain, and `ndots: 2`). |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | Fix a pod's DNS policy so it resolves cluster service names instead of using the node resolver. |
+| `k8s/dns/partner-host-in-coredns` | task | intermediate | 15m | Add a `hosts` entry with `fallthrough` for `ledger-partner.internal` and a `rewrite name` rule for `*.ledger.test` in CoreDNS without breaking cluster DNS. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | Update CoreDNS's `partner.internal` forward target to the platform resolver's current address instead of hardcoding records. |
 | `k8s/extensions/install-the-operator` | task | intermediate | 15m | Install an operator's CRD, least-privilege RBAC, and Deployment from a ConfigMap to watch `ledger` and reconcile an `ArchiveRule`. |
 | `k8s/extensions/never-scheduled` | fix | intermediate | 15m | Grant an operator's Role least-privilege access to its custom resource `status` subresource so reconciliation succeeds. |
@@ -99,6 +100,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/rbac/forbidden-settings` | fix | intermediate | 25m | Grant a Deployment's ServiceAccount least-privilege access to read the single ConfigMap it requires. |
 | `k8s/rbac/token-for-one` | fix | intermediate | 12m | Re-enable ServiceAccount token automounting in a single pod spec whose shared ServiceAccount disables it by default. |
 | `k8s/rbac/wrong-target` | fix | intermediate | 25m | Scope a misconfigured chaoskube deployment and its RBAC to `gameday` so it stops deleting `phoenix-api` pods while continuing to run. |
+| `k8s/resources/build-an-autoscaler` | task | intermediate | 15m | Create an `autoscaling/v2` `HorizontalPodAutoscaler` for `phoenix-reporter` (`minReplicas: 2`, `maxReplicas: 5`, 50% CPU target, 120s scale-down stabilization) and verify live scaling. |
 | `k8s/resources/build-limit-range` | task | beginner | 12m | Create a `LimitRange` in `ledger` setting default container CPU/memory requests and limits and verify new pods inherit them. |
 | `k8s/resources/hpa-not-scaling` | fix | intermediate | 20m | Add the missing `50m` CPU request on `phoenix-api` and raise `phoenix-api-hpa` `maxReplicas` to 4 so autoscaling works under load. |
 | `k8s/resources/oom-every-minute` | fix | intermediate | 25m | Remove a Chaos Mesh `Schedule` spawning OOM-exempt `StressChaos` pods that kill `phoenix-api` every minute instead of raising its limit. |
