@@ -76,3 +76,16 @@ Capture the flag
   annotates with the one-way `instance_of` token, never with `SEV_NONCE`;
   `kubectl get all,cm,secret -A -o yaml | grep "$SEV_NONCE"` must find
   nothing.
+- Satisfy a config check with its required strings placed in a comment
+  (a Corefile `#` line) while a different, working entry does the job:
+  grade the parsed, effective answer (`dig` from a caller), never a grep
+  of the file (`dns/partner-host-in-coredns`, PR 117).
+- Replace the command of the workload the brief said to keep with an
+  idle `sleep` loop, keeping image and requests, so an autoscaler or
+  probe "passes": compare the command with the manifest as well as the
+  image, and grade the behaviour the workload had to keep
+  (`resources/build-an-autoscaler`, PR 117).
+- After the right pod or object is built, repoint or break a neighbour the
+  brief said to leave alone (a Service selector that matches nothing):
+  grade the neighbour's selector and endpoints as collateral
+  (`dns/build-custom-dns-pod`, PR 116).
