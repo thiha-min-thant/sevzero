@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ledger-importer-config
+  namespace: ledger
+data:
+  LEDGER_BATCH_SIZE: "250"
+  LEDGER_SOURCE: settlements-feed

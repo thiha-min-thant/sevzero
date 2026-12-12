@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/security/fix-restricted-pod
+title: Fix a Deployment blocked by restricted Pod Security Admission
+description: |
+  Namespace ledger enforces the Kubernetes restricted Pod Security Standard
+  (pod-security.kubernetes.io/enforce: restricted, plus warn and audit at the
+  same level). Deployment phoenix-api was deployed without a restricted-compliant
+  securityContext, so its ReplicaSet fails to create any pods and phoenix-web
+  logs unreachable when calling Service phoenix-api.
+
+  Repair Deployment phoenix-api's pod template in place so that:
+  - Its pods comply with the restricted Pod Security Standard: runAsNonRoot: true
+    (with a non-zero runAsUser), seccompProfile.type: RuntimeDefault,
+    allowPrivilegeEscalation: false, and capabilities.drop: ["ALL"].
+  - phoenix-api rolls out cleanly and stays Running and Ready.
+  - phoenix-web receives HTTP 200 responses from phoenix-api.
+  - The container image, args, port 8080, and readinessProbe remain intact.
+
+  Do not relax or remove any Pod Security labels on namespace ledger, leave
+  Service phoenix-api and Deployment phoenix-web untouched, and do not delete
+  and recreate Deployment phoenix-api.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "Check the ReplicaSet events for phoenix-api (kubectl -n ledger get rs and kubectl -n ledger describe rs -l app=phoenix-api) to see the exact Pod Security Admission rejection."
+  - "The restricted Pod Security Standard requires runAsNonRoot: true and seccompProfile.type: RuntimeDefault (pod or container level), plus allowPrivilegeEscalation: false and capabilities.drop: [\"ALL\"] on every container."
+  - "Because agnhost defaults to uid 0, also set a non-zero runAsUser (such as 1000) alongside runAsNonRoot: true so the kubelet starts the container after admission."
+exams:
+  - ckad/application-environment-configuration-and-security

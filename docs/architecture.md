@@ -14,7 +14,8 @@ cmd/sev/                    CLI entry points (start, shell, check, hint, stop, e
   ├── internal/policy/      hardened Linux container baseline (non-root, drop ALL caps, no-new-privileges, --network none, resource caps)
   ├── internal/runtime/     Runtime interface
   │     ├── docker/         Linux track: Docker Engine API client, image build, hardened container lifecycle, stdin script streaming
-  │     └── kind/           Kubernetes track: throwaway kind cluster lifecycle, session-private kubeconfig, node shell
+  │     ├── kind/           Kubernetes track: throwaway kind cluster lifecycle, session-private kubeconfig, node shell
+  │     └── vm/             VM runtime: disposable Lima VMs (vz/qemu), SHA-512 pinned Debian 13 images, extra disks, zero host mounts
   ├── internal/session/     session state, countdown clock, shell transcripts (script(1)), runs.jsonl persistence
   ├── internal/exam/        curriculum registry (KCNA, KCSA, CKA, CKAD, CKS, CKNE, LFCS) with domain weights
   ├── internal/quiz/        YAML multiple-choice question bank loader and interactive ask loop
@@ -66,3 +67,4 @@ cmd/sev/                    CLI entry points (start, shell, check, hint, stop, e
 - **v0.2.0 / v0.2.1:** Warm shared-cluster mocks (`--warm`), `sev history`, `sev review`, `sev init`, and keyless Sigstore + SLSA release signing.
 - **v0.3.0:** `guided` walkthrough engine, two-direction Kubestronaut scenarios, and OpenSSF Best Practices Passing badge.
 - **v0.4.0:** LFCS exam registry and 24 Linux scenarios, mixed SRE interview drills (`sev mock interview`), `sev review` post-mortem summaries, 136 total scenarios, pure Go and Bash codebase, `>= 80%` CI coverage gate (88.3%), and `thiha-min-thant/homebrew-tap`.
+- **v1.0.0:** Lima Linux VM runtime (`internal/runtime/vm`), four flagship VM scenarios (`systemd`, LVM, `AppArmor`, `kubeadm` v1.34-to-v1.35 upgrade), LFCS Git workflow scenario (`141` total scenarios, zero open items across all six Kubestronaut exams), and signed multi-arch GHCR OCI packages (`ghcr.io/thiha-min-thant/sevzero`).

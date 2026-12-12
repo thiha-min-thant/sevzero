@@ -74,7 +74,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 |---|---|---|
 | **Cluster Architecture, Installation and Configuration (25%)** | | |
 | Manage RBAC | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter`, `rbac/build-least-privilege-role` | |
-| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance`, `control-plane/snapshot-of-etcd`, `control-plane/restore-etcd-snapshot`, `control-plane/ha-control-plane` | `kubeadm` installs and upgrades *(runtime: VM)* |
+| Prepare infrastructure, kubeadm, cluster lifecycle, HA control plane | `scheduling/drain-for-maintenance`, `control-plane/snapshot-of-etcd`, `control-plane/restore-etcd-snapshot`, `control-plane/ha-control-plane`, `upgrades/kubeadm-control-plane-upgrade` | |
 | Helm and Kustomize | `workloads/install-with-helm`, `workloads/kustomize-prod-overlay` | |
 | Extension interfaces, CRDs and operators | `extensions/schedule-a-report`, `extensions/never-scheduled`, `extensions/install-the-operator` | |
 | **Workloads and Scheduling (15%)** | | |
@@ -88,7 +88,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/pod-cidr-split`, `security/block-node-metadata` | |
 | CoreDNS | `dns/stub-zone-nowhere` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/expired-certificate`, `gateway/ingress-to-gateway` | |
-| Ingress | `networking/ingress-tls` | |
+| Ingress | `networking/ingress-tls`, `networking/broken-ingress-route` | |
 | **Storage (10%)** | | |
 | PVs and PVCs | `storage/unbound-claim`, `storage/claim-for-the-journal`, `storage/volume-by-hand`, `storage/class-that-keeps`, `storage/expand-a-claim` | |
 | **Troubleshooting (30%)** | | |
@@ -105,24 +105,24 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Volumes | `tls/stale-bundle`, `workloads/log-to-stdout`, `storage/claim-for-the-journal` | |
 | Workload resources | `workloads/audit-every-minute`, `workloads/reindex-in-parallel`, `workloads/agent-on-every-node` | |
 | Multi-container patterns | `workloads/log-to-stdout`, `workloads/settings-before-start` | |
-| Container images | `workloads/build-and-push-image` (Kaniko build/push) | |
+| Container images | `workloads/build-and-push-image` (Kaniko build/push), `workloads/fix-container-entrypoint` | |
 | **Application Deployment (20%)** | | |
 | Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight`, `workloads/blue-to-green` | |
 | Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip` | |
 | Helm, Kustomize | `workloads/install-with-helm`, `workloads/kustomize-prod-overlay` | |
 | **Application Observability and Maintenance (15%)** | | |
 | Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck`, `probes/broken-liveness-loop` | |
-| Container logs | `workloads/log-to-stdout` | |
+| Container logs | `workloads/log-to-stdout`, `workloads/diagnose-crash-logs` | |
 | API deprecations, debugging | `upgrades/removed-api-versions`, `workloads/debug-a-pod` | |
 | **Application Environment, Configuration and Security (25%)** | | |
 | ConfigMaps, quotas, ServiceAccounts and RBAC | `config/missing-key`, `config/stale-environment`, `resources/over-quota`, `rbac/forbidden-settings`, `rbac/account-for-the-reporter`, `rbac/token-for-one` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file` | |
 | SecurityContexts, capabilities | `security/runs-as-root`, `security/build-hardened-pod` | |
-| Admission control | `security/restricted-namespace` | |
+| Admission control | `security/restricted-namespace`, `security/fix-restricted-pod` | |
 | CRDs and operators | `extensions/schedule-a-report`, `extensions/install-the-operator` | |
 | **Services and Networking (20%)** | | |
 | Services, NetworkPolicies | `networking/no-endpoints`, `networking/guided-service-triage`, `networking/one-in-three`, `networking/default-deny-dns`, `networking/archive-ingress`, `networking/service-for-the-api`, `networking/node-port-for-the-partner` | |
-| Ingress | `networking/ingress-tls` | |
+| Ingress | `networking/ingress-tls`, `networking/broken-ingress-route` | |
 
 ### CKS
 
@@ -133,9 +133,9 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | CIS benchmark, Ingress TLS, node metadata, binary verification | `linux/supply-chain/verify-binary-checksum`, `networking/ingress-tls`, `security/block-node-metadata`, `security/cis-apiserver-hardening` | |
 | **Cluster Hardening (15%)** | | |
 | RBAC, ServiceAccounts | `rbac/forbidden-settings`, `rbac/wrong-target`, `rbac/account-for-the-reporter`, `rbac/token-for-one`, `rbac/build-least-privilege-role`, `security/reduce-host-footprint` | |
-| API access, upgrades | `security/cis-apiserver-hardening` | `kubeadm` cluster version upgrades *(runtime: VM)* |
+| API access, upgrades | `security/cis-apiserver-hardening`, `upgrades/kubeadm-control-plane-upgrade` | |
 | **System Hardening (10%)** | | |
-| seccomp, host footprint, AppArmor | `security/runs-as-root`, `security/profile-on-the-node`, `security/reduce-host-footprint` | `AppArmor` *(runtime: VM)* |
+| seccomp, host footprint, AppArmor | `security/runs-as-root`, `security/profile-on-the-node`, `security/reduce-host-footprint`, `security/apparmor-profile` | |
 | **Minimize Microservice Vulnerabilities (20%)** | | |
 | Pod security standards | `security/restricted-namespace`, `security/build-hardened-pod` | |
 | Secrets | `config/password-in-the-spec`, `config/key-as-a-file`, `security/encrypt-secrets-at-rest` | |
@@ -150,14 +150,14 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Competency | Covered by | Open |
 |---|---|---|
 | **Core Infrastructure and CNI (15%)** | | |
-| Pod connectivity (DNS, pod-to-pod) | `dns/node-resolver` | |
+| Pod connectivity (DNS, pod-to-pod) | `dns/node-resolver`, `dns/build-custom-dns-pod` | |
 | CNI plugins, IPAM and pod CIDRs, multi-interface pods | `networking/pod-cidr-split`, `networking/multi-interface-pod` (Multus) | |
-| iptables, ip, tcpdump | `networking/packet-path-debug` | |
+| iptables, ip, tcpdump | `networking/packet-path-debug`, `networking/fix-node-route-drop` | |
 | **Service Networking and DNS (25%)** | | |
 | L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip` | |
 | CoreDNS | `dns/stub-zone-nowhere`, `networking/clusterset-discovery` (`clusterset.local`) | |
-| Pod endpoint availability | `probes/healthy-but-not-ready` | |
-| kube-proxy and CNI alternatives | `networking/kube-proxy-nftables` | |
+| Pod endpoint availability | `probes/healthy-but-not-ready`, `networking/build-readiness-gate` | |
+| kube-proxy and CNI alternatives | `networking/kube-proxy-nftables`, `networking/fix-kube-proxy-cidr` | |
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/ingress-to-gateway` | |
 | **Advanced Traffic Management (20%)** | `networking/egress-gateway`, `networking/expose-with-ip-pool`, `networking/clusterset-discovery`, `gateway/llm-inference-routing` | |
 | **Network Security and Policy (25%)** | | |
@@ -175,29 +175,26 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 | Competency | Covered by | Open |
 |---|---|---|
 | **Operations Deployment (25%)** | | |
-| Diagnose, identify, manage, and troubleshoot processes and services | `linux/disk/phantom-space`, `linux/files/build-config-links`, `linux/io/flaky-writes`, `linux/load/noisy-neighbour`, `linux/process/batch-at-full-priority`, `linux/process/gone-but-not-forgotten`, `linux/process/guided-first-triage`, `linux/process/runaway-logger`, `linux/time/three-days-behind` | `systemd` unit management and journalctl *(runtime: VM)* |
-| Manage or schedule jobs for executing commands | `linux/scheduling/works-by-hand` | `cron` / `at` / `systemd` timers *(runtime: VM)* |
-| Kernel parameters, packages/repos, recovery, VMs, containers, SELinux | | Persistent/non-persistent `sysctl` kernel parameters, `libvirt` VMs, SELinux MAC, OS/filesystem recovery *(runtime: VM)* |
+| Diagnose, identify, manage, and troubleshoot processes and services | `linux/disk/phantom-space`, `linux/files/build-config-links`, `linux/io/flaky-writes`, `linux/load/noisy-neighbour`, `linux/process/batch-at-full-priority`, `linux/process/gone-but-not-forgotten`, `linux/process/guided-first-triage`, `linux/process/runaway-logger`, `linux/systemd/failed-service-unit`, `linux/time/three-days-behind` | |
+| Manage or schedule jobs for executing commands | `linux/scheduling/works-by-hand`, `linux/scheduling/build-systemd-timer` | `cron` / `at` *(runtime: VM)* |
+| Kernel parameters, packages/repos, recovery, VMs, containers, SELinux | `linux/kernel/persistent-sysctl-tuning`, `linux/kernel/fix-sysctl-override` | `libvirt` VMs, SELinux MAC, OS/filesystem recovery *(runtime: VM)* |
 | **Networking (25%)** | | |
 | Hostname resolution and local network services / reverse proxies | `linux/dns/name-not-found`, `linux/network/port-nobody-wrote-down`, `linux/network/toxic-upstream`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed` | |
-| Interfaces, IPv4/IPv6 routing, packet filtering/NAT, SSH, NTP, bridges/bonding | | `ip`/`nmcli` static networking, `nftables`/`iptables` NAT, SSH server hardening, time sync, bridges/bonding *(runtime: VM)* |
+| Interfaces, IPv4/IPv6 routing, packet filtering/NAT, SSH, NTP, bridges/bonding | `linux/network/nftables-service-firewall`, `linux/network/harden-sshd-config` | `ip`/`nmcli` static networking, time sync, bridges/bonding *(runtime: VM)* |
 | **Storage (20%)** | | |
 | Manage and troubleshoot disk space and filesystem usage | `linux/disk/phantom-space`, `linux/process/gone-but-not-forgotten` | |
-| Partitions, filesystems, swap, LVM, boot mounts, remote mounts | | Disk partitioning, `mkfs`, swap, LVM (`pv`/`vg`/`lv`), `/etc/fstab`, NFS/autofs *(runtime: VM)* |
+| Partitions, filesystems, swap, LVM, boot mounts, remote mounts | `linux/storage/extend-lvm-volume`, `linux/storage/configure-swap-volume` | Disk partitioning, NFS/autofs *(runtime: VM)* |
 | **Essential Commands (20%)** | | |
 | Search files, compare/manipulate content, archives, compression, I/O redirection, regex | `linux/config/invisible-character`, `linux/files/build-log-archive`, `linux/io/slowest-endpoints-report`, `linux/supply-chain/verify-binary-checksum` | |
-| Create, delete, copy, move files, directories, and links | `linux/files/build-config-links` | |
+| Create, delete, copy, move files, directories, and links | `linux/files/build-config-links`, `linux/files/fix-broken-symlinks` | |
 | Monitor and troubleshoot performance, constraints, SSL/TLS certificates, and basic Git workflows | `linux/files/git-hotfix-release`, `linux/limits/too-many-shards`, `linux/load/noisy-neighbour`, `linux/tls/missing-intermediate`, `linux/tls/renewed-not-installed`, `linux/tls/rotated-root`, `linux/tls/served-not-stored` | |
 | **Users and Groups (10%)** | | |
 | File permissions, ownership, and resource limits | `linux/files/build-log-archive`, `linux/limits/too-many-shards`, `linux/permissions/read-only-exports`, `linux/permissions/too-open-to-start` | Local user/group lifecycle, `/etc/sudoers`, LDAP *(runtime: VM)* |
 
 ## Runtime boundaries and open work
 
-- **Build tasks:** 75 scenarios use `type: task` and 4 use `type: guided`. Every Docker/kind-compatible Kubestronaut and LFCS competency is covered (CKAD and CKNE have zero open items); the long-term target is two exercises per competency (one repair, one build).
-- **Node shell and VM-only boundaries:** `sev shell --node <node>` (scoped to `kind get nodes --name $SEV_CLUSTER`, with transcript recording) unblocked `control-plane/broken-kubelet` and `control-plane/ha-control-plane`. Multi-node `cluster.yaml`, node-pinned pods, and `kubectl debug node` cover multi-node scheduling, static pod manifests, control-plane configs, and node `iptables`. Competencies that require a full Linux VM runtime (`v1.0.0`) stay outside Docker/kind scope:
-  - **`kubeadm` installs and cluster version upgrades** (CKA, CKS): require stopping kubelet and replacing host node binaries outside `sev`'s pinned single-image kind design.
-  - **`AppArmor`** (CKS): `kindest/node:v1.37.0` neither mounts `securityfs` nor ships `apparmor_parser`, kubelet rejects `securityContext.appArmorProfile` (`Cannot enforce AppArmor: AppArmor is not enabled on the host`), and macOS Docker Desktop's LinuxKit VM lacks the AppArmor LSM.
-  - **LFCS host-level Linux topics** (`systemd`, LVM, block partitioning/swap/`fstab`, `sysctl` kernel parameters, SELinux, `nftables`/bridges/bonding, `libvirt`): require a real kernel, PID 1 init system, and block devices rather than an unprivileged container.
+- **Build tasks:** 85 scenarios use `type: task` and 4 use `type: guided`. Every Kubestronaut exam (`KCNA`, `KCSA`, `CKA`, `CKAD`, `CKS`, `CKNE`) has zero open items across Docker, `kind`, and Lima VM runtimes, and every competency row across all five hands-on exams (`CKA`, `CKAD`, `CKS`, `CKNE`, `LFCS`) has at least two scenarios (repair + build).
+- **VM runtime (`v1.0.0`):** `internal/runtime/vm` ([docs/vm-runtime.md](vm-runtime.md)) runs disposable Lima Linux VMs (`vz` on macOS, `qemu` on Linux) with zero host mounts and stdin script streaming, covering `linux/systemd/failed-service-unit`, `linux/storage/extend-lvm-volume`, `linux/kernel/persistent-sysctl-tuning`, `linux/network/nftables-service-firewall`, `k8s/security/apparmor-profile`, and `k8s/upgrades/kubeadm-control-plane-upgrade`. Remaining host-level LFCS topics (`cron`/timers, SELinux, `libvirt`, NFS/autofs) remain open for future VM scenarios.
 - **Vendored add-ons:** Shared under `scenarios/k8s/_addons/` ([spec/scenario-format.md](../spec/scenario-format.md)): `gateway-api` (Gateway API v1.7.0 + NGINX Gateway Fabric v2.9.1), `cilium` (Cilium 1.20.5 + Hubble, CI-verified chart render, 13 scenarios), and `metrics-server` (v0.9.1). Also exercised in-repo: NGINX Gateway Fabric Inference Extension, `kube-network-policies`, NGINX Ingress controller v5.8.1, Trivy, Cosign, and Falco 0.45.2 (`modern_ebpf`). Optional future add-on: `kube-bench`.
 - **Question banks:** KCNA and KCSA each hold 180 questions (three 60-question papers), covering Kubernetes docs plus external topics (containerd, CRI-O, OCI, CNCF glossary, FinOps, Gateway API personas, OpenTelemetry, Argo CD, Flux, Helm, Prometheus; 4Cs, CIS Benchmark, Trivy, Sigstore/Cosign, Falco, NIST SP 800-190 and CSF 2.0, PCI DSS, MITRE ATT&CK for Containers). Deeper per-domain pools remain open.
 - **Mock sittings:** `--short`, `sev mock next`, and startup-time credit are shipped; sharing one pre-warmed cluster across tasks remains open to cut between-question startup waits.

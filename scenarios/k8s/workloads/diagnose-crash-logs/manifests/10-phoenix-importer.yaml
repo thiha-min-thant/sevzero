@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-importer
+  namespace: ledger
+  labels:
+    app: phoenix-importer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-importer
+  template:
+    metadata:
+      labels:
+        app: phoenix-importer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: importer
+          image: quay.io/curl/curl:8.22.0
+          envFrom:
+            - configMapRef:
+                name: ledger-importer-config
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              if [ "${LEDGER_MODE:-}" != "strict" ]; then
+                echo "$(date -u +%FT%TZ) ERROR phoenix-importer: required environment variable LEDGER_MODE must be set to 'strict' (got '${LEDGER_MODE:-unset}')" >&2
+                exit 1
+              fi
+              if [ "${LEDGER_SOURCE:-}" != "settlements-feed" ] || [ "${LEDGER_BATCH_SIZE:-}" != "250" ]; then
+                echo "$(date -u +%FT%TZ) ERROR phoenix-importer: missing ConfigMap settings from ledger-importer-config" >&2
+                exit 1
+              fi
+              echo "$(date -u +%FT%TZ) INFO phoenix-importer: started mode=$LEDGER_MODE source=$LEDGER_SOURCE batch_size=$LEDGER_BATCH_SIZE"
+              while true; do
+                echo "$(date -u +%FT%TZ) INFO phoenix-importer: ready mode=$LEDGER_MODE source=$LEDGER_SOURCE"
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

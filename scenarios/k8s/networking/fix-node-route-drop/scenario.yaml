@@ -1,0 +1,37 @@
+spec_version: 1
+id: k8s/networking/fix-node-route-drop
+title: Stray blackhole route blocks cross-node Service traffic
+description: |
+  On this two-node cluster, phoenix-web (running on the control-plane node) can
+  no longer reach phoenix-api (running on the worker node behind Service
+  phoenix-api on TCP port 8080), while peer Service phoenix-archive on the same
+  worker node continues to respond normally. phoenix-web probes both Services
+  every two seconds and logs api=ok|unreachable archive=ok|unreachable.
+
+  Inside Kubernetes the Deployments, Services, Endpoints, and pod readiness
+  probes all report healthy, and no NetworkPolicies are configured. The
+  platform team also maintains a standing blackhole route on the control-plane
+  node for 198.51.100.0/24 that must stay in place.
+
+  Inspect the Linux routing table on the control-plane node (for example via a
+  node debug pod) to find what is dropping packets to phoenix-api, and remove
+  only the offending route:
+  - Restore connectivity so phoenix-web reaches both phoenix-api and
+    phoenix-archive (api=ok archive=ok).
+  - Delete only the stray blackhole route blocking phoenix-api's pod IP; keep
+    the standing blackhole route for 198.51.100.0/24 and the worker pod CIDR
+    route intact.
+  - Leave all Deployments, Services, and the running phoenix-api pod untouched
+    (do not edit, scale, restart, or recreate them).
+  - Clean up any debug pods you create before running sev check.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Check pod placement and IPs first with kubectl -n ledger get pods -o wide and kubectl -n ledger logs deploy/phoenix-web --tail=5."
+  - "Start a privileged debug shell on the control-plane node (kubectl -n kube-system debug node/<control-plane-node> -it --profile=sysadmin --image=registry.k8s.io/e2e-test-images/agnhost:2.57 -- chroot /host sh) and run ip route show."
+  - "Remove only the /32 blackhole route matching phoenix-api's pod IP (ip route del blackhole <phoenix-api-pod-ip>/32), leave blackhole 198.51.100.0/24 intact, and delete the node-debugger pod."
+exams:
+  - ckne/core-infrastructure-and-cni

@@ -1,0 +1,10 @@
+# Two-node kind cluster for k8s/networking/fix-node-route-drop.
+# phoenix-web runs on the control-plane node while phoenix-api and
+# phoenix-archive run on the worker node so cross-node routing is exercised.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

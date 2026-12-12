@@ -7,10 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 ### Added
 
-- Linux VM runtime core (`internal/runtime/vm`) using Lima (`limactl`) with digest-pinned Debian 13 cloud images, zero host mounts, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` filtering.
-- LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), closing the last Docker-compatible open LFCS competency — bringing the catalog to 137 scenarios across 26 topics.
+- Full Linux VM runtime (`internal/runtime/vm`, [docs/vm-runtime.md](docs/vm-runtime.md)) powered by Lima (`limactl`, Apple `vz` on macOS / `qemu` on Linux) with SHA-512 pinned Debian 13 cloud images, `mounts: []`, disabled SSH agent and host port forwarding, raw extra block disks, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` / `--exclude-runtime` filtering.
+- Ten VM-runtime scenarios covering host-kernel, init-system, and storage competencies (closing all remaining open items across all six Kubestronaut exams and achieving 2+ scenarios per competency across CKA, CKAD, CKS, CKNE, and LFCS):
+  - `linux/systemd/failed-service-unit`, `linux/scheduling/build-systemd-timer`
+  - `linux/storage/extend-lvm-volume`, `linux/storage/configure-swap-volume`
+  - `linux/kernel/persistent-sysctl-tuning`, `linux/kernel/fix-sysctl-override`
+  - `linux/network/nftables-service-firewall`, `linux/network/harden-sshd-config`
+  - `k8s/security/apparmor-profile`, `k8s/upgrades/kubeadm-control-plane-upgrade`
+- Nine additional two-direction Kubernetes and Linux scenarios (`k8s/networking/broken-ingress-route`, `k8s/workloads/fix-container-entrypoint`, `k8s/workloads/diagnose-crash-logs`, `k8s/security/fix-restricted-pod`, `k8s/dns/build-custom-dns-pod`, `k8s/networking/build-readiness-gate`, `k8s/networking/fix-kube-proxy-cidr`, `k8s/networking/fix-node-route-drop`, `linux/files/fix-broken-symlinks`), bringing the catalog to 156 scenarios across 28 topics (158 with PR #117).
+- LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), bringing the catalog to 141 scenarios across 27 topics.
+- Signed multi-arch OCI container package publishing (`packaging/oci/Dockerfile`, `ghcr.io/thiha-min-thant/sevzero`) with keyless Sigstore `cosign` signing and SLSA build provenance in `.github/workflows/release.yml`.
+
+### Fixed
+
+- Retry the initial `wren-probe` ClusterIP check in `k8s/networking/expose-with-ip-pool/setup.sh` while Cilium syncs the new EndpointSlice into its eBPF service map.
 
 ## [0.4.1] - 2026-12-11
 

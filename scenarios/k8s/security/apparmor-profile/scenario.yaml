@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/security/apparmor-profile
+title: Load a host AppArmor profile and enforce it on a Kubernetes pod
+description: |
+  The security team staged an AppArmor profile at
+  `/etc/apparmor.d/ledger-deny-write` (profile name `ledger-deny-write`) that
+  blocks writes under `/tmp/` and `/var/tmp/`. On this node, the profile has
+  not been loaded into the kernel yet, and Pod `phoenix-writer` in namespace
+  `ledger` is running unconfined.
+
+  Enforce the AppArmor profile on `phoenix-writer`:
+
+  1. Load `/etc/apparmor.d/ledger-deny-write` into the host kernel in
+     `enforce` mode (`apparmor_parser -r`).
+  2. Recreate Pod `phoenix-writer` in namespace `ledger` (keeping its image,
+     command, and `app=phoenix-writer` label) with
+     `securityContext.appArmorProfile` set to `type: Localhost` and
+     `localhostProfile: ledger-deny-write`.
+  3. Confirm `phoenix-writer` is `Running` and `Ready`, `/proc/1/attr/apparmor/current`
+     inside the container reports `ledger-deny-write (enforce)`, and writing
+     inside `/tmp/` is denied by the kernel.
+  4. Leave `/etc/apparmor.d/ledger-deny-write` and Pod `phoenix-control` in
+     namespace `ledger` intact.
+track: k8s
+topic: security
+level: intermediate
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+privileges:
+  - root
+  - network
+hints:
+  - "Check the staged profile at `/etc/apparmor.d/ledger-deny-write` and verify loaded profiles with `aa-status` or `cat /sys/kernel/security/apparmor/profiles`."
+  - "Load the profile with `apparmor_parser -r /etc/apparmor.d/ledger-deny-write`, then export the pod spec with `kubectl -n ledger get pod phoenix-writer -o yaml > /tmp/writer.yaml`."
+  - "Add `securityContext: { appArmorProfile: { type: Localhost, localhostProfile: ledger-deny-write } }` to the pod or container spec, run `kubectl replace --force -f /tmp/writer.yaml`, and test `kubectl -n ledger exec phoenix-writer -- touch /tmp/test`."
+exams:
+  - cks/system-hardening

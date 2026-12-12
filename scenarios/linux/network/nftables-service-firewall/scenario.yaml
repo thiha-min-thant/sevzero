@@ -1,0 +1,38 @@
+spec_version: 1
+id: linux/network/nftables-service-firewall
+title: Configure a persistent nftables firewall blocking an exposed admin port
+description: |
+  Two local services are running on this host:
+  - `phoenix-api` on TCP port `8080` (must remain reachable)
+  - `phoenix-admin` on TCP port `9090` (currently exposed and must be blocked)
+
+  Configure `nftables` persistently without breaking SSH or `phoenix-api`:
+
+  1. Create a persistent `/etc/nftables.conf` defining table `inet ledger_fw`
+     with an `input` filter chain (`type filter hook input priority 0; policy accept;`)
+     that explicitly allows TCP port `8080` and drops TCP port `9090`.
+  2. Load `/etc/nftables.conf` into the active kernel ruleset (`nft -f /etc/nftables.conf`)
+     and enable `nftables.service` at boot (`systemctl enable nftables`).
+  3. Confirm TCP `8080` still responds (`http://127.0.0.1:8080/`) while TCP
+     `9090` is blocked by the kernel firewall.
+  4. Leave both `phoenix-api.service` and `phoenix-admin.service` running
+     (block port `9090` at the firewall layer, do not stop `phoenix-admin`).
+track: linux
+topic: network
+level: intermediate
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+privileges:
+  - root
+  - network
+hints:
+  - "Verify both services are running with `ss -tlnp` and `curl -s http://127.0.0.1:8080/` and `curl -s http://127.0.0.1:9090/`."
+  - "Write `/etc/nftables.conf` with `table inet ledger_fw { chain input { type filter hook input priority 0; policy accept; tcp dport 8080 accept; tcp dport 9090 drop; } }`."
+  - "Load and enable it with `nft -f /etc/nftables.conf && systemctl enable --now nftables`, then check `nft list table inet ledger_fw`."
+exams:
+  - lfcs/networking

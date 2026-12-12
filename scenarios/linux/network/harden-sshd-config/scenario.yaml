@@ -1,0 +1,35 @@
+spec_version: 1
+id: linux/network/harden-sshd-config
+title: Harden sshd with a drop-in configuration and reload safely
+description: |
+  Security review flagged that the OpenSSH daemon (`ssh.service`) on this
+  Ledger host has not yet been hardened with the standard drop-in policy.
+
+  Apply the SSH hardening policy without breaking key-based SSH access:
+
+  1. Create `/etc/ssh/sshd_config.d/99-ledger.conf` setting:
+     - `PermitRootLogin no`
+     - `PasswordAuthentication no`
+     - `MaxAuthTries 3`
+  2. Do not disable `PubkeyAuthentication` or break key-based SSH login.
+  3. Validate the full OpenSSH server configuration with `sshd -t`.
+  4. Reload `ssh.service` cleanly (`systemctl reload ssh.service`) and confirm
+     it remains `active` and serves the effective settings (`sshd -T`).
+track: linux
+topic: network
+level: beginner
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+privileges:
+  - root
+hints:
+  - "Inspect the effective OpenSSH configuration with `sshd -T | grep -E '^(permitrootlogin|passwordauthentication|maxauthtries|pubkeyauthentication) '`."
+  - "Write `PermitRootLogin no`, `PasswordAuthentication no`, and `MaxAuthTries 3` to `/etc/ssh/sshd_config.d/99-ledger.conf`."
+  - "Validate with `sshd -t`, reload with `systemctl reload ssh.service`, and verify with `systemctl is-active ssh.service` and `sshd -T`."
+exams:
+  - lfcs/networking

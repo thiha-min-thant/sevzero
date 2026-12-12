@@ -1,0 +1,42 @@
+spec_version: 1
+id: k8s/upgrades/kubeadm-control-plane-upgrade
+title: Upgrade a kubeadm control-plane node from Kubernetes v1.34 to v1.35
+description: |
+  This single-node `kubeadm` cluster is running Kubernetes `v1.34` and hosts
+  the `ledger/phoenix-api` Deployment. Perform an in-place minor version
+  upgrade of the control plane and node components to `v1.35`.
+
+  Complete the upgrade:
+
+  1. Switch `/etc/apt/sources.list.d/kubernetes.list` from `v1.34` to `v1.35`
+     (refreshing `/etc/apt/keyrings/kubernetes-apt-keyring.gpg` for `v1.35`).
+  2. Upgrade `kubeadm` to `1.35.*` first (`apt-mark unhold kubeadm`, install,
+     `apt-mark hold kubeadm`).
+  3. Upgrade the control plane with `kubeadm upgrade plan` and
+     `kubeadm upgrade apply v1.35.x -y` (using the latest `1.35.*` patch from
+     `kubeadm version -o short`).
+  4. Drain the node, upgrade `kubelet` and `kubectl` to `1.35.*`, run
+     `systemctl daemon-reload && systemctl restart kubelet`, and uncordon the
+     node.
+  5. Confirm the node is `Ready` and schedulable on `v1.35.*`, `kube-apiserver`
+     serves `v1.35.*`, and `ledger/phoenix-api` stays `Available` and intact.
+track: k8s
+topic: upgrades
+level: advanced
+time_limit: 25m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 3GiB
+  disk: 15GiB
+privileges:
+  - root
+  - network
+hints:
+  - "Inspect the current versions with `kubectl get nodes -o wide`, `kubeadm version -o short`, and `cat /etc/apt/sources.list.d/kubernetes.list`."
+  - "Update `/etc/apt/sources.list.d/kubernetes.list` to `v1.35`, update the keyring from `https://pkgs.k8s.io/core:/stable:/v1.35/deb/Release.key`, then `apt-mark unhold kubeadm && apt-get update && apt-get install -y kubeadm && apt-mark hold kubeadm`."
+  - "Run `kubeadm upgrade apply \"$(kubeadm version -o short)\" -y`, drain the node, upgrade `kubelet` and `kubectl`, restart `kubelet`, and `kubectl uncordon` the node."
+exams:
+  - cka/cluster-architecture-installation-and-configuration
+  - cks/cluster-hardening

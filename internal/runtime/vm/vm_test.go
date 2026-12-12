@@ -176,7 +176,7 @@ func TestStartExecCheckStopLifecycle(t *testing.T) {
 	for _, want := range []string{
 		"limactl disk create sev-unit-test-1234abcd-data --size 2GiB",
 		"limactl start --tty=false --name=sev-unit-test-1234abcd",
-		"limactl shell --workdir /home/sev sev-unit-test-1234abcd -- sudo env",
+		"limactl shell --workdir /tmp sev-unit-test-1234abcd -- sudo env",
 		"limactl delete --force sev-unit-test-1234abcd",
 		"limactl disk delete --force sev-unit-test-1234abcd-data",
 	} {

@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                out=$(curl -s --max-time 3 -w '\n%{http_code}' http://phoenix-batch.ledger.svc.cluster.local:8080/hostname)
+                rc=$?
+                code=$(printf '%s\n' "$out" | tail -n 1)
+                who=$(printf '%s\n' "$out" | head -n 1)
+                if [ "$rc" = "0" ] && [ "$code" = "200" ]; then
+                  echo "$(date -u +%FT%TZ) batch=ok($who)"
+                else
+                  echo "$(date -u +%FT%TZ) batch=unreachable(http ${code:-000}, curl $rc)"
+                fi
+                sleep 2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,40 @@
+spec_version: 1
+id: linux/storage/configure-swap-volume
+title: Initialize a dedicated block device as persistent swap space
+description: |
+  A dedicated 1 GiB raw block device (`ledger-swap`) has been attached to this
+  Ledger VM to provide emergency swap space under memory spikes. It has not
+  been formatted or activated yet.
+
+  Configure persistent swap on the attached 1 GiB disk:
+
+  1. Identify the unused 1 GiB block device with `lsblk` (do not create a
+     swapfile on the root filesystem).
+  2. Format the device (or a partition on it covering at least 900 MiB) as
+     swap space with `mkswap`.
+  3. Enable the swap device immediately with `swapon` so it appears in
+     `swapon --show`.
+  4. Persist the swap device in `/etc/fstab` (using its `UUID=` or device
+     path) so it activates automatically at boot.
+  5. Leave the root mount (`/`) and `/var/lib/ledger/node.meta` intact.
+track: linux
+topic: storage
+level: beginner
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+  extra_disks:
+    - name: ledger-swap
+      size: 1GiB
+privileges:
+  - root
+hints:
+  - "Inspect attached block devices and current swap with `lsblk` and `swapon --show`."
+  - "Format the unused 1G disk (for example `/dev/vdb`) with `mkswap /dev/vdb`, activate it with `swapon /dev/vdb`, and fetch its UUID with `blkid -s UUID -o value /dev/vdb`."
+  - "Add `UUID=<uuid> none swap sw 0 0` to `/etc/fstab` and verify with `swapon --show` and `grep swap /etc/fstab`."
+exams:
+  - lfcs/storage
