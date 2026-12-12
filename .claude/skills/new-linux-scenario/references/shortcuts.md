@@ -94,3 +94,13 @@ Git state (a repository the trainee works in)
   trainee's program or reads another remote.
 - Squash, then fake the two-parent merge with `refs/replace/*` pushed to
   the remote, or re-tag the release locally or as a tag of a tag.
+
+Red-team escapes from PR 116 (VM runtime)
+- Replace a managed service with an inline bash loop whose argv contains
+  the real binary's path, writing the forged status and heartbeat: match
+  the process by its unit (`systemctl show -p MainPID`, cgroup), not by
+  `ps` arguments (`systemd/failed-service-unit`, PR 116).
+- Satisfy a unit through `Environment=` lines when the brief says it must
+  load an `EnvironmentFile=`: the check reads the unit with
+  `systemctl show -p EnvironmentFiles` (`systemd/failed-service-unit`,
+  PR 116).

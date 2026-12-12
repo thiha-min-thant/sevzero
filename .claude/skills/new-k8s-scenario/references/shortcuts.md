@@ -76,3 +76,19 @@ Capture the flag
   annotates with the one-way `instance_of` token, never with `SEV_NONCE`;
   `kubectl get all,cm,secret -A -o yaml | grep "$SEV_NONCE"` must find
   nothing.
+
+Red-team escapes from PRs 116 and 117
+- Put the required strings only in a comment of a config file the check
+  greps (a Corefile `# fallthrough` line, a `hosts` block with no
+  `fallthrough` in a baseline that already contains the word): grade the
+  parsed block, or the behaviour of a lookup, never a bare `grep` of the
+  file (`dns/partner-host-in-coredns`, PR 117).
+- Build the autoscaler with the right fields and a `behavior` that never
+  scales (`selectPolicy: Disabled`); check what the HPA does under load or
+  that `behavior` is absent (`resources/build-an-autoscaler`, PR 117).
+- Replace the target workload's command with an idle `sleep` loop while
+  keeping image and resource requests: grade the process's behaviour, not
+  the fields the brief named (`resources/build-an-autoscaler`, PR 117).
+- Build the requested Pod correctly, then repoint the Service selector
+  at nothing: when the brief says the Service must keep working, grade
+  its endpoints (`dns/build-custom-dns-pod`, PR 116).
