@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-reporter
+  namespace: ledger
+  labels:
+    app: phoenix-reporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-reporter
+  template:
+    metadata:
+      labels:
+        app: phoenix-reporter
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reporter
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'kill "${srv:-}" 2>/dev/null || true; exit 0' TERM
+              nc -lk -p 8080 -e /bin/sh -c '
+                IFS= read -r req || true
+                cr=$(printf "\r")
+                while IFS= read -r hdr; do
+                  [ -z "${hdr%"$cr"}" ] && break
+                done
+                case "$req" in
+                  GET\ /work*)
+                    awk "BEGIN { getline t < \"/proc/uptime\"; split(t, a); s=a[1]; x=0; do { for (i=0; i<4000; i++) x += sqrt(i); close(\"/proc/uptime\"); getline t < \"/proc/uptime\"; split(t, a) } while (a[1]-s < 0.04) }"
+                    ;;
+                esac
+                printf "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n"
+              ' &
+              srv=$!
+              wait "$srv"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

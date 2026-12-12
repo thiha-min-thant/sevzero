@@ -81,12 +81,12 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | ConfigMaps and Secrets | `config/missing-key`, `config/stale-environment`, `tls/stale-bundle`, `config/password-in-the-spec`, `config/key-as-a-file` | |
 | Rolling updates and rollbacks | `workloads/stuck-rollout`, `workloads/canary-by-replicas`, `workloads/rolling-without-a-dip` | |
 | Robust, self-healing deployments | `probes/restart-when-stuck`, `probes/broken-liveness-loop`, `workloads/guided-first-deployment` | |
-| Autoscaling | `resources/hpa-not-scaling` | |
+| Autoscaling | `resources/hpa-not-scaling`, `resources/build-an-autoscaler` | |
 | Admission and scheduling | `resources/over-quota`, `resources/build-limit-range`, `workloads/agent-on-every-node`, `scheduling/nowhere-to-run`, `scheduling/drain-for-maintenance`, `scheduling/two-and-two`, `scheduling/first-in-line`, `scheduling/fast-disks-only` | |
 | **Servicing and Networking (20%)** | | |
 | Pod connectivity, Services and endpoints | `networking/no-endpoints`, `networking/guided-service-triage`, `dns/node-resolver`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip`, `networking/expose-with-ip-pool` | |
 | Network Policies | `networking/default-deny-dns`, `networking/archive-ingress`, `networking/pod-cidr-split`, `security/block-node-metadata` | |
-| CoreDNS | `dns/stub-zone-nowhere` | |
+| CoreDNS | `dns/stub-zone-nowhere`, `dns/partner-host-in-coredns` | |
 | Gateway API | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/https-listener`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/expired-certificate`, `gateway/ingress-to-gateway` | |
 | Ingress | `networking/ingress-tls`, `networking/broken-ingress-route` | |
 | **Storage (10%)** | | |
@@ -108,7 +108,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | Container images | `workloads/build-and-push-image` (Kaniko build/push), `workloads/fix-container-entrypoint` | |
 | **Application Deployment (20%)** | | |
 | Canary and blue/green with primitives | `workloads/canary-by-replicas`, `gateway/canary-by-weight`, `workloads/blue-to-green` | |
-| Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip` | |
+| Rolling updates | `workloads/stuck-rollout`, `workloads/rolling-without-a-dip`, `resources/build-an-autoscaler` | |
 | Helm, Kustomize | `workloads/install-with-helm`, `workloads/kustomize-prod-overlay` | |
 | **Application Observability and Maintenance (15%)** | | |
 | Probes | `probes/healthy-but-not-ready`, `probes/restart-when-stuck`, `probes/broken-liveness-loop` | |
@@ -155,7 +155,7 @@ Entries marked *(runtime: VM)* require a full Linux VM runtime outside `kind`; s
 | iptables, ip, tcpdump | `networking/packet-path-debug`, `networking/fix-node-route-drop` | |
 | **Service Networking and DNS (25%)** | | |
 | L4 Services, service traffic | `networking/no-endpoints`, `networking/one-in-three`, `networking/latency-left-behind`, `networking/service-for-the-api`, `networking/node-port-for-the-partner`, `networking/stay-on-the-node`, `networking/preserve-client-ip` | |
-| CoreDNS | `dns/stub-zone-nowhere`, `networking/clusterset-discovery` (`clusterset.local`) | |
+| CoreDNS | `dns/stub-zone-nowhere`, `dns/partner-host-in-coredns`, `networking/clusterset-discovery` (`clusterset.local`) | |
 | Pod endpoint availability | `probes/healthy-but-not-ready`, `networking/build-readiness-gate` | |
 | kube-proxy and CNI alternatives | `networking/kube-proxy-nftables`, `networking/fix-kube-proxy-cidr` | |
 | Gateway API (Gateway, HTTPRoutes) | `gateway/expose-the-api`, `gateway/route-not-allowed`, `gateway/backend-not-permitted`, `gateway/canary-by-weight`, `gateway/paths-and-headers`, `gateway/moved-and-marked`, `gateway/match-and-mirror`, `gateway/ingress-to-gateway` | |
@@ -193,7 +193,7 @@ LFCS scenarios run inside hardened Docker containers today (non-root, dropped ca
 
 ## Runtime boundaries and open work
 
-- **Build tasks:** 85 scenarios use `type: task` and 4 use `type: guided`. Every Kubestronaut exam (`KCNA`, `KCSA`, `CKA`, `CKAD`, `CKS`, `CKNE`) has zero open items across Docker, `kind`, and Lima VM runtimes, and every competency row across all five hands-on exams (`CKA`, `CKAD`, `CKS`, `CKNE`, `LFCS`) has at least two scenarios (repair + build).
+- **Build tasks:** 87 scenarios use `type: task` and 4 use `type: guided`. Every Kubestronaut exam (`KCNA`, `KCSA`, `CKA`, `CKAD`, `CKS`, `CKNE`) has zero open items across Docker, `kind`, and Lima VM runtimes, and every competency row across all five hands-on exams (`CKA`, `CKAD`, `CKS`, `CKNE`, `LFCS`) has at least two scenarios (repair + build).
 - **VM runtime (`v1.0.0`):** `internal/runtime/vm` ([docs/vm-runtime.md](vm-runtime.md)) runs disposable Lima Linux VMs (`vz` on macOS, `qemu` on Linux) with zero host mounts and stdin script streaming, covering `linux/systemd/failed-service-unit`, `linux/storage/extend-lvm-volume`, `linux/kernel/persistent-sysctl-tuning`, `linux/network/nftables-service-firewall`, `k8s/security/apparmor-profile`, and `k8s/upgrades/kubeadm-control-plane-upgrade`. Remaining host-level LFCS topics (`cron`/timers, SELinux, `libvirt`, NFS/autofs) remain open for future VM scenarios.
 - **Vendored add-ons:** Shared under `scenarios/k8s/_addons/` ([spec/scenario-format.md](../spec/scenario-format.md)): `gateway-api` (Gateway API v1.7.0 + NGINX Gateway Fabric v2.9.1), `cilium` (Cilium 1.20.5 + Hubble, CI-verified chart render, 13 scenarios), and `metrics-server` (v0.9.1). Also exercised in-repo: NGINX Gateway Fabric Inference Extension, `kube-network-policies`, NGINX Ingress controller v5.8.1, Trivy, Cosign, and Falco 0.45.2 (`modern_ebpf`). Optional future add-on: `kube-bench`.
 - **Question banks:** KCNA and KCSA each hold 180 questions (three 60-question papers), covering Kubernetes docs plus external topics (containerd, CRI-O, OCI, CNCF glossary, FinOps, Gateway API personas, OpenTelemetry, Argo CD, Flux, Helm, Prometheus; 4Cs, CIS Benchmark, Trivy, Sigstore/Cosign, Falco, NIST SP 800-190 and CSF 2.0, PCI DSS, MITRE ATT&CK for Containers). Deeper per-domain pools remain open.
