@@ -1,8 +1,8 @@
 # Scenario catalog
 
-137 scenarios across 26 topics:
+138 scenarios across 27 topics:
 
-- **53 `fix`** — diagnose and repair a broken environment.
+- **54 `fix`** — diagnose and repair a broken environment.
 - **75 `task`** — build or configure a target state from a healthy baseline.
 - **5 `ctf`** — recover a flag and submit it with `sev check --flag` without breaking the environment.
 - **4 `guided`** — step-by-step beginner walkthroughs with live progress checkpoints.
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 137 scenarios
+## All 138 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -161,6 +161,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/supply-chain/harden-release-artifacts` | fix | intermediate | 20m | Remediate HIGH/CRITICAL `trivy config` findings, `:latest` tags, and insecure defaults in `phoenix-api`'s `Dockerfile` and `deployment.yaml` without suppressions. |
 | `linux/supply-chain/verify-binary-checksum` | fix | beginner | 15m | Verify `/opt/ledger/bin/` against `SHA256SUMS` and replace only the tampered binary from the staged archive with mode `0755`. |
 | `linux/supply-chain/verify-signatures-and-sbom` | task | intermediate | 15m | Verify staged archives offline with `cosign verify-blob`, promote valid `.tar` files to `/srv/ledger/approved/`, and generate a Trivy SPDX JSON SBOM. |
+| `linux/systemd/failed-service-unit` | fix | intermediate | 15m | Repair a failing `phoenix-worker.service` systemd unit (`EnvironmentFile`, `ExecStart`, `Restart`), enable it at boot, and verify live `journald` heartbeats (VM runtime). |
 | `linux/time/three-days-behind` | fix | intermediate | 20m | Remove a preloaded `libfaketime` configuration from a service supervisor's env file that makes a signer reject valid tokens. |
 | `linux/tls/missing-intermediate` | fix | intermediate | 20m | Serve the missing intermediate CA certificate alongside the gateway's leaf certificate while keeping the reporter trusting only the root CA. |
 | `linux/tls/renewed-not-installed` | fix | intermediate | 20m | Install the PKI team's staged renewal certificate and key in place of the gateway's expired certificate. |

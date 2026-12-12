@@ -208,7 +208,7 @@ func (r *Runtime) Exec(ctx context.Context, sess *session.Session, script []byte
 	execCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	args := []string{"shell", "--workdir", "/home/sev", instance, "--", "sudo", "env"}
+	args := []string{"shell", "--workdir", "/tmp", instance, "--", "sudo", "env"}
 	args = append(args, opts.Env...)
 	args = append(args, "bash", "-s")
 
@@ -241,9 +241,9 @@ func (r *Runtime) Shell(ctx context.Context, sess *session.Session, transcript i
 
 	var shellArgs []string
 	if sess.Runtime[keyVMRoot] == "true" {
-		shellArgs = []string{"shell", "--workdir", "/root", instance, "--", "sudo", "-i"}
+		shellArgs = []string{"shell", "--workdir", "/tmp", instance, "--", "sudo", "-i"}
 	} else {
-		shellArgs = []string{"shell", "--workdir", "/home/sev", instance, "--", "sudo", "-iu", "sev"}
+		shellArgs = []string{"shell", "--workdir", "/tmp", instance, "--", "sudo", "-iu", "sev"}
 	}
 
 	name := r.lima

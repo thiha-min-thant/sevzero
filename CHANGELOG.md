@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- First VM-runtime LFCS scenario `linux/systemd/failed-service-unit` (`systemd` unit repair, `daemon-reload`, boot enablement, and `journald` verification on a disposable Lima Debian 13 VM) — bringing the catalog to 138 scenarios across 27 topics.
 - Linux VM runtime core (`internal/runtime/vm`) using Lima (`limactl`) with digest-pinned Debian 13 cloud images, zero host mounts, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` filtering.
 - LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), closing the last Docker-compatible open LFCS competency — bringing the catalog to 137 scenarios across 26 topics.
 

@@ -54,14 +54,14 @@ case "${EVENT:-}" in
 esac
 
 if [ -n "$base" ]; then
-  if ! ids=$("$SEV" validate --since "$base" --list 2>"$notes"); then
+  if ! ids=$("$SEV" validate --since "$base" --exclude-runtime vm --list 2>"$notes"); then
     cat "$notes" >&2
     echo "plan: the scenarios to validate could not be listed" >&2
     exit 1
   fi
 else
   echo "every scenario: $why" >"$notes"
-  ids=$("$SEV" validate --all --list)
+  ids=$("$SEV" validate --all --exclude-runtime vm --list)
 fi
 cat "$notes" >&2
 

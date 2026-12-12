@@ -12,11 +12,12 @@ import (
 
 func newValidateCmd(a *app) *cobra.Command {
 	var (
-		all           bool
-		keep          bool
-		since         string
-		list          bool
-		runtimeFilter string
+		all            bool
+		keep           bool
+		since          string
+		list           bool
+		runtimeFilter  string
+		excludeRuntime string
 	)
 	cmd := &cobra.Command{
 		Use:               "validate <scenario> | --all | --since <revision>",
@@ -82,12 +83,17 @@ one id per line, and stops; CI deals that list over its runners.`,
 				return errors.New("pass exactly one of: a scenario, --all, --since <revision>")
 			}
 
-			if runtimeFilter != "" {
+			if runtimeFilter != "" || excludeRuntime != "" {
 				var filtered []*scenario.Spec
 				for _, spec := range specs {
-					if spec.EffectiveRuntime() == runtimeFilter {
-						filtered = append(filtered, spec)
+					eff := spec.EffectiveRuntime()
+					if runtimeFilter != "" && eff != runtimeFilter {
+						continue
 					}
+					if excludeRuntime != "" && eff == excludeRuntime {
+						continue
+					}
+					filtered = append(filtered, spec)
 				}
 				specs = filtered
 			}
@@ -136,5 +142,6 @@ one id per line, and stops; CI deals that list over its runners.`,
 	cmd.Flags().StringVar(&since, "since", "", "validate what the changes since this git revision can affect")
 	cmd.Flags().BoolVar(&list, "list", false, "print the scenarios that would be validated, one id per line, and stop")
 	cmd.Flags().StringVar(&runtimeFilter, "runtime", "", "limit validation to one runtime backend (docker, kind, vm)")
+	cmd.Flags().StringVar(&excludeRuntime, "exclude-runtime", "", "skip scenarios using this runtime backend (docker, kind, vm)")
 	return cmd
 }

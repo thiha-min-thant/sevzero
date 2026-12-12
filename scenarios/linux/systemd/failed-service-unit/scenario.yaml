@@ -1,0 +1,38 @@
+spec_version: 1
+id: linux/systemd/failed-service-unit
+title: Repair a failing systemd unit, enable it at boot, and verify journald
+description: |
+  The `phoenix-worker.service` systemd unit on this host is failing to start
+  after a configuration deployment. Use `systemctl` and `journalctl` to
+  diagnose why it fails and repair the unit.
+
+  Complete the repair:
+
+  1. Fix `/etc/systemd/system/phoenix-worker.service` so it loads
+     `/etc/ledger/worker.env`, invokes `/usr/local/bin/phoenix-worker` cleanly,
+     runs as user `sev`, and automatically restarts on failure
+     (`Restart=on-failure` or `Restart=always`).
+  2. Reload the systemd manager configuration, start `phoenix-worker.service`,
+     and enable it to start at boot (`multi-user.target`).
+  3. Confirm `phoenix-worker.service` is `active` and `enabled`, logs healthy
+     heartbeats to `journald`, and writes live heartbeats to
+     `/var/lib/ledger/status/worker.status`.
+  4. Leave `/usr/local/bin/phoenix-worker` and `/etc/ledger/worker.env` intact.
+track: linux
+topic: systemd
+level: intermediate
+time_limit: 15m
+type: fix
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+privileges:
+  - root
+hints:
+  - "Inspect the unit status and logs with `systemctl status phoenix-worker.service` and `journalctl -u phoenix-worker.service --no-pager`."
+  - "Check `/etc/systemd/system/phoenix-worker.service`: fix `EnvironmentFile=/etc/ledger/worker.env`, remove `--bad-flag` from `ExecStart`, and set `Restart=on-failure`."
+  - "Run `systemctl daemon-reload && systemctl enable --now phoenix-worker.service`, then verify `systemctl is-active phoenix-worker.service` and `cat /var/lib/ledger/status/worker.status`."
+exams:
+  - lfcs/operations-deployment
