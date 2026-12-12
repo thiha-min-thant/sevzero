@@ -127,8 +127,16 @@ kubectl -n "$NS" rollout status deploy/phoenix-api --timeout="$(budget 120)s" >/
 kubectl -n "$NS" rollout status deploy/wren-probe --timeout="$(budget 120)s" >/dev/null || die "wren-probe did not roll out"
 
 # Confirm starting state: internal ClusterIP answers, phoenix-internal has no IP.
+# Retry briefly while Cilium finishes syncing the new EndpointSlice into its eBPF map.
 api_ip=$(k -n "$NS" get svc phoenix-api -o jsonpath='{.spec.clusterIP}')
-reply=$(k -n "$NS" exec deploy/wren-probe -- curl -sS --max-time 5 "http://$api_ip:8080/hostname" 2>&1 || true)
+reply=""
+for _ in $(seq 1 15); do
+  reply=$(k -n "$NS" exec deploy/wren-probe -- curl -sS --max-time 5 "http://$api_ip:8080/hostname" 2>&1 || true)
+  case "$reply" in
+    phoenix-api-*) break ;;
+  esac
+  sleep 1
+done
 case "$reply" in
   phoenix-api-*) ;;
   *) cilium_die "wren-probe cannot reach internal Service phoenix-api ($api_ip:8080): ${reply:-no reply}" ;;
