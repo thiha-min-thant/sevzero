@@ -1,9 +1,9 @@
 # Scenario catalog
 
-138 scenarios across 27 topics:
+141 scenarios across 27 topics:
 
 - **54 `fix`** — diagnose and repair a broken environment.
-- **75 `task`** — build or configure a target state from a healthy baseline.
+- **78 `task`** — build or configure a target state from a healthy baseline.
 - **5 `ctf`** — recover a flag and submit it with `sev check --flag` without breaking the environment.
 - **4 `guided`** — step-by-step beginner walkthroughs with live progress checkpoints.
 
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 138 scenarios
+## All 141 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -104,6 +104,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/scheduling/nowhere-to-run` | fix | intermediate | 15m | Add the missing toleration to a pending pod template so it schedules on its targeted tainted node without altering node taints or labels. |
 | `k8s/scheduling/two-and-two` | task | advanced | 15m | Add a strict topology spread constraint and roll the Deployment so four replicas split evenly 2-and-2 across two zones. |
 | `k8s/security/apiserver-audit-log` | task | intermediate | 15m | Configure `kube-apiserver` with `/etc/kubernetes/audit/policy.yaml` (`ledger` Secrets `RequestResponse`, Pods `Metadata`, ConfigMaps `None`) and log to `/var/log/kubernetes/audit/audit.log`. |
+| `k8s/security/apparmor-profile` | task | intermediate | 15m | Load `/etc/apparmor.d/ledger-deny-write` into the host kernel in enforce mode and apply `securityContext.appArmorProfile` (`Localhost`) to `ledger/phoenix-writer` (VM runtime). |
 | `k8s/security/block-node-metadata` | task | intermediate | 12m | Create egress NetworkPolicy `deny-metadata-egress` on `phoenix-web` allowing DNS and blocking `169.254.169.254/32` while keeping `phoenix-api` reachable. |
 | `k8s/security/build-hardened-pod` | task | beginner | 12m | Deploy a hardened `phoenix-api` pod running as non-root with read-only root filesystem, dropped capabilities, and `RuntimeDefault` seccomp. |
 | `k8s/security/cis-apiserver-hardening` | fix | intermediate | 20m | Disable `--anonymous-auth` and `--profiling` on `kube-apiserver` and remove the anonymous ClusterRoleBinding so unauthenticated `/api/*` calls return 401. |
@@ -122,6 +123,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/supply-chain/only-known-registries` | task | advanced | 15m | Create a `ValidatingAdmissionPolicy` and binding rejecting pods in one namespace whose containers or init containers use unapproved registries. |
 | `k8s/supply-chain/scan-running-images` | fix | intermediate | 20m | Scan three digest-pinned Deployments with `wren-scanner`'s Trivy DB for CVE-2024-37371 and update only the vulnerable Deployment to `quay.io/curl/curl:8.22.0`. |
 | `k8s/tls/stale-bundle` | fix | intermediate | 25m | Add both old and new root CAs to the reporter's trust ConfigMap and fix its mount so bundle updates propagate without touching the servers. |
+| `k8s/upgrades/kubeadm-control-plane-upgrade` | task | advanced | 25m | Upgrade a single-node `kubeadm` control plane, `kubelet`, and `kubectl` in place from Kubernetes `v1.34` to `v1.35` with drain/uncordon and zero workload loss (VM runtime). |
 | `k8s/upgrades/removed-api-versions` | task | intermediate | 12m | Update legacy CronJob, PodDisruptionBudget, and Ingress manifests to served API versions and replace the deprecated ingress-class annotation. |
 | `k8s/workloads/agent-on-every-node` | task | intermediate | 12m | Replace a single-replica Deployment with a DaemonSet that runs on every node, including the tainted control plane, without removing the taint. |
 | `k8s/workloads/audit-every-minute` | task | intermediate | 12m | Create a non-overlapping every-minute CronJob with a 20s deadline, no retries, and history limits of 2 successful and 1 failed jobs. |
@@ -158,6 +160,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/process/guided-first-triage` | guided | beginner | 15m | Follow three guided steps to identify a runaway `wren-burn` worker, stop it cleanly, and confirm `phoenix-worker` stays healthy. |
 | `linux/process/runaway-logger` | fix | intermediate | 20m | Stop a respawning telemetry agent filling the disk without losing its existing log file. |
 | `linux/scheduling/works-by-hand` | fix | beginner | 15m | Fix a scheduled job that succeeds interactively but fails under the scheduler's minimal environment. |
+| `linux/storage/extend-lvm-volume` | task | intermediate | 15m | Initialize an attached 2 GiB disk as an LVM PV, extend `vg_ledger` and `/dev/vg_ledger/lv_archive` to `>= 2 GiB`, and grow its `ext4` filesystem online without data loss (VM runtime). |
 | `linux/supply-chain/harden-release-artifacts` | fix | intermediate | 20m | Remediate HIGH/CRITICAL `trivy config` findings, `:latest` tags, and insecure defaults in `phoenix-api`'s `Dockerfile` and `deployment.yaml` without suppressions. |
 | `linux/supply-chain/verify-binary-checksum` | fix | beginner | 15m | Verify `/opt/ledger/bin/` against `SHA256SUMS` and replace only the tampered binary from the staged archive with mode `0755`. |
 | `linux/supply-chain/verify-signatures-and-sbom` | task | intermediate | 15m | Verify staged archives offline with `cosign verify-blob`, promote valid `.tar` files to `/srv/ledger/approved/`, and generate a Trivy SPDX JSON SBOM. |

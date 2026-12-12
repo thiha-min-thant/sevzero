@@ -1,0 +1,43 @@
+spec_version: 1
+id: linux/storage/extend-lvm-volume
+title: Extend an LVM volume group, logical volume, and ext4 filesystem online
+description: |
+  The Ledger archive mount at `/srv/ledger/archive` is backed by LVM logical
+  volume `/dev/vg_ledger/lv_archive` (currently 512 MiB on a 1 GiB disk) and is
+  nearly full. A fresh, unformatted 2 GiB block device has been attached to
+  this VM.
+
+  Expand the volume without losing existing data:
+
+  1. Identify the unused 2 GiB block device with `lsblk` and initialize it as
+     an LVM physical volume (`pvcreate`).
+  2. Add the new physical volume to volume group `vg_ledger` (`vgextend`).
+  3. Extend `/dev/vg_ledger/lv_archive` to at least 2.0 GiB (`lvextend`) and
+     grow its `ext4` filesystem online (`resize2fs` or `lvextend -r`) so
+     `/srv/ledger/archive` reports at least 1.9 GiB of total filesystem space.
+  4. Keep `/srv/ledger/archive` mounted (`ext4`) with its `/etc/fstab` entry
+     and leave `/srv/ledger/archive/ledger.seq` completely intact.
+track: linux
+topic: storage
+level: intermediate
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+  extra_disks:
+    - name: ledger-a
+      size: 1GiB
+    - name: ledger-b
+      size: 2GiB
+privileges:
+  - root
+  - network
+hints:
+  - "Inspect block devices and LVM layout with `lsblk`, `pvs`, `vgs`, `lvs`, and `df -h /srv/ledger/archive`."
+  - "Find the unused 2G disk (for example `/dev/vdc`), initialize it with `pvcreate /dev/vdc`, and add it with `vgextend vg_ledger /dev/vdc`."
+  - "Extend both the logical volume and ext4 filesystem in one step with `lvextend -r -L 2G /dev/vg_ledger/lv_archive`, then verify with `df -h /srv/ledger/archive`."
+exams:
+  - lfcs/storage

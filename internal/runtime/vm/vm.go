@@ -323,7 +323,6 @@ func hasPrivilege(privs []policy.Privilege, target policy.Privilege) bool {
 
 func isInstanceMissing(msg string) bool {
 	low := strings.ToLower(msg)
-	return strings.Contains(low, "does not exist") ||
-		strings.Contains(low, "not found") ||
-		strings.Contains(low, "not running")
+	return strings.Contains(low, "instance") &&
+		(strings.Contains(low, "does not exist") || strings.Contains(low, "not running"))
 }

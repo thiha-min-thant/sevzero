@@ -7,11 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 ### Added
 
-- First VM-runtime LFCS scenario `linux/systemd/failed-service-unit` (`systemd` unit repair, `daemon-reload`, boot enablement, and `journald` verification on a disposable Lima Debian 13 VM) — bringing the catalog to 138 scenarios across 27 topics.
-- Linux VM runtime core (`internal/runtime/vm`) using Lima (`limactl`) with digest-pinned Debian 13 cloud images, zero host mounts, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` filtering.
-- LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), closing the last Docker-compatible open LFCS competency — bringing the catalog to 137 scenarios across 26 topics.
+- Full Linux VM runtime (`internal/runtime/vm`, [docs/vm-runtime.md](docs/vm-runtime.md)) powered by Lima (`limactl`, Apple `vz` on macOS / `qemu` on Linux) with SHA-512 pinned Debian 13 cloud images, `mounts: []`, disabled SSH agent and host port forwarding, raw extra block disks, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` / `--exclude-runtime` filtering.
+- Four flagship VM-runtime scenarios covering host-kernel and init-system competencies (closing all remaining open items across all six Kubestronaut exams):
+  - `linux/systemd/failed-service-unit` (LFCS: `systemd` unit repair, `daemon-reload`, boot enablement, and `journald` verification)
+  - `linux/storage/extend-lvm-volume` (LFCS: attached raw block devices, `pvcreate`, `vgextend`, `lvextend`, online `ext4` resize, and `/etc/fstab` persistence)
+  - `k8s/security/apparmor-profile` (CKS: host `apparmor_parser -r` enforce mode and live kernel `securityContext.appArmorProfile` `Localhost` enforcement)
+  - `k8s/upgrades/kubeadm-control-plane-upgrade` (CKA/CKS: in-place `kubeadm` v1.34 to v1.35 control-plane, `kubelet`, and `kubectl` upgrade with drain/uncordon)
+- LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), bringing the catalog to 141 scenarios across 27 topics.
+- Signed multi-arch OCI container package publishing (`packaging/oci/Dockerfile`, `ghcr.io/thiha-min-thant/sevzero`) with keyless Sigstore `cosign` signing and SLSA build provenance in `.github/workflows/release.yml`.
+
+### Fixed
+
+- Retry the initial `wren-probe` ClusterIP check in `k8s/networking/expose-with-ip-pool/setup.sh` while Cilium syncs the new EndpointSlice into its eBPF service map.
 
 ## [0.4.1] - 2026-12-11
 

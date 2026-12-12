@@ -1,6 +1,6 @@
 # Linux VM Runtime (`internal/runtime/vm`)
 
-Status: proposed. Design record for the `v1.0.0` full Linux VM runtime that
+Status: accepted. Design record for the `v1.0.0` full Linux VM runtime that
 unlocks `systemd`, block storage/LVM, kernel tuning, AppArmor, and `kubeadm`
 cluster upgrade scenarios without relaxing `sevzero`'s container sandbox.
 

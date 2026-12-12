@@ -22,7 +22,7 @@ const (
 	SetupTimeoutK8s   = 5 * time.Minute
 	SetupTimeoutVM    = 5 * time.Minute
 	CheckTimeout      = 2 * time.Minute
-	SolutionTimeout   = 3 * time.Minute
+	SolutionTimeout   = 6 * time.Minute
 )
 
 // Runtime provisions, drives and tears down one scenario environment.
