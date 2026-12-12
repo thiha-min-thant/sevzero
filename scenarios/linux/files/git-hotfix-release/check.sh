@@ -4,6 +4,8 @@ set -uo pipefail
 export GIT_TERMINAL_PROMPT=0
 export GIT_NO_REPLACE_OBJECTS=1
 export GIT_OPTIONAL_LOCKS=0
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_NOSYSTEM=1
 
 REMOTE_DIR=/var/lib/ledger/remotes/phoenix-config.git
 WORK_DIR=/var/lib/ledger/work/phoenix-config
@@ -39,7 +41,7 @@ if [[ -f "$WORK_DIR/.git/MERGE_HEAD" ]]; then
   say_fail "merge is still in progress in $WORK_DIR"
 fi
 
-status_out=$(git -C "$WORK_DIR" status --porcelain --ignored 2>/dev/null || true)
+status_out=$(git -C "$WORK_DIR" -c status.showUntrackedFiles=all -c core.fsmonitor=false status --porcelain --ignored 2>/dev/null || true)
 if [[ -n "$status_out" ]]; then
   say_fail "working tree in $WORK_DIR is not clean (untracked, ignored, or modified files present)"
 fi
