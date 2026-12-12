@@ -1,0 +1,38 @@
+spec_version: 1
+id: k8s/dns/partner-host-in-coredns
+title: Add a hosts entry and rewrite rule to CoreDNS without breaking cluster DNS
+description: |
+  The `wren-probe` workload in namespace `ledger` checks three DNS targets
+  every 2 seconds and logs `partner=... rewrite=... cluster=...`:
+
+  - `ledger-partner.internal` (should resolve to `10.96.77.20`, the
+    `ledger/phoenix-partner` Service ClusterIP)
+  - `app.ledger.test` (any `*.ledger.test` name should be rewritten to
+    `phoenix-api.ledger.svc.cluster.local`)
+  - `kubernetes.default.svc.cluster.local` (must keep resolving normally)
+
+  Configure CoreDNS in `kube-system`:
+
+  1. Edit `ConfigMap/coredns` in `kube-system` so `.:53` includes a `hosts`
+     block mapping `10.96.77.20 ledger-partner.internal` with `fallthrough`.
+  2. Add a CoreDNS `rewrite name` rule in `.:53` so `*.ledger.test` resolves
+     to `phoenix-api.ledger.svc.cluster.local`.
+  3. Keep the existing `kubernetes cluster.local` and `forward` plugins
+     intact and reload CoreDNS (`kubectl -n kube-system rollout restart deploy/coredns`).
+  4. Confirm `kubectl -n ledger logs deploy/wren-probe` reports
+     `partner=ok rewrite=ok cluster=ok`.
+  5. Leave `wren-probe`, `phoenix-api`, and `phoenix-partner` untouched (do
+     not use `hostAliases` or edit `/etc/hosts`).
+track: k8s
+topic: dns
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the current Corefile with `kubectl -n kube-system get cm coredns -o yaml` and watch `kubectl -n ledger logs deploy/wren-probe --tail=5`."
+  - "Inside `.:53`, add a `hosts { 10.96.77.20 ledger-partner.internal; fallthrough }` block and `rewrite name regex .*\\.ledger\\.test phoenix-api.ledger.svc.cluster.local`."
+  - "Restart CoreDNS with `kubectl -n kube-system rollout restart deploy/coredns && kubectl -n kube-system rollout status deploy/coredns`."
+privileges: []
+exams:
+  - cka/servicing-and-networking
+  - ckne/service-networking-and-dns
