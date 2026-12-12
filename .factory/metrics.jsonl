@@ -19,3 +19,11 @@
 {"ts":"2026-12-10T13:36:43Z","event":"merge","pr":94}
 {"ts":"2026-12-10T14:05:51Z","event":"merge","pr":97}
 {"ts":"2026-12-10T14:20:00Z","event":"retro","prs_considered":[87,92,93,94,97],"lessons":3,"reviews":6,"escapes":3,"merges":5,"reverts":0}
+{"ts":"2026-12-10T15:35:27Z","event":"merge","pr":98}
+{"ts":"2026-12-12T04:50:27Z","event":"review","pr":110,"scenarios":["linux/files/git-hotfix-release"],"shortcuts_tried":3,"novel_shortcuts":3,"escapes":2,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-12T00:00:00Z","event":"review","pr":110,"scenarios":["linux/files/git-hotfix-release"],"shortcuts_tried":5,"novel_shortcuts":4,"escapes":1,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-12T05:20:07Z","event":"review","pr":110,"scenarios":["linux/files/git-hotfix-release"],"shortcuts_tried":3,"novel_shortcuts":3,"escapes":1,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-12T05:27:35Z","event":"review","pr":110,"scenarios":["linux/files/git-hotfix-release"],"shortcuts_tried":4,"novel_shortcuts":3,"escapes":1,"rule_violations":0,"outcome":"findings"}
+{"ts":"2026-12-12T00:00:01Z","event":"review","pr":110,"scenarios":["linux/files/git-hotfix-release"],"shortcuts_tried":4,"novel_shortcuts":3,"escapes":2,"rule_violations":1,"outcome":"findings"}
+{"ts":"2026-12-12T07:46:24Z","event":"merge","pr":110}
+{"ts":"2026-12-12T08:00:00Z","event":"retro","prs_considered":[98,110],"lessons":3,"reviews":5,"escapes":7,"merges":2,"reverts":0}

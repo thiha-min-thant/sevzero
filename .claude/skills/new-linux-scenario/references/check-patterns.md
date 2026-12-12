@@ -106,3 +106,17 @@ hash (or inode and mtime) of each protected file at setup and compare
 all of them in `check.sh` (PR 86, `files/build-config-links`). A runaway
 file the trainee may remove is graded by the consumer and the free
 space, never by one path (PR 87, `files/guided-disk-triage`).
+
+## A check that runs git in the trainee's repository
+
+The trainee owns `.git/config`, the index and `refs/`, so every `git`
+call the check makes can be steered. Export `GIT_CONFIG_GLOBAL=/dev/null`,
+`GIT_CONFIG_NOSYSTEM=1` and `GIT_NO_REPLACE_OBJECTS=1`, and pass
+`-c core.fsmonitor=false -c status.showUntrackedFiles=all` to `status`
+(or read the local config and fail on `core.fsmonitor`, `core.hooksPath`,
+`core.excludesFile`, `status.*` and a changed `pushurl`). Fail on
+`refs/replace/*`, on `ls-files -v` flags `[a-zS]`, and run `status
+--porcelain --ignored`. Grade history on the remote's bare repository by
+parent hashes and author/date recorded at setup, never on the working
+copy. After the check passes once, run it again with each of these set;
+every one must FAIL (PR 110, `files/git-hotfix-release`).
