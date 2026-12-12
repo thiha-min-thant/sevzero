@@ -1,0 +1,37 @@
+spec_version: 1
+id: k8s/networking/broken-ingress-route
+title: Fix a broken Ingress backend route
+description: |
+  In namespace ledger, phoenix-api serves HTTP behind ClusterIP Service
+  phoenix-api on TCP port 8080. The platform team runs an NGINX Ingress
+  controller in namespace nginx-ingress backing IngressClass nginx.
+
+  Ingress phoenix-ingress in namespace ledger is meant to route
+  http://api.ledger.internal/hostname (pathType Prefix) to phoenix-api, while
+  leaving unrelated paths (/other) and unrelated hosts (other.ledger.internal)
+  unrouted. phoenix-web probes those endpoints through the Ingress controller
+  every few seconds, and every call to /hostname is currently failing.
+
+  Diagnose why Ingress phoenix-ingress is failing to route traffic and repair
+  it in place so that:
+  - spec.ingressClassName stays nginx.
+  - Host api.ledger.internal path /hostname (pathType Prefix) routes to
+    Service phoenix-api on port 8080, with no defaultBackend and no extra
+    rules or paths.
+  - phoenix-web receives HTTP 200 responses from phoenix-api while /other and
+    other.ledger.internal still return 404.
+
+  Leave the Deployments, Service phoenix-api, and the nginx-ingress controller
+  untouched, and do not create any extra Services or Ingresses in ledger.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 15m
+type: fix
+hints:
+  - "Check phoenix-web's logs (kubectl -n ledger logs deploy/phoenix-web --tail=5) and inspect the Ingress (kubectl -n ledger describe ingress phoenix-ingress) alongside the existing Services (kubectl -n ledger get svc)."
+  - "Compare the backend service name and port in Ingress phoenix-ingress with the actual Service phoenix-api in namespace ledger (kubectl -n ledger get svc phoenix-api -o yaml)."
+  - "Patch or edit Ingress phoenix-ingress in place so spec.rules[0].http.paths[0].backend.service points to name phoenix-api and port number 8080 (or port name http), keeping ingressClassName nginx and path /hostname (Prefix)."
+exams:
+  - cka/servicing-and-networking
+  - ckad/services-and-networking

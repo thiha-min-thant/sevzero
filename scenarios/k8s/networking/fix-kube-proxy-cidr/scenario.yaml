@@ -1,0 +1,34 @@
+spec_version: 1
+id: k8s/networking/fix-kube-proxy-cidr
+title: Broken kube-proxy configuration blocks new Services
+description: |
+  Existing Service phoenix-archive in namespace ledger continues to answer
+  requests from phoenix-web, but a newly deployed Service phoenix-api on TCP
+  port 8080 is unreachable. phoenix-web probes both Services every two seconds
+  and logs api=ok|unreachable archive=ok|unreachable.
+
+  Deployment phoenix-api is Running and Ready with populated Endpoints, yet
+  ClusterIP routing for the new Service is never programmed on the node. A
+  recent configuration edit to kube-proxy in kube-system left it unable to
+  reconcile Services cleanly.
+
+  Repair kube-proxy without disrupting existing workloads:
+  - Edit ConfigMap kube-proxy in kube-system in place so config.conf sets
+    mode to iptables and clusterCIDR to the cluster pod CIDR (10.244.0.0/16),
+    keeping kubeconfig.conf intact.
+  - Roll DaemonSet kube-proxy so it loads the repaired ConfigMap and becomes
+    Ready without editing the DaemonSet image, command, args, or volumes.
+  - Confirm phoenix-web reaches both phoenix-api and phoenix-archive
+    (api=ok archive=ok).
+  - Leave all Deployments and Services in namespace ledger untouched.
+track: k8s
+topic: networking
+level: intermediate
+time_limit: 20m
+type: fix
+hints:
+  - "Check kube-proxy pods and logs in kube-system (kubectl -n kube-system get pods -l k8s-app=kube-proxy and kubectl -n kube-system logs -l k8s-app=kube-proxy) alongside kubectl -n ledger logs deploy/phoenix-web --tail=5."
+  - "Inspect ConfigMap kube-proxy (kubectl -n kube-system get cm kube-proxy -o yaml) and compare its clusterCIDR and mode fields against the node pod CIDR (kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}')."
+  - "Edit ConfigMap kube-proxy in place so mode is iptables and clusterCIDR is 10.244.0.0/16, then run kubectl -n kube-system rollout restart ds/kube-proxy and wait for rollout status."
+exams:
+  - ckne/service-networking-and-dns

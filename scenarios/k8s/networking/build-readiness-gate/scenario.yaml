@@ -1,0 +1,32 @@
+spec_version: 1
+id: k8s/networking/build-readiness-gate
+title: Gate Service traffic with an HTTP readiness probe
+description: |
+  Namespace ledger runs Deployment phoenix-api (2 replicas) behind ClusterIP
+  Service phoenix-api on TCP port 8080. Each phoenix-api container warms up for
+  several seconds after starting before HTTP GET /ready on port 8080 begins
+  returning 200 OK; until then /ready returns 404.
+
+  Currently Deployment phoenix-api has no readinessProbe, so kubelet marks
+  newly started pods Ready immediately and the EndpointSlice controller routes
+  Service traffic to pods before they finish warming up.
+
+  Update Deployment phoenix-api in place:
+  - Add an HTTP readinessProbe on container api targeting path /ready on port
+    8080 (or named port http).
+  - Wait for the rollout to complete so all 2 replicas are Running and Ready.
+  - Confirm the EndpointSlice for Service phoenix-api lists only the ready
+    phoenix-api pods with conditions.ready=true.
+  - Leave Service phoenix-api, the container image, command, args, and replica
+    count untouched.
+track: k8s
+topic: networking
+level: beginner
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the Deployment and its EndpointSlice with kubectl -n ledger get deploy phoenix-api -o yaml and kubectl -n ledger get endpointslices -l kubernetes.io/service-name=phoenix-api -o yaml."
+  - "Check the readinessProbe schema with kubectl explain deploy.spec.template.spec.containers.readinessProbe.httpGet."
+  - "Patch Deployment phoenix-api to add readinessProbe: {httpGet: {path: /ready, port: 8080}, initialDelaySeconds: 2, periodSeconds: 2} on container api, then run kubectl -n ledger rollout status deploy/phoenix-api."
+exams:
+  - ckne/service-networking-and-dns

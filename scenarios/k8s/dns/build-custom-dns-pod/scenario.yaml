@@ -1,0 +1,33 @@
+spec_version: 1
+id: k8s/dns/build-custom-dns-pod
+title: Custom DNS configuration on a pod
+description: |
+  Namespace ledger already runs Deployment phoenix-api and ClusterIP Service
+  phoenix-api on TCP port 8080. The platform team wants a standalone diagnostic
+  pod with an explicit, tightly scoped resolver configuration rather than the
+  default ClusterFirst search list.
+
+  Create a Running Pod named phoenix-resolver in namespace ledger (for example
+  using registry.k8s.io/e2e-test-images/agnhost:2.57 with the pause command)
+  configured with:
+  - dnsPolicy set to None
+  - dnsConfig.nameservers set to the ClusterIP of Service kube-dns in
+    kube-system
+  - dnsConfig.searches including ledger.svc.cluster.local
+  - dnsConfig.options including name: ndots with value: "2"
+
+  Verify that /etc/resolv.conf inside phoenix-resolver reflects those settings
+  and that the short name phoenix-api resolves to the phoenix-api Service
+  ClusterIP without using hostAliases. Leave Deployment phoenix-api and
+  Service phoenix-api untouched.
+track: k8s
+topic: dns
+level: beginner
+time_limit: 15m
+type: task
+hints:
+  - "Find the cluster DNS Service ClusterIP first with kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'."
+  - "Inspect the Pod DNS fields with kubectl explain pod.spec.dnsPolicy and kubectl explain pod.spec.dnsConfig."
+  - "Set dnsPolicy: None, dnsConfig.nameservers: [<kube-dns-cluster-ip>], dnsConfig.searches: [ledger.svc.cluster.local], and dnsConfig.options: [{name: ndots, value: \"2\"}] on Pod phoenix-resolver in namespace ledger, then verify with kubectl -n ledger exec phoenix-resolver -- cat /etc/resolv.conf."
+exams:
+  - ckne/core-infrastructure-and-cni

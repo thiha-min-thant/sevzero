@@ -1,0 +1,31 @@
+spec_version: 1
+id: k8s/workloads/diagnose-crash-logs
+title: Diagnose a startup crash from container logs
+description: |
+  In namespace ledger, Deployment phoenix-importer is crashing immediately on
+  startup and entering CrashLoopBackOff. It loads shared feed settings from
+  ConfigMap ledger-importer-config, and platform workload wren-heartbeat runs
+  alongside it in the same namespace.
+
+  Inspect the crashing container's logs to find why phoenix-importer exits at
+  startup, then repair Deployment phoenix-importer in place so that:
+  - The missing required configuration identified in the crash logs is set on
+    Deployment phoenix-importer's container environment.
+  - phoenix-importer rolls out cleanly, stays Running with zero restarts, and
+    logs that it is ready.
+  - The container image, startup command, envFrom reference to
+    ledger-importer-config, and securityContext remain intact.
+
+  Leave ConfigMap ledger-importer-config and Deployment wren-heartbeat
+  untouched, and do not delete and recreate Deployment phoenix-importer.
+track: k8s
+topic: workloads
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "Check pod status with kubectl -n ledger get pods and inspect the crash output with kubectl -n ledger logs deploy/phoenix-importer (or --previous if the container has already restarted)."
+  - "The error line in stderr names the exact environment variable and value phoenix-importer requires at startup."
+  - "Patch or edit Deployment phoenix-importer in place to add env var LEDGER_MODE with value strict to container importer, leaving its command, envFrom, ConfigMap ledger-importer-config, and Deployment wren-heartbeat untouched."
+exams:
+  - ckad/application-observability-and-maintenance

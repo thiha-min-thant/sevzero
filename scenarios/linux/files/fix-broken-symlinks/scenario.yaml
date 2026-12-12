@@ -1,0 +1,30 @@
+spec_version: 1
+id: linux/files/fix-broken-symlinks
+title: Identify and repair dangling configuration symlinks
+description: |
+  After migrating Ledger configuration files from `/etc/ledger/releases/v1.9/`
+  to `/etc/ledger/releases/v2.0/` and retiring `v1.9`, two symbolic links in
+  `/etc/ledger/active/` are now dangling while a third remains valid.
+
+  Repair the active configuration links:
+
+  1. Inspect `/etc/ledger/active/` to find which symbolic links are broken.
+  2. Repoint the broken symbolic links (`api.conf` and `worker.conf`) so they
+     remain symbolic links resolving to their matching files under
+     `/etc/ledger/releases/v2.0/`.
+  3. Do not replace symbolic links with file copies and do not recreate
+     `/etc/ledger/releases/v1.9/`.
+  4. Leave the intact `logging.conf` symlink and all release files under
+     `/etc/ledger/releases/v2.0/` untouched.
+track: linux
+topic: files
+level: beginner
+time_limit: 10m
+type: fix
+privileges: []
+hints:
+  - "List `/etc/ledger/active/` with `ls -la /etc/ledger/active/` or locate broken links with `find /etc/ledger/active -xtype l`."
+  - "Compare the broken link targets against the files present in `/etc/ledger/releases/v2.0/`."
+  - "Repoint each broken link with `ln -sfn /etc/ledger/releases/v2.0/api.conf /etc/ledger/active/api.conf` and `ln -sfn /etc/ledger/releases/v2.0/worker.conf /etc/ledger/active/worker.conf`."
+exams:
+  - lfcs/essential-commands

@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: phoenix-ingress
+  namespace: ledger
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: api.ledger.internal
+      http:
+        paths:
+          - path: /hostname
+            pathType: Prefix
+            backend:
+              service:
+                name: phoenix-api-svc
+                port:
+                  number: 80

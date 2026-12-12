@@ -1,9 +1,9 @@
 # Scenario catalog
 
-143 scenarios across 28 topics:
+156 scenarios across 28 topics:
 
-- **54 `fix`** — diagnose and repair a broken environment.
-- **80 `task`** — build or configure a target state from a healthy baseline.
+- **62 `fix`** — diagnose and repair a broken environment.
+- **85 `task`** — build or configure a target state from a healthy baseline.
 - **5 `ctf`** — recover a flag and submit it with `sev check --flag` without breaking the environment.
 - **4 `guided`** — step-by-step beginner walkthroughs with live progress checkpoints.
 
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 143 scenarios
+## All 156 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -38,6 +38,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/control-plane/pending-forever` | fix | intermediate | 20m | Repair the scheduler's static pod manifest on the node where a missing file flag causes it to exit at startup. |
 | `k8s/control-plane/restore-etcd-snapshot` | fix | advanced | 20m | Restore etcd from `/var/lib/etcd/ledger-backup.db` with `etcdutl` into a new data directory and update `etcd.yaml` to recover `Secret/ledger-vault-key`. |
 | `k8s/control-plane/snapshot-of-etcd` | task | intermediate | 12m | Take a verified etcd snapshot from inside the etcd pod using its configured endpoint and TLS certificates. |
+| `k8s/dns/build-custom-dns-pod` | task | beginner | 15m | Custom DNS configuration on a pod (`dnsPolicy: None`, custom `dnsConfig` nameservers, search domain, and `ndots: 2`). |
 | `k8s/dns/node-resolver` | fix | beginner | 15m | Fix a pod's DNS policy so it resolves cluster service names instead of using the node resolver. |
 | `k8s/dns/stub-zone-nowhere` | fix | intermediate | 25m | Update CoreDNS's `partner.internal` forward target to the platform resolver's current address instead of hardcoding records. |
 | `k8s/extensions/install-the-operator` | task | intermediate | 15m | Install an operator's CRD, least-privilege RBAC, and Deployment from a ConfigMap to watch `ledger` and reconcile an `ArchiveRule`. |
@@ -58,12 +59,16 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/gateway/route-not-allowed` | fix | intermediate | 15m | Label the route's namespace so the shared Gateway listener admits the HTTPRoute without modifying the platform Gateway. |
 | `k8s/networking/admin-policy-tiers` | task | intermediate | 15m | Create `AdminNetworkPolicy` `platform-guard` and `BaselineAdminNetworkPolicy` `default` across `ledger` and `gameday` without editing `tenant-allow-all`. |
 | `k8s/networking/archive-ingress` | task | intermediate | 12m | Write a NetworkPolicy allowing only `phoenix-web` from namespace `ledger` on port 8080 into the archive. |
+| `k8s/networking/broken-ingress-route` | fix | intermediate | 15m | Fix a broken NGINX Ingress backend route so `phoenix-api` responds cleanly again. |
+| `k8s/networking/build-readiness-gate` | task | beginner | 15m | Gate Service traffic with an HTTP readiness probe so only ready pods join `EndpointSlice`. |
 | `k8s/networking/clusterset-discovery` | task | intermediate | 12m | Export `phoenix-api` via `ServiceExport` so `gameday/phoenix-web` resolves `clusterset.local` while keeping `phoenix-archive` unexported. |
 | `k8s/networking/clusterwide-policy-tier` | task | intermediate | 15m | Write a `CiliumClusterwideNetworkPolicy` with explicit deny rules overriding tenant allow-all policies without blocking `wren-ops` or `phoenix-api`. |
 | `k8s/networking/default-deny-dns` | fix | intermediate | 20m | Allow egress DNS to cluster DNS only under a default-deny egress NetworkPolicy so `phoenix-web` can resolve and reach `phoenix-api`. |
 | `k8s/networking/egress-by-domain` | task | intermediate | 15m | Write a Cilium `toFQDNs` egress policy on `phoenix-reporter` allowing TCP 8080 only to `*.feeds.partner.internal` and DNS to `kube-dns`. |
 | `k8s/networking/egress-gateway` | task | intermediate | 15m | Create a `CiliumEgressGatewayPolicy` routing only `ledger/phoenix-reporter` traffic to `198.51.100.50/32` through the `role=egress-gateway` worker. |
 | `k8s/networking/expose-with-ip-pool` | task | intermediate | 15m | Create LoadBalancer Service `phoenix-edge`, scoped `CiliumLoadBalancerIPPool` (`198.51.100.240/28`), and `CiliumL2AnnouncementPolicy` on `role=edge` (`eth0`). |
+| `k8s/networking/fix-kube-proxy-cidr` | fix | intermediate | 20m | Repair a broken `kube-proxy` configuration blocking new Services and roll `ds/kube-proxy`. |
+| `k8s/networking/fix-node-route-drop` | fix | intermediate | 20m | Trace and remove a stray node blackhole route blocking cross-node Service traffic. |
 | `k8s/networking/get-hostname-only` | task | intermediate | 15m | Write a Cilium L7 policy admitting only `GET /hostname` from one caller while keeping the pod Ready. |
 | `k8s/networking/guided-service-triage` | guided | beginner | 15m | Follow three guided steps to diagnose a zero-endpoint Service selector mismatch, patch the Service in place, and verify live traffic from `phoenix-gateway`. |
 | `k8s/networking/ingress-tls` | task | intermediate | 12m | Create NGINX Ingress `phoenix-ingress` with Secret `api-ledger-internal-tls` routing only `/hostname` to `phoenix-api:8080`. |
@@ -109,6 +114,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/security/build-hardened-pod` | task | beginner | 12m | Deploy a hardened `phoenix-api` pod running as non-root with read-only root filesystem, dropped capabilities, and `RuntimeDefault` seccomp. |
 | `k8s/security/cis-apiserver-hardening` | fix | intermediate | 20m | Disable `--anonymous-auth` and `--profiling` on `kube-apiserver` and remove the anonymous ClusterRoleBinding so unauthenticated `/api/*` calls return 401. |
 | `k8s/security/encrypt-secrets-at-rest` | task | intermediate | 15m | Configure `kube-apiserver` encryption at rest (`aescbc` or `secretbox` before `identity`) and re-encrypt `ledger/ledger-db-creds` in etcd. |
+| `k8s/security/fix-restricted-pod` | fix | intermediate | 15m | Fix a Deployment blocked by `restricted` Pod Security Admission without weakening namespace labels. |
 | `k8s/security/profile-on-the-node` | task | intermediate | 10m | Apply an existing node-local seccomp profile from kubelet's seccomp directory to a workload container. |
 | `k8s/security/reduce-host-footprint` | fix | intermediate | 20m | Harden `phoenix-agent` in place by removing host namespaces, privilege, and `/etc` `hostPath`, running as uid/gid 10001 with read-only root, dropped caps, and `RuntimeDefault` seccomp. |
 | `k8s/security/restricted-namespace` | task | intermediate | 15m | Enforce, warn, and audit the `restricted` Pod Security Standard on a namespace and remediate its non-compliant workload. |
@@ -131,6 +137,8 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `k8s/workloads/build-and-push-image` | task | intermediate | 20m | Update a staged `Dockerfile` from a ConfigMap (`ENV`, OCI `LABEL`, `USER 10001`, `ENTRYPOINT`), build and push `phoenix-banner:1.4.0` to `wren-registry`, and deploy it in `ledger`. |
 | `k8s/workloads/canary-by-replicas` | task | intermediate | 12m | Route roughly 20% of traffic to a canary using a second Deployment selected by the existing Service without modifying the Service or stable Deployment. |
 | `k8s/workloads/debug-a-pod` | ctf | intermediate | 15m | Use an ephemeral debug container to recover an init-container receipt from an in-memory volume of a shell-less pod without restarting it. |
+| `k8s/workloads/diagnose-crash-logs` | fix | beginner | 15m | Diagnose a startup crash from container logs and supply the missing required environment setting. |
+| `k8s/workloads/fix-container-entrypoint` | fix | beginner | 15m | Fix a broken container entrypoint override causing `CrashLoopBackOff`. |
 | `k8s/workloads/guided-first-deployment` | guided | beginner | 20m | Follow three guided steps to deploy `phoenix-api`, expose it behind a ClusterIP Service, and scale it to 2 ready replicas. |
 | `k8s/workloads/install-with-helm` | task | intermediate | 15m | Extract a staged Helm chart from a ConfigMap and install `phoenix-release` in `ledger` with custom replicas, port, log level, ServiceAccount, and `legacyHook.enabled=false`. |
 | `k8s/workloads/kustomize-prod-overlay` | task | intermediate | 15m | Build and apply a Kustomize prod overlay (`namePrefix: prod-`, namespace `ledger`, pod labels, 3 replicas, `128Mi` limit, hashed `configMapGenerator`). |
@@ -145,13 +153,16 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/dns/name-not-found` | fix | intermediate | 20m | Repair `/etc/nsswitch.conf` so pinned hostnames in `/etc/hosts` resolve again (requires `root` privilege). |
 | `linux/files/build-config-links` | task | intermediate | 15m | Create a hard-linked routing table in `v1.5`, point `/etc/ledger/current` at `v1.5`, and reload `phoenix-gateway` via `SIGHUP` without restarting it. |
 | `linux/files/build-log-archive` | task | beginner | 15m | Archive only regular `.log` files under `/var/log/phoenix/` into a `0640` gzip tar bundle and extract sorted `ERROR` lines without following symlinks. |
+| `linux/files/fix-broken-symlinks` | fix | beginner | 10m | Identify and repair dangling configuration symlinks under `/etc/ledger/active/` without altering intact releases. |
 | `linux/files/git-hotfix-release` | task | intermediate | 15m | Merge `hotfix/retry-budget` into `main`, resolve the `service.conf` conflict, create annotated tag `v2.1.1`, and push `main` and the tag to bare `origin`. |
 | `linux/files/guided-disk-triage` | guided | beginner | 15m | Follow four guided steps to locate a runaway temporary spool file, verify required Ledger journal state, remove only the spool file, and confirm `phoenix-ledgerd` recovers. |
 | `linux/io/flaky-writes` | fix | intermediate | 20m | Restart an exporter without `libfiu`'s `fiu-run` wrapper that is injecting I/O errors into a third of export batches. |
 | `linux/io/slowest-endpoints-report` | task | intermediate | 15m | Build a top-5 slowest `phoenix-api` endpoints report (`endpoint`, `count`, `p50_ms`) from plain and `.gz` rotated logs while skipping malformed lines. |
+| `linux/kernel/fix-sysctl-override` | fix | beginner | 15m | Fix a persistent `/etc/sysctl.d/` override disabling IPv4 forwarding and reload `sysctl --system` (VM runtime). |
 | `linux/kernel/persistent-sysctl-tuning` | task | beginner | 15m | Configure persistent kernel parameters (`net.ipv4.ip_forward`, `net.core.somaxconn`, `vm.swappiness`) in `/etc/sysctl.d/99-ledger-tuning.conf` and apply live via `sysctl --system` (VM runtime). |
 | `linux/limits/too-many-shards` | fix | intermediate | 20m | Raise the open-file descriptor limit for a daemon hitting "Too many open files" after shard growth. |
 | `linux/load/noisy-neighbour` | fix | intermediate | 20m | Stop a leftover `stress-ng` soak harness permanently without touching `phoenix-api`. |
+| `linux/network/harden-sshd-config` | task | beginner | 15m | Harden `sshd` with a drop-in configuration (`/etc/ssh/sshd_config.d/99-ledger.conf`), validate with `sshd -t`, and reload safely (VM runtime). |
 | `linux/network/nftables-service-firewall` | task | intermediate | 15m | Configure persistent `nftables` table `inet ledger_fw` in `/etc/nftables.conf`, enable `nftables.service`, allow TCP `8080`, and drop TCP `9090` while keeping both services running (VM runtime). |
 | `linux/network/port-nobody-wrote-down` | ctf | intermediate | 20m | Discover a loopback maintenance endpoint's dynamic port and config-file auth header key to retrieve the receipt while leaving the service up. |
 | `linux/network/toxic-upstream` | fix | intermediate | 20m | Remove a leftover toxiproxy latency toxic causing settlement timeouts while keeping the proxy layer running. |
@@ -161,7 +172,9 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/process/gone-but-not-forgotten` | ctf | intermediate | 20m | Recover a single-use resume token from a deleted checkpoint file still held open by a running process without disturbing it. |
 | `linux/process/guided-first-triage` | guided | beginner | 15m | Follow three guided steps to identify a runaway `wren-burn` worker, stop it cleanly, and confirm `phoenix-worker` stays healthy. |
 | `linux/process/runaway-logger` | fix | intermediate | 20m | Stop a respawning telemetry agent filling the disk without losing its existing log file. |
+| `linux/scheduling/build-systemd-timer` | task | intermediate | 15m | Create and enable a recurring `systemd` timer and oneshot audit service (VM runtime). |
 | `linux/scheduling/works-by-hand` | fix | beginner | 15m | Fix a scheduled job that succeeds interactively but fails under the scheduler's minimal environment. |
+| `linux/storage/configure-swap-volume` | task | beginner | 15m | Initialize a dedicated 1 GiB attached block device as persistent swap space (`mkswap`, `swapon`, `/etc/fstab`) (VM runtime). |
 | `linux/storage/extend-lvm-volume` | task | intermediate | 15m | Initialize an attached 2 GiB disk as an LVM PV, extend `vg_ledger` and `/dev/vg_ledger/lv_archive` to `>= 2 GiB`, and grow its `ext4` filesystem online without data loss (VM runtime). |
 | `linux/supply-chain/harden-release-artifacts` | fix | intermediate | 20m | Remediate HIGH/CRITICAL `trivy config` findings, `:latest` tags, and insecure defaults in `phoenix-api`'s `Dockerfile` and `deployment.yaml` without suppressions. |
 | `linux/supply-chain/verify-binary-checksum` | fix | beginner | 15m | Verify `/opt/ledger/bin/` against `SHA256SUMS` and replace only the tampered binary from the staged archive with mode `0755`. |

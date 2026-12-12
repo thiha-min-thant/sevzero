@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-web
+  namespace: ledger
+  labels:
+    app: phoenix-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phoenix-web
+  template:
+    metadata:
+      labels:
+        app: phoenix-web
+    spec:
+      containers:
+        - name: web
+          image: quay.io/curl/curl:8.22.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              while true; do
+                api_host=$(curl -sS --max-time 2 http://phoenix-api.ledger.svc.cluster.local:8080/hostname 2>/dev/null || true)
+                arc_host=$(curl -sS --max-time 2 http://phoenix-archive.ledger.svc.cluster.local:8080/hostname 2>/dev/null || true)
+                if [ -n "$api_host" ]; then
+                  api_status="ok($api_host)"
+                else
+                  api_status="unreachable"
+                fi
+                if [ -n "$arc_host" ]; then
+                  arc_status="ok($arc_host)"
+                else
+                  arc_status="unreachable"
+                fi
+                echo "$(date -u +%FT%TZ) api=$api_status archive=$arc_status"
+                sleep 2
+              done

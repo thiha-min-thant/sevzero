@@ -1,0 +1,36 @@
+spec_version: 1
+id: k8s/workloads/fix-container-entrypoint
+title: Fix a broken container entrypoint override
+description: |
+  In namespace ledger, Deployment phoenix-batch runs the agnhost image to serve
+  its internal HTTP health and hostname endpoint behind Service phoenix-batch
+  on TCP port 8080. After a manifest refactor, phoenix-batch is stuck in
+  CrashLoopBackOff and phoenix-web logs unreachable when calling it.
+
+  The refactor set command to ["/bin/sh", "-c"] with args
+  ["netexec --http-port=8080"], overriding the image's /agnhost entrypoint so
+  the shell fails to find a netexec binary.
+
+  Fix Deployment phoenix-batch in place so that:
+  - The container runs /agnhost with subcommand netexec and --http-port=8080
+    (either by removing command and passing args ["netexec", "--http-port=8080"]
+    or by setting command ["/agnhost"] with those args) and stays Running and
+    Ready.
+  - The container image, environment variables (LEDGER_ENV and
+    LEDGER_BATCH_QUEUE), container port 8080, readinessProbe, and securityContext
+    remain intact.
+  - phoenix-web receives HTTP 200 responses from phoenix-batch.
+
+  Leave Service phoenix-batch and Deployment phoenix-web untouched, and do not
+  delete and recreate Deployment phoenix-batch.
+track: k8s
+topic: workloads
+level: beginner
+time_limit: 15m
+type: fix
+hints:
+  - "Inspect the crashing pod with kubectl -n ledger get pods and kubectl -n ledger logs deploy/phoenix-batch to see why the container exits immediately."
+  - "Check spec.template.spec.containers[0].command and args on Deployment phoenix-batch: setting command to [\"/bin/sh\", \"-c\"] overrides the agnhost image's /agnhost entrypoint, so netexec is not found."
+  - "Patch or edit Deployment phoenix-batch in place so command is [\"/agnhost\"] (or removed) and args is [\"netexec\", \"--http-port=8080\"], keeping the image and env vars unchanged."
+exams:
+  - ckad/application-design-and-build

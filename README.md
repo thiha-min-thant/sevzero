@@ -11,7 +11,7 @@ Local-first Linux and Kubernetes practice lab. Scenarios run real chaos tools (`
 
 ![sevzero demo](docs/assets/demo.gif)
 
-- **143 scenarios** across 28 topics (`54` `fix`, `80` `task`, `5` `ctf`, `4` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
+- **156 scenarios** across 28 topics (`62` `fix`, `85` `task`, `5` `ctf`, `4` `guided`) — see [docs/scenarios.md](docs/scenarios.md)
 - **360 multiple-choice questions** (`180` KCNA, `180` KCSA)
 - **All 6 Kubestronaut exams + LFCS** mapped with domain scorecards and timed mock sittings
 
@@ -64,11 +64,11 @@ Scenarios and question banks map to all six CNCF Kubestronaut exams, including C
 |---|---|---|---:|---:|---|---|
 | `kcna` | multiple-choice | 90m | 0 | 180 | 4/4 | Kubernetes and Cloud Native Associate |
 | `kcsa` | multiple-choice | 90m | 0 | 180 | 6/6 | Kubernetes and Cloud Native Security Associate |
-| `cka` | hands-on | 120m | 72 | 0 | 5/5 | Certified Kubernetes Administrator |
-| `ckad` | hands-on | 120m | 43 | 0 | 5/5 | Certified Kubernetes Application Developer |
+| `cka` | hands-on | 120m | 73 | 0 | 5/5 | Certified Kubernetes Administrator |
+| `ckad` | hands-on | 120m | 47 | 0 | 5/5 | Certified Kubernetes Application Developer |
 | `cks` | hands-on | 120m | 36 | 0 | 6/6 | Certified Kubernetes Security Specialist |
-| `ckne` | hands-on | 120m | 43 | 0 | 5/5 | Certified Kubernetes Network Engineer |
-| `lfcs` | hands-on | 120m | 29 | 0 | 5/5 | Linux Foundation Certified System Administrator |
+| `ckne` | hands-on | 120m | 47 | 0 | 5/5 | Certified Kubernetes Network Engineer |
+| `lfcs` | hands-on | 120m | 34 | 0 | 5/5 | Linux Foundation Certified System Administrator |
 
 - `sev exam <exam>` shows domain weights and progress.
 - `sev mock <exam>` draws a domain-weighted sitting (60 questions for `kcna`/`kcsa`; a playlist filling 90% of the clock for hands-on exams). Pass `--short` to prefer `<= 15m` scenarios while preserving domain weights, `--warm` to reuse a single warm `kind` cluster across compatible scenarios, and use `sev mock next` to advance; cluster and scenario startup time is credited back to the mock clock.

@@ -1,0 +1,39 @@
+spec_version: 1
+id: linux/scheduling/build-systemd-timer
+title: Create and enable a recurring systemd timer and oneshot service
+description: |
+  Ledger runs a lightweight audit probe at `/usr/local/bin/phoenix-audit` that
+  appends timestamped entries to `/var/lib/ledger/audit.log` and writes a
+  confirmation line to stdout. No systemd units have been configured for it yet.
+
+  Build and enable the scheduled job:
+
+  1. Create `/etc/systemd/system/phoenix-audit.service` as a `Type=oneshot`
+     unit that executes `/usr/local/bin/phoenix-audit`.
+  2. Create `/etc/systemd/system/phoenix-audit.timer` targeting
+     `phoenix-audit.service` so it fires every 5 seconds (`OnBootSec=5s`,
+     `OnUnitActiveSec=5s`, `AccuracySec=1s`) and is installable under
+     `timers.target`.
+  3. Reload the systemd manager configuration, enable `phoenix-audit.timer` at
+     boot, and start it now.
+  4. Verify `phoenix-audit.timer` is `active` and `enabled`, and that new
+     audit entries are appended to `/var/lib/ledger/audit.log` on schedule.
+  5. Leave `/usr/local/bin/phoenix-audit` and `/etc/ledger/audit.env` intact.
+track: linux
+topic: scheduling
+level: intermediate
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+privileges:
+  - root
+hints:
+  - "Inspect `/usr/local/bin/phoenix-audit` and check existing timers with `systemctl list-timers --all`."
+  - "Create `/etc/systemd/system/phoenix-audit.service` with `Type=oneshot` and `ExecStart=/usr/local/bin/phoenix-audit`, plus `/etc/systemd/system/phoenix-audit.timer` with `OnBootSec=5s`, `OnUnitActiveSec=5s`, `AccuracySec=1s`, and `WantedBy=timers.target`."
+  - "Run `systemctl daemon-reload && systemctl enable --now phoenix-audit.timer`, then verify `systemctl is-active phoenix-audit.timer` and `tail -f /var/lib/ledger/audit.log`."
+exams:
+  - lfcs/operations-deployment

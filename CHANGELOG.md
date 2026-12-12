@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Full Linux VM runtime (`internal/runtime/vm`, [docs/vm-runtime.md](docs/vm-runtime.md)) powered by Lima (`limactl`, Apple `vz` on macOS / `qemu` on Linux) with SHA-512 pinned Debian 13 cloud images, `mounts: []`, disabled SSH agent and host port forwarding, raw extra block disks, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` / `--exclude-runtime` filtering.
-- Six flagship VM-runtime scenarios covering host-kernel and init-system competencies (closing all remaining open items across all six Kubestronaut exams):
-  - `linux/systemd/failed-service-unit` (LFCS: `systemd` unit repair, `daemon-reload`, boot enablement, and `journald` verification)
-  - `linux/storage/extend-lvm-volume` (LFCS: attached raw block devices, `pvcreate`, `vgextend`, `lvextend`, online `ext4` resize, and `/etc/fstab` persistence)
-  - `linux/kernel/persistent-sysctl-tuning` (LFCS: persistent `/etc/sysctl.d/` drop-in and live `sysctl --system` tuning)
-  - `linux/network/nftables-service-firewall` (LFCS: persistent `/etc/nftables.conf` filter table, boot enablement, and live port filtering)
-  - `k8s/security/apparmor-profile` (CKS: host `apparmor_parser -r` enforce mode and live kernel `securityContext.appArmorProfile` `Localhost` enforcement)
-  - `k8s/upgrades/kubeadm-control-plane-upgrade` (CKA/CKS: in-place `kubeadm` v1.34 to v1.35 control-plane, `kubelet`, and `kubectl` upgrade with drain/uncordon)
+- Ten VM-runtime scenarios covering host-kernel, init-system, and storage competencies (closing all remaining open items across all six Kubestronaut exams and achieving 2+ scenarios per competency across CKA, CKAD, CKS, CKNE, and LFCS):
+  - `linux/systemd/failed-service-unit`, `linux/scheduling/build-systemd-timer`
+  - `linux/storage/extend-lvm-volume`, `linux/storage/configure-swap-volume`
+  - `linux/kernel/persistent-sysctl-tuning`, `linux/kernel/fix-sysctl-override`
+  - `linux/network/nftables-service-firewall`, `linux/network/harden-sshd-config`
+  - `k8s/security/apparmor-profile`, `k8s/upgrades/kubeadm-control-plane-upgrade`
+- Nine additional two-direction Kubernetes and Linux scenarios (`k8s/networking/broken-ingress-route`, `k8s/workloads/fix-container-entrypoint`, `k8s/workloads/diagnose-crash-logs`, `k8s/security/fix-restricted-pod`, `k8s/dns/build-custom-dns-pod`, `k8s/networking/build-readiness-gate`, `k8s/networking/fix-kube-proxy-cidr`, `k8s/networking/fix-node-route-drop`, `linux/files/fix-broken-symlinks`), bringing the catalog to 156 scenarios across 28 topics (158 with PR #117).
 - LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), bringing the catalog to 141 scenarios across 27 topics.
 - Signed multi-arch OCI container package publishing (`packaging/oci/Dockerfile`, `ghcr.io/thiha-min-thant/sevzero`) with keyless Sigstore `cosign` signing and SLSA build provenance in `.github/workflows/release.yml`.
 
