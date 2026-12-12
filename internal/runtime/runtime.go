@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thiha-min-thant/sevzero/internal/grader"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
@@ -116,37 +117,93 @@ func BaseEnv(spec *scenario.Spec, sess *session.Session) []string {
 	}
 }
 
-// RunCheck runs check.sh through rt.Exec and maps the exit code to a
-// verdict: 0 passes, 1 fails, anything else is an error. Runtimes implement
-// Check with it so the contract is identical everywhere.
-//
-// For a ctf scenario the submitted flag travels to check.sh as SEV_FLAG,
-// empty when none was submitted so the check can still grade collateral and
-// say that a flag is due. A fix scenario has no flag to take.
-func RunCheck(ctx context.Context, rt Runtime, spec *scenario.Spec, sess *session.Session, opts CheckOptions) (CheckResult, error) {
-	script, err := spec.Script(scenario.FileCheck)
+type runtimeGraderExec struct {
+	rt   Runtime
+	sess *session.Session
+}
+
+func (e runtimeGraderExec) Exec(ctx context.Context, script []byte, env []string) (int, string, string, error) {
+	res, err := e.rt.Exec(ctx, e.sess, script, ExecOptions{Label: "check", Env: env, Timeout: CheckTimeout})
 	if err != nil {
-		return CheckResult{}, err
+		return 0, "", "", err
 	}
+	return res.ExitCode, res.Stdout, res.Stderr, nil
+}
+
+// RunCheck grades a scenario using checks.yaml (declarative Go grader),
+// check.sh, or both when both files are present. Exit codes for check.sh map
+// to a verdict: 0 passes, 1 fails, anything else is an error. Runtimes
+// implement Check with it so the contract is identical everywhere.
+//
+// For a ctf scenario the submitted flag travels as SEV_FLAG, empty when none
+// was submitted so the check can still grade collateral and say that a flag is
+// due. A fix scenario has no flag to take.
+func RunCheck(ctx context.Context, rt Runtime, spec *scenario.Spec, sess *session.Session, opts CheckOptions) (CheckResult, error) {
 	env, err := CheckEnv(spec, sess, opts)
 	if err != nil {
 		return CheckResult{}, err
 	}
-	res, err := rt.Exec(ctx, sess, script, ExecOptions{Label: "check", Env: env, Timeout: CheckTimeout})
-	if err != nil {
-		return CheckResult{}, fmt.Errorf("run check.sh: %w", err)
+
+	hasChecksYAML := spec.HasFile(scenario.FileChecks)
+	hasCheckScript := spec.HasFile(scenario.FileCheck)
+	if !hasChecksYAML && !hasCheckScript {
+		_, err := spec.Script(scenario.FileCheck)
+		return CheckResult{}, err
 	}
+
+	var (
+		outputs []string
+		passed  = true
+	)
+
+	if hasChecksYAML {
+		suite, err := grader.Load(spec.Path(scenario.FileChecks))
+		if err != nil {
+			return CheckResult{}, fmt.Errorf("load %s: %w", scenario.FileChecks, err)
+		}
+		gres, err := suite.Run(ctx, runtimeGraderExec{rt: rt, sess: sess}, env)
+		if err != nil {
+			return CheckResult{}, fmt.Errorf("run %s: %w", scenario.FileChecks, err)
+		}
+		if gres.Output != "" {
+			outputs = append(outputs, gres.Output)
+		}
+		if !gres.Passed {
+			passed = false
+		}
+	}
+
+	if hasCheckScript {
+		script, err := spec.Script(scenario.FileCheck)
+		if err != nil {
+			return CheckResult{}, err
+		}
+		res, err := rt.Exec(ctx, sess, script, ExecOptions{Label: "check", Env: env, Timeout: CheckTimeout})
+		if err != nil {
+			return CheckResult{}, fmt.Errorf("run check.sh: %w", err)
+		}
+		scriptOut := res.Output()
+		if scriptOut != "" {
+			outputs = append(outputs, scriptOut)
+		}
+		switch res.ExitCode {
+		case 0:
+		case 1:
+			passed = false
+		default:
+			now := time.Now()
+			out := CheckResult{Output: strings.Join(outputs, "\n"), Elapsed: sess.Elapsed(now), Expired: sess.Expired(now)}
+			return out, fmt.Errorf("check.sh exited %d instead of 0 (pass) or 1 (fail):\n%s", res.ExitCode, scriptOut)
+		}
+	}
+
 	now := time.Now()
-	out := CheckResult{Output: res.Output(), Elapsed: sess.Elapsed(now), Expired: sess.Expired(now)}
-	switch res.ExitCode {
-	case 0:
-		out.Passed = true
-	case 1:
-		out.Passed = false
-	default:
-		return out, fmt.Errorf("check.sh exited %d instead of 0 (pass) or 1 (fail):\n%s", res.ExitCode, out.Output)
-	}
-	return out, nil
+	return CheckResult{
+		Passed:  passed,
+		Output:  strings.Join(outputs, "\n"),
+		Elapsed: sess.Elapsed(now),
+		Expired: sess.Expired(now),
+	}, nil
 }
 
 // CheckEnv is BaseEnv plus SEV_FLAG for a ctf scenario. It rejects a flag

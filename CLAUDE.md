@@ -36,7 +36,8 @@ Read these before touching scenarios:
 ```
 cmd/sev/                 one file per command
 internal/policy/         the security baseline; every default has a test
-internal/runtime/        docker (linux) and kind (k8s) runtimes
+internal/grader/         declarative Go scenario grader (optional checks.yaml)
+internal/runtime/        docker (linux), kind (k8s), and vm (Lima) runtimes
 internal/scenario/       scenario.yaml loader; validate/ runs the loop
 internal/exam/           the six exams: domains, weights, competencies
 internal/quiz/           question bank loader and the ask loop
