@@ -80,6 +80,9 @@ Capture the flag
   (a Corefile `#` line) while a different, working entry does the job:
   grade the parsed, effective answer (`dig` from a caller), never a grep
   of the file (`dns/partner-host-in-coredns`, PR 117).
+- Build the autoscaler with the right fields and a `behavior` that never
+  scales (`selectPolicy: Disabled`): check what the HPA does under load or
+  that scaling is not disabled (`resources/build-an-autoscaler`, PR 117).
 - Replace the command of the workload the brief said to keep with an
   idle `sleep` loop, keeping image and requests, so an autoscaler or
   probe "passes": compare the command with the manifest as well as the
