@@ -98,8 +98,19 @@ KCNA and KCSA banks live in `quizzes/<exam>.yaml` (see [spec/scenario-format.md]
 3. Ground `explanation` in the reference, explaining why the answer is right and, where helpful, why distractors are wrong.
 4. Run `go test ./internal/quiz/`.
 
+## Developer Certificate of Origin (DCO)
+
+All commits must be signed off under the [Developer Certificate of Origin (DCO) 1.1](https://developercertificate.org/) by including a `Signed-off-by:` trailer with your name and email address:
+
+```bash
+git commit -s -m "fix(scenario): ..."
+```
+
+CI enforces the `Signed-off-by:` trailer on every non-merge commit in a pull request.
+
 ## Pull request checklist
 
+- [ ] Commits are signed off with `git commit -s` (`Signed-off-by:` DCO trailer).
 - [ ] The scenario or question is original and uses fictional names.
 - [ ] Major new functionality includes automated tests.
 - [ ] Bug fix includes a regression test (Go unit test or `hack/offline-checks/`).

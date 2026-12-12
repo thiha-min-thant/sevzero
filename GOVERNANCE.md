@@ -21,9 +21,12 @@ the roles and responsibilities of project participants.
 
 ## Roles and responsibilities
 
-### Maintainer
+### Maintainers
 
-Current maintainer: `@thiha-min-thant` (see `.github/CODEOWNERS`).
+Current maintainers (providing repository access continuity and pull request review coverage; see `.github/CODEOWNERS`):
+
+- `@thiha-min-thant` (creator and lead maintainer)
+- `@HtooEi1995` (co-maintainer)
 
 Responsibilities:
 
