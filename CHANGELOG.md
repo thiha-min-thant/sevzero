@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), closing the last Docker-compatible open LFCS competency — bringing the catalog to 137 scenarios across 26 topics.
+
 ## [0.4.1] - 2026-12-11
 
 ### Security
