@@ -1,9 +1,9 @@
 # Scenario catalog
 
-141 scenarios across 27 topics:
+143 scenarios across 28 topics:
 
 - **54 `fix`** — diagnose and repair a broken environment.
-- **78 `task`** — build or configure a target state from a healthy baseline.
+- **80 `task`** — build or configure a target state from a healthy baseline.
 - **5 `ctf`** — recover a flag and submit it with `sev check --flag` without breaking the environment.
 - **4 `guided`** — step-by-step beginner walkthroughs with live progress checkpoints.
 
@@ -23,7 +23,7 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 - **`openssl`** (macOS LibreSSL works): required by 7 TLS scenarios that mint host certificates — `k8s/tls/stale-bundle`, `k8s/gateway/https-listener`, `k8s/gateway/certificate-next-door`, `k8s/gateway/expired-certificate`, `k8s/gateway/ingress-to-gateway`, `k8s/gateway/backend-tls`, and `k8s/networking/ingress-tls`.
 - **`helm`**: required on `PATH` for `k8s/workloads/install-with-helm` (trainee shell and `solution.sh`; `setup.sh` and `check.sh` use `kubectl` only).
 
-## All 141 scenarios
+## All 143 scenarios
 
 `sev list` prints scenarios in this order (filter by exam with `sev list --exam <exam>`).
 
@@ -149,8 +149,10 @@ Most Kubernetes scenarios need only `kind`, `kubectl`, and `bash` 3.2+ (`jq` is 
 | `linux/files/guided-disk-triage` | guided | beginner | 15m | Follow four guided steps to locate a runaway temporary spool file, verify required Ledger journal state, remove only the spool file, and confirm `phoenix-ledgerd` recovers. |
 | `linux/io/flaky-writes` | fix | intermediate | 20m | Restart an exporter without `libfiu`'s `fiu-run` wrapper that is injecting I/O errors into a third of export batches. |
 | `linux/io/slowest-endpoints-report` | task | intermediate | 15m | Build a top-5 slowest `phoenix-api` endpoints report (`endpoint`, `count`, `p50_ms`) from plain and `.gz` rotated logs while skipping malformed lines. |
+| `linux/kernel/persistent-sysctl-tuning` | task | beginner | 15m | Configure persistent kernel parameters (`net.ipv4.ip_forward`, `net.core.somaxconn`, `vm.swappiness`) in `/etc/sysctl.d/99-ledger-tuning.conf` and apply live via `sysctl --system` (VM runtime). |
 | `linux/limits/too-many-shards` | fix | intermediate | 20m | Raise the open-file descriptor limit for a daemon hitting "Too many open files" after shard growth. |
 | `linux/load/noisy-neighbour` | fix | intermediate | 20m | Stop a leftover `stress-ng` soak harness permanently without touching `phoenix-api`. |
+| `linux/network/nftables-service-firewall` | task | intermediate | 15m | Configure persistent `nftables` table `inet ledger_fw` in `/etc/nftables.conf`, enable `nftables.service`, allow TCP `8080`, and drop TCP `9090` while keeping both services running (VM runtime). |
 | `linux/network/port-nobody-wrote-down` | ctf | intermediate | 20m | Discover a loopback maintenance endpoint's dynamic port and config-file auth header key to retrieve the receipt while leaving the service up. |
 | `linux/network/toxic-upstream` | fix | intermediate | 20m | Remove a leftover toxiproxy latency toxic causing settlement timeouts while keeping the proxy layer running. |
 | `linux/permissions/read-only-exports` | task | intermediate | 15m | Give the `auditor` account read-only access to current and future nightly exports with access and default ACLs. |

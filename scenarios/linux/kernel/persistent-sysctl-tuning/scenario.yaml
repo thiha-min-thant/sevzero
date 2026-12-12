@@ -1,0 +1,36 @@
+spec_version: 1
+id: linux/kernel/persistent-sysctl-tuning
+title: Configure and apply persistent sysctl kernel parameters
+description: |
+  This host is being prepared as a Ledger edge proxy node. Baseline security
+  parameters are already stored in `/etc/sysctl.d/50-ledger-baseline.conf`.
+
+  Configure and apply the required tuning parameters persistently:
+
+  1. Create `/etc/sysctl.d/99-ledger-tuning.conf` setting:
+     - `net.ipv4.ip_forward = 1`
+     - `net.core.somaxconn = 4096`
+     - `vm.swappiness = 10`
+  2. Apply the configuration to the running kernel (`sysctl --system`).
+  3. Confirm the live values in `/proc/sys/` and `sysctl` match all three
+     parameters.
+  4. Leave `/etc/sysctl.d/50-ledger-baseline.conf` and its
+     `net.ipv4.tcp_syncookies = 1` setting intact.
+track: linux
+topic: kernel
+level: beginner
+time_limit: 15m
+type: task
+runtime: vm
+vm:
+  cpus: 2
+  memory: 2GiB
+  disk: 10GiB
+privileges:
+  - root
+hints:
+  - "Inspect current kernel values with `sysctl net.ipv4.ip_forward net.core.somaxconn vm.swappiness` and check `/etc/sysctl.d/`."
+  - "Write the three `key = value` lines into `/etc/sysctl.d/99-ledger-tuning.conf`."
+  - "Load all drop-in files with `sysctl --system` and verify with `sysctl net.ipv4.ip_forward net.core.somaxconn vm.swappiness net.ipv4.tcp_syncookies`."
+exams:
+  - lfcs/operations-deployment
