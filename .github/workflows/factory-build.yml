@@ -104,7 +104,7 @@ jobs:
             --disallowedTools "Bash(gh pr merge:*),Bash(gh pr ready:*),Bash(gh pr review:*),Bash(git push --force:*),Bash(git push -f:*)"
 
       - name: Enforce builder guardrails
-        run: .github/scripts/factory-guard.sh builder origin/main
+        run: go run ./hack/tools/factoryguard builder origin/main
 
       - name: Nothing left behind
         if: always()
@@ -249,7 +249,7 @@ jobs:
 
       - name: Enforce builder guardrails
         if: steps.prep.outputs.should_repair == 'true'
-        run: .github/scripts/factory-guard.sh builder origin/main
+        run: go run ./hack/tools/factoryguard builder origin/main
 
       - name: Nothing left behind
         if: always() && steps.prep.outputs.should_repair == 'true'

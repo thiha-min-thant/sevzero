@@ -164,7 +164,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
-        run: .github/scripts/plan.sh
+        run: go run ./hack/tools/ciplan
 
   validate:
     name: sev validate (${{ matrix.shard }})
@@ -176,7 +176,7 @@ jobs:
     # change can affect: the ones whose own files changed, the ones that
     # install a changed add-on, and all of them when Go code, go.mod or this
     # workflow changed, or when the run was started by hand (the rules are in
-    # internal/scenario/affected, .github/scripts/plan.sh applies them). The
+    # internal/scenario/affected, hack/tools/ciplan applies them). The
     # plan job deals them over runners: the linux track on one, the k8s track
     # (a kind cluster per scenario, about two minutes each) round-robin over
     # as many as it takes at eight scenarios a runner, which is eighteen

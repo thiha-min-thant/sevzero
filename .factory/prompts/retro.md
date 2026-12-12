@@ -20,7 +20,7 @@ Do not add speculative best practices, style preferences, or one-off CI flake wo
 
 ## Allowed edits
 
-You may modify **only** the following paths (enforced after your run by `.github/scripts/factory-guard.sh retro origin/main`):
+You may modify **only** the following paths (enforced after your run by `go run ./hack/tools/factoryguard retro origin/main`):
 
 - `CLAUDE.md` — under `## Rules that are not obvious from the code` only. State each rule plainly and end with the scenario or PR that taught it in parentheses.
 - `.claude/skills/*/references/shortcuts.md` and `.claude/skills/*/references/check-patterns.md` — every red-team escape becomes a shortcut entry in the corresponding track's `shortcuts.md`, and a pattern in `check-patterns.md` when generalisable.
