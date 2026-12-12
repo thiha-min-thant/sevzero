@@ -56,7 +56,7 @@ func (a *app) startScenario(ctx context.Context, ref string, yes, noShell bool) 
 		}
 	}
 
-	rt, release, err := a.runtimeFor(ctx, spec.Track)
+	rt, release, err := a.runtimeFor(ctx, runtimeKeyForSpec(spec))
 	if err != nil {
 		return err
 	}

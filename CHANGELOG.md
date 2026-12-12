@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Linux VM runtime core (`internal/runtime/vm`) using Lima (`limactl`) with digest-pinned Debian 13 cloud images, zero host mounts, `runtime: vm` and `vm:` schema support (`spec/scenario.schema.json`), `sev doctor` `limactl` detection, and `sev validate --runtime` filtering.
 - LFCS Git workflow scenario `linux/files/git-hotfix-release` (branch merge, conflict resolution, annotated tag, and push to a bare remote), closing the last Docker-compatible open LFCS competency — bringing the catalog to 137 scenarios across 26 topics.
 
 ## [0.4.1] - 2026-12-11

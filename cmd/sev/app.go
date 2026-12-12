@@ -19,6 +19,7 @@ import (
 	"github.com/thiha-min-thant/sevzero/internal/runtime"
 	"github.com/thiha-min-thant/sevzero/internal/runtime/docker"
 	"github.com/thiha-min-thant/sevzero/internal/runtime/kind"
+	"github.com/thiha-min-thant/sevzero/internal/runtime/vm"
 	"github.com/thiha-min-thant/sevzero/internal/scenario"
 	"github.com/thiha-min-thant/sevzero/internal/session"
 )
@@ -111,20 +112,42 @@ func (a *app) scenarioFor(sess *session.Session) (*scenario.Spec, error) {
 	return spec, nil
 }
 
-// runtimeFor picks the runtime for a track. The returned func releases it.
+// runtimeKeyForSpec returns the runtime lookup key for a scenario spec.
+func runtimeKeyForSpec(spec *scenario.Spec) string {
+	if spec.EffectiveRuntime() == scenario.RuntimeVM {
+		return scenario.RuntimeVM
+	}
+	return spec.Track
+}
+
+// runtimeKeyForSession returns the runtime lookup key for an existing session.
+func runtimeKeyForSession(sess *session.Session) string {
+	if sess.Runtime["driver"] == scenario.RuntimeVM {
+		return scenario.RuntimeVM
+	}
+	return sess.Track
+}
+
+// runtimeFor picks the runtime for a track or runtime key. The returned func releases it.
 func (a *app) runtimeFor(ctx context.Context, track string) (runtime.Runtime, func(), error) {
 	if a.runtimeFactory != nil {
 		return a.runtimeFactory(ctx, track)
 	}
 	switch track {
-	case scenario.TrackLinux:
+	case scenario.TrackLinux, scenario.RuntimeDocker:
 		rt, err := docker.New(ctx, docker.Options{Out: a.err, Stdin: a.in, Stdout: a.out, Stderr: a.err})
 		if err != nil {
 			return nil, nil, err
 		}
 		return rt, func() { _ = rt.Close() }, nil
-	case scenario.TrackK8s:
+	case scenario.TrackK8s, scenario.RuntimeKind:
 		rt, err := kind.New(ctx, kind.Options{Out: a.err, Stdin: a.in, Stdout: a.out, Stderr: a.err})
+		if err != nil {
+			return nil, nil, err
+		}
+		return rt, func() {}, nil
+	case scenario.RuntimeVM:
+		rt, err := vm.New(ctx, vm.Options{Out: a.err, Stdin: a.in, Stdout: a.out, Stderr: a.err})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -167,8 +190,21 @@ func (a *app) printBrief(spec *scenario.Spec) {
 		fmt.Fprintln(w, "and run `sev check` to verify progress and reveal the next step.")
 		fmt.Fprintln(w)
 	}
-	switch spec.Track {
-	case scenario.TrackLinux:
+	switch spec.EffectiveRuntime() {
+	case scenario.RuntimeVM:
+		fmt.Fprintln(w, "This scenario runs in a disposable Lima Linux VM with no host mounts,")
+		fmt.Fprintln(w, "no SSH agent forwarding, and no automatic host port forwarding; the VM")
+		fmt.Fprintln(w, "and any extra disks are deleted on `sev stop`.")
+		privs := spec.PrivilegeList()
+		if len(privs) == 0 {
+			fmt.Fprintln(w, "Extra privileges requested by this scenario: none")
+		} else {
+			fmt.Fprintln(w, "Extra privileges requested by this scenario:")
+			for _, p := range privs {
+				fmt.Fprintf(w, "  - %s\n", p.Describe())
+			}
+		}
+	case scenario.RuntimeDocker:
 		fmt.Fprintln(w, "Sandbox baseline:")
 		for _, line := range policy.Baseline() {
 			fmt.Fprintf(w, "  - %s\n", line)
@@ -182,7 +218,7 @@ func (a *app) printBrief(spec *scenario.Spec) {
 				fmt.Fprintf(w, "  - %s\n", p.Describe())
 			}
 		}
-	case scenario.TrackK8s:
+	case scenario.RuntimeKind:
 		fmt.Fprintln(w, "This scenario creates a throwaway kind cluster. kind runs the node as a")
 		fmt.Fprintln(w, "privileged Docker container by design; sev uses kind's defaults unchanged")
 		fmt.Fprintln(w, "and deletes the cluster on `sev stop`. The cluster gets its own kubeconfig")

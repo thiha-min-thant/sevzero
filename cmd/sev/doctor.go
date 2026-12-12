@@ -88,6 +88,7 @@ func (a *app) runDoctor(ctx context.Context) error {
 		checkBinary(probe, "script", "optional; used by sev shell to record session transcripts"),
 		checkBinary(probe, "openssl", "optional; used by TLS scenarios"),
 		checkBinary(probe, "helm", "optional; used by k8s/workloads/install-with-helm"),
+		checkBinary(probe, "limactl", "optional; install Lima (https://lima-vm.io) for VM scenarios"),
 	)
 
 	var failed, warned int

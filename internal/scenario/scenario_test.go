@@ -362,3 +362,87 @@ func TestFindSuggestions(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadVMRuntime(t *testing.T) {
+	root := t.TempDir()
+
+	writeVM := func(t *testing.T, id, body string) string {
+		t.Helper()
+		dir := filepath.Join(root, filepath.FromSlash(id))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, FileSpec), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range []string{FileSetup, FileCheck, FileSolution} {
+			if err := os.WriteFile(filepath.Join(dir, f), []byte("#!/usr/bin/env bash\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+
+	t.Run("valid linux vm without Dockerfile", func(t *testing.T) {
+		y := strings.Replace(goodYAML, "privileges: []", "privileges:\n  - root", 1) +
+			"runtime: vm\nvm:\n  cpus: 2\n  memory: 2GiB\n  disk: 10GiB\n  extra_disks:\n    - name: ledger-data\n      size: 2GiB\n"
+		y = strings.Replace(y, "linux/process/runaway-logger", "linux/systemd/vm-ok", 1)
+		y = strings.Replace(y, "topic: process", "topic: systemd", 1)
+		dir := writeVM(t, "linux/systemd/vm-ok", y)
+		spec, err := Load(dir)
+		if err != nil {
+			t.Fatalf("Load valid linux vm: %v", err)
+		}
+		if spec.EffectiveRuntime() != RuntimeVM {
+			t.Errorf("EffectiveRuntime = %q, want vm", spec.EffectiveRuntime())
+		}
+	})
+
+	t.Run("valid k8s vm with privileges and no cluster.yaml", func(t *testing.T) {
+		y := goodK8sYAML + "runtime: vm\nprivileges:\n  - root\n  - network\n"
+		y = strings.Replace(y, "k8s/rbac/forbidden-settings", "k8s/upgrades/vm-kubeadm", 1)
+		y = strings.Replace(y, "topic: rbac", "topic: upgrades", 1)
+		dir := writeVM(t, "k8s/upgrades/vm-kubeadm", y)
+		spec, err := Load(dir)
+		if err != nil {
+			t.Fatalf("Load valid k8s vm: %v", err)
+		}
+		if spec.EffectiveRuntime() != RuntimeVM {
+			t.Errorf("EffectiveRuntime = %q, want vm", spec.EffectiveRuntime())
+		}
+	})
+
+	cases := []struct {
+		name  string
+		id    string
+		extra string
+		want  string
+	}{
+		{"bad runtime", "linux/process/bad-rt", "runtime: rocket\n", "runtime must be one of"},
+		{"linux with kind", "linux/process/bad-kind", "runtime: kind\n", "not valid on track"},
+		{"vm block on docker", "linux/process/vm-on-docker", "vm:\n  cpus: 2\n", "only allowed when runtime is vm"},
+		{"vm cpus too high", "linux/process/bad-cpus", "runtime: vm\nvm:\n  cpus: 8\n", "vm.cpus"},
+		{"vm memory bad", "linux/process/bad-mem", "runtime: vm\nvm:\n  memory: 8GiB\n", "vm.memory"},
+		{"vm disk bad", "linux/process/bad-disk", "runtime: vm\nvm:\n  disk: 2GiB\n", "vm.disk"},
+		{"duplicate extra disk", "linux/process/dup-disk", "runtime: vm\nvm:\n  extra_disks:\n    - name: data-a\n      size: 2GiB\n    - name: data-a\n      size: 2GiB\n", "duplicate disk name"},
+		{"bad extra disk name and size", "linux/process/bad-extra", "runtime: vm\nvm:\n  extra_disks:\n    - name: X\n      size: 50GiB\n", "vm.extra_disks"},
+		{"too many extra disks", "linux/process/many-disks", "runtime: vm\nvm:\n  extra_disks:\n    - name: d1\n      size: 1GiB\n    - name: d2\n      size: 1GiB\n    - name: d3\n      size: 1GiB\n    - name: d4\n      size: 1GiB\n    - name: d5\n      size: 1GiB\n", "at most 4"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			y := strings.Replace(goodYAML, "linux/process/runaway-logger", tc.id, 1) + tc.extra
+			dir := writeVM(t, tc.id, y)
+			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Load(%s) = %v, want substring %q", tc.name, err, tc.want)
+			}
+		})
+	}
+
+	t.Run("k8s with docker runtime rejected", func(t *testing.T) {
+		y := strings.Replace(goodK8sYAML, "k8s/rbac/forbidden-settings", "k8s/rbac/bad-docker", 1) + "runtime: docker\n"
+		dir := writeVM(t, "k8s/rbac/bad-docker", y)
+		if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "not valid on track") {
+			t.Errorf("Load(k8s+docker) = %v", err)
+		}
+	})
+}

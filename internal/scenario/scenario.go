@@ -24,6 +24,25 @@ const (
 	TrackK8s   = "k8s"
 )
 
+// Runtimes.
+const (
+	RuntimeDocker = "docker"
+	RuntimeKind   = "kind"
+	RuntimeVM     = "vm"
+)
+
+// VM bounds.
+const (
+	DefaultVMCPUs    = 2
+	MinVMCPUs        = 1
+	MaxVMCPUs        = 4
+	DefaultVMMemory  = "2GiB"
+	DefaultVMDisk    = "10GiB"
+	MaxVMExtraDisks  = 4
+	MinVMDiskNameLen = 2
+	MaxVMDiskNameLen = 32
+)
+
 // Scenario types. TypeFix grades a repair; TypeCTF grades a flag the
 // trainee finds in the environment and submits with sev check --flag;
 // TypeTask grades something the trainee builds from the brief in an
@@ -61,15 +80,33 @@ var (
 	idPattern        = regexp.MustCompile(`^(linux|k8s)/[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$`)
 	topicPattern     = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	timeLimitPattern = regexp.MustCompile(`^[1-9][0-9]*(m|h)$`)
+	vmMemoryPattern  = regexp.MustCompile(`^[1-4]GiB$`)
+	vmDiskPattern    = regexp.MustCompile(`^([6-9]|1[0-9]|20)GiB$`)
+	vmExtraDiskSize  = regexp.MustCompile(`^([1-9]|10)GiB$`)
 	levels           = []string{"beginner", "intermediate", "advanced"}
 	types            = []string{TypeFix, TypeCTF, TypeTask, TypeGuided}
 	implemented      = []string{TypeFix, TypeCTF, TypeTask, TypeGuided}
+	runtimes         = []string{RuntimeDocker, RuntimeKind, RuntimeVM}
 
 	// FlagPattern is the shape of a ctf flag: sev{ and 16 lowercase hex
 	// digits. setup.sh derives the digits from the session nonce
 	// (spec/scenario-format.md, "Flags") so every session has its own.
 	FlagPattern = regexp.MustCompile(`^sev\{[0-9a-f]{16}\}$`)
 )
+
+// VMDisk describes an additional raw sparse block device attached to a VM.
+type VMDisk struct {
+	Name string `yaml:"name" json:"name"`
+	Size string `yaml:"size" json:"size"`
+}
+
+// VMConfig holds optional sizing and extra disk settings for runtime: vm.
+type VMConfig struct {
+	CPUs       int      `yaml:"cpus,omitempty" json:"cpus,omitempty"`
+	Memory     string   `yaml:"memory,omitempty" json:"memory,omitempty"`
+	Disk       string   `yaml:"disk,omitempty" json:"disk,omitempty"`
+	ExtraDisks []VMDisk `yaml:"extra_disks,omitempty" json:"extra_disks,omitempty"`
+}
 
 // Step is one ordered stage in a guided scenario.
 type Step struct {
@@ -104,6 +141,11 @@ type Spec struct {
 	// Exams lists the curriculum domains this scenario is practice for, as
 	// exam/domain references (internal/exam). Optional.
 	Exams []string `yaml:"exams"`
+	// Runtime selects the execution backend (docker, kind, vm). Optional;
+	// defaults to docker on linux and kind on k8s.
+	Runtime string `yaml:"runtime,omitempty"`
+	// VM holds optional sizing and extra disks when Runtime is vm.
+	VM *VMConfig `yaml:"vm,omitempty"`
 
 	// Dir is the absolute scenario directory. Not part of the YAML.
 	Dir string `yaml:"-"`
@@ -122,6 +164,18 @@ func (s *Spec) Duration() time.Duration { return s.limit }
 
 // PrivilegeList is the parsed, validated privileges.
 func (s *Spec) PrivilegeList() []policy.Privilege { return s.privs }
+
+// EffectiveRuntime returns the resolved runtime backend for this scenario:
+// explicit Runtime when set, otherwise docker for linux and kind for k8s.
+func (s *Spec) EffectiveRuntime() string {
+	if s.Runtime != "" {
+		return s.Runtime
+	}
+	if s.Track == TrackK8s {
+		return RuntimeKind
+	}
+	return RuntimeDocker
+}
 
 // PracticeFor reports whether the scenario is tagged for the exam, and with
 // which of its domains.
@@ -254,12 +308,54 @@ func (s *Spec) validate() error {
 			add("hint %d must be 1-300 characters", i+1)
 		}
 	}
+	if s.Runtime != "" && !contains(runtimes, s.Runtime) {
+		add("runtime must be one of %s, got %q", strings.Join(runtimes, ", "), s.Runtime)
+	} else {
+		if s.Track == TrackLinux && s.Runtime == RuntimeKind {
+			add("runtime %q is not valid on track %q", s.Runtime, s.Track)
+		}
+		if s.Track == TrackK8s && s.Runtime == RuntimeDocker {
+			add("runtime %q is not valid on track %q", s.Runtime, s.Track)
+		}
+	}
+	effRuntime := s.EffectiveRuntime()
+	if s.VM != nil {
+		if effRuntime != RuntimeVM {
+			add("vm configuration is only allowed when runtime is vm")
+		} else {
+			if s.VM.CPUs != 0 && (s.VM.CPUs < MinVMCPUs || s.VM.CPUs > MaxVMCPUs) {
+				add("vm.cpus must be between %d and %d, got %d", MinVMCPUs, MaxVMCPUs, s.VM.CPUs)
+			}
+			if s.VM.Memory != "" && !vmMemoryPattern.MatchString(s.VM.Memory) {
+				add("vm.memory %q must be between 1GiB and 4GiB", s.VM.Memory)
+			}
+			if s.VM.Disk != "" && !vmDiskPattern.MatchString(s.VM.Disk) {
+				add("vm.disk %q must be between 6GiB and 20GiB", s.VM.Disk)
+			}
+			if len(s.VM.ExtraDisks) > MaxVMExtraDisks {
+				add("vm.extra_disks must have at most %d entries, got %d", MaxVMExtraDisks, len(s.VM.ExtraDisks))
+			}
+			seenDisk := map[string]bool{}
+			for i, d := range s.VM.ExtraDisks {
+				if len(d.Name) < MinVMDiskNameLen || len(d.Name) > MaxVMDiskNameLen || !topicPattern.MatchString(d.Name) {
+					add("vm.extra_disks[%d].name %q must be %d-%d lowercase letters, digits or dashes", i, d.Name, MinVMDiskNameLen, MaxVMDiskNameLen)
+				} else if seenDisk[d.Name] {
+					add("vm.extra_disks: duplicate disk name %q", d.Name)
+				}
+				seenDisk[d.Name] = true
+				if !vmExtraDiskSize.MatchString(d.Size) {
+					add("vm.extra_disks[%d].size %q must be between 1GiB and 10GiB", i, d.Size)
+				}
+			}
+		}
+	}
+
 	privs, err := policy.ParseAll(s.Privileges)
 	if err != nil {
 		add("privileges: %v", err)
 	} else {
 		s.privs = privs
-		if s.Track == TrackK8s && len(privs) > 0 {
+		if effRuntime == RuntimeKind && len(privs) > 0 {
 			add("privileges are not supported on the k8s track")
 		}
 	}
@@ -281,18 +377,20 @@ func (s *Spec) validate() error {
 			add("%v", err)
 		}
 	}
-	switch s.Track {
-	case TrackLinux:
+	switch effRuntime {
+	case RuntimeDocker:
 		if err := requireFile(s.Dir, FileDocker); err != nil {
 			add("%v", err)
 		}
-	case TrackK8s:
+	case RuntimeKind:
 		if err := requireFile(s.Dir, FileCluster); err != nil {
 			add("%v", err)
 		}
 		if info, err := os.Stat(filepath.Join(s.Dir, DirManifests)); err != nil || !info.IsDir() {
 			add("%s/ directory is missing", DirManifests)
 		}
+	case RuntimeVM:
+		// VM scenarios boot a pinned cloud image and only require setup/check/solution.
 	}
 
 	if len(problems) == 0 {
