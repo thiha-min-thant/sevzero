@@ -1,0 +1,37 @@
+spec_version: 1
+id: linux/files/git-hotfix-release
+title: Merge a hotfix branch, resolve a conflict, tag, and push to origin
+description: |
+  The `phoenix-api` configuration repository is cloned at
+  `/var/lib/ledger/work/phoenix-config` with bare remote `origin` at
+  `/var/lib/ledger/remotes/phoenix-config.git`.
+
+  Since release `v2.1.0`, two branches have diverged:
+  - `main` raised `timeout_ms` to `1500` in `service.conf` and added `audit.conf`.
+  - `hotfix/retry-budget` raised `max_retries` to `5` in `service.conf` and added
+    `docs/hotfix-notes.txt`.
+
+  Complete the release cutover:
+
+  1. Merge `hotfix/retry-budget` into `main` in `/var/lib/ledger/work/phoenix-config`
+     as a real merge commit (do not squash, rebase, or rewrite existing history).
+  2. Resolve the conflict in `service.conf` so both `timeout_ms=1500` and
+     `max_retries=5` are preserved alongside the existing settings, with no
+     conflict markers left behind.
+  3. Create an annotated tag `v2.1.1` pointing to the new merge commit on `main`.
+  4. Push both `main` and tag `v2.1.1` to `origin`.
+  5. Leave the working tree clean on `main`, and keep `audit.conf`,
+     `docs/hotfix-notes.txt`, tag `v2.1.0`, and branch `hotfix/retry-budget`
+     intact.
+track: linux
+topic: files
+level: intermediate
+time_limit: 15m
+type: task
+hints:
+  - "Inspect the repo state with `cd /var/lib/ledger/work/phoenix-config && git status && git log --oneline --graph --all --decorate`."
+  - "Run `git merge hotfix/retry-budget`, resolve the conflict markers in `service.conf` keeping both `timeout_ms=1500` and `max_retries=5`, then `git add service.conf && git commit --no-edit`."
+  - "Create the annotated tag with `git tag -a v2.1.1 -m 'Release v2.1.1'` and push with `git push origin main v2.1.1`."
+privileges: []
+exams:
+  - lfcs/essential-commands
